@@ -59,7 +59,7 @@ button{font-family:inherit}
 .turn-banner{margin:16px auto 10px;text-align:center;border-radius:24px;padding:13px 18px;background:linear-gradient(90deg,#55117f,#a32db4,#55117f);border:2px solid #f7caff;color:#fff0ff;font-weight:bold;box-shadow:0 5px 0 #32104f,0 0 18px #f0abfc66}
 .gift-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:690px;margin:18px auto}
 .gift{aspect-ratio:1/1;min-height:85px;border:2px solid #ffd2ff;border-radius:18px;color:white;cursor:pointer;font-size:clamp(27px,5vw,39px);background:linear-gradient(145deg,#ffb5f3 0,#c34fe5 45%,#7724b7 100%);box-shadow:0 6px 0 #3b125f,0 9px 16px #17052677,inset 0 1px 0 #fff9;position:relative;overflow:hidden}
-.gift:after{content:"♡";position:absolute;inset:auto 0 7px;text-align:center;color:#fff9;font-size:16px;pointer-events:none;text-shadow:0 1px 5px #8c26b9}.gift:not(:disabled){background-image:linear-gradient(145deg,#ffb5f3 0,#c34fe5 45%,#7724b7 100%),linear-gradient(90deg,transparent 42%,#ffd1ff 43%,#ffd1ff 56%,transparent 57%);}
+.gift:before{content:"";position:absolute;z-index:0;top:0;bottom:0;left:43%;width:14%;background:linear-gradient(90deg,#ffdcff99,#fff2 45%,#d94be477);box-shadow:0 0 7px #ffd6ff66;pointer-events:none}.gift:after{content:"♡";position:absolute;z-index:1;inset:auto 0 7px;text-align:center;color:#fff9;font-size:16px;pointer-events:none;text-shadow:0 1px 5px #8c26b9}.gift:not(:disabled){background-image:linear-gradient(145deg,#ffb5f3 0,#c34fe5 45%,#7724b7 100%)}.gift .word{position:relative;z-index:2}
 .gift:disabled{cursor:default;box-shadow:none;background:linear-gradient(145deg,#4b2869,#32174b);border-color:#d6a5e655}
 .gift .word{display:block;font-size:clamp(11px,2.1vw,16px);font-weight:bold;line-height:1.4;padding:5px;overflow-wrap:anywhere}
 .gift.opened{background:linear-gradient(145deg,#ffb5e9,#e66bc8 50%,#9a39c2);color:#48145f}
@@ -152,7 +152,7 @@ const data=[
  {name:"سرگرمی‌ها",emoji:"🎨",words:["نقاشی","رقص","آواز","شنا","دوچرخه‌سواری","قصه‌گویی","پازل","آشپزی","باغبانی","عکاسی"]},
  {name:"لباس‌ها",emoji:"👗",words:["پیراهن","کفش","کلاه","دامن","شال","دستکش","بوت","مانتو","جوراب","کیف دستی"]}
 ];
-const players=["دلسا","درسا"];let turn=0,selected=0,opened=0,score=[0,0],deck=[],locked=false;
+const players=["دلسا","درسا"];let turn=0,selected=0,opened=0,score=(()=>{try{return JSON.parse(localStorage.getItem("dordeliScores"))||[0,0]}catch(e){return [0,0]}})(),deck=[],locked=false;
 const $=id=>document.getElementById(id);
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active")}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -175,7 +175,7 @@ function openGift(button,word){
  if(locked||button.disabled)return;
  const activePlayer=players[turn];button.disabled=true;button.classList.add("opened");const span=document.createElement("span");span.className="word";span.textContent=word;button.replaceChildren(span);
  $("resultWho").textContent="آفرین "+activePlayer+"! سورپرایز تو این بود:";$("resultWord").textContent=word;
- score[turn]++;opened++;
+ score[turn]++;try{localStorage.setItem("dordeliScores",JSON.stringify(score))}catch(e){}opened++;
  if(opened===10){locked=true;$("turnBanner").textContent="🎉 همه کادوها باز شدند! هر دو عالی بودید!";$("delsaStatus").textContent="آفرین!";$("dorsaStatus").textContent="آفرین!";$("delsaPlayer").classList.remove("current");$("dorsaPlayer").classList.remove("current");showModal("🎁 سورپرایز آخر!", "<p style=\"font-size:30px;color:#ffe69a;font-weight:bold\">"+word+"</p><p>همه کادوها باز شدند! دلسا و درسا، هر دو برنده‌اید! 💜</p>")}
  else{turn=1-turn;updatePlayers();showModal("🎁 کادو باز شد!", "<p>"+activePlayer+" جان، کادوی تو این بود:</p><p style=\"font-size:30px;color:#ffe69a;font-weight:bold\">"+word+"</p><p style=\"font-weight:bold\">حالا نوبت "+players[turn]+" است! 👑</p>")}
  $("closeModal").textContent="ادامه بازی 💜";
@@ -187,7 +187,7 @@ $("backCategories").onclick=()=>show("categoryScreen");$("newRound").onclick=()=
 $("settingsBtn").onclick=$("homeSettingsBtn").onclick=()=>showModal("⚙ تنظیمات","<p>بازی Dordeli برای دو نفر طراحی شده است.</p><p>بازیکن اول: دلسا 💗<br>بازیکن دوم: درسا 💜</p><p>برای شروع هر دور، کادوها و ترتیب آن‌ها دوباره تصادفی می‌شوند.</p>");
 $("aboutBtn").onclick=()=>showModal("💜 درباره Dordeli","<p>Dordeli یک بازی نوبتی و شاد برای درسا و دلساست؛ با کادوهای مخفی، سورپرایزهای تازه و کلی لحظه قشنگ.</p>");
 $("closeModal").onclick=()=>$("modalWrap").classList.remove("show");$("modalWrap").addEventListener("click",e=>{if(e.target===$("modalWrap"))$("modalWrap").classList.remove("show")});
-$("clearScores").onclick=()=>{score=[0,0];updateScores()};
+$("clearScores").onclick=()=>{score=[0,0];try{localStorage.setItem("dordeliScores",JSON.stringify(score))}catch(e){}updateScores()};
 renderCategories();updateScores();
 </script>
 </body>
