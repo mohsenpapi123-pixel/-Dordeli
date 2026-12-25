@@ -56,7 +56,7 @@ button{font-family:inherit}
 .center-title{text-align:center;flex:1;min-width:120px}
 .center-title h2{font-size:22px;margin:0 0 4px;color:#ffe2ff}
 .center-title p{margin:0;color:#eed5ff;font-size:12px}
-.turn-banner{margin:16px auto 10px;text-align:center;border-radius:24px;padding:13px 18px;background:linear-gradient(90deg,#55117f,#a32db4,#55117f);border:2px solid #f7caff;color:#fff0ff;font-weight:bold;box-shadow:0 5px 0 #32104f,0 0 18px #f0abfc66}
+.score-strip{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:10px auto;color:#ffe8ff;font-weight:bold}.score-chip{background:#ffffff20;border:1px solid #f7caff88;border-radius:14px;padding:8px 14px}.turn-banner{margin:16px auto 10px;text-align:center;border-radius:24px;padding:13px 18px;background:linear-gradient(90deg,#55117f,#a32db4,#55117f);border:2px solid #f7caff;color:#fff0ff;font-weight:bold;box-shadow:0 5px 0 #32104f,0 0 18px #f0abfc66}
 .gift-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:690px;margin:18px auto}
 .gift{aspect-ratio:1/1;min-height:85px;border:2px solid #ffd2ff;border-radius:18px;color:white;cursor:pointer;font-size:clamp(27px,5vw,39px);background:linear-gradient(145deg,#ffb5f3 0,#c34fe5 45%,#7724b7 100%);box-shadow:0 6px 0 #3b125f,0 9px 16px #17052677,inset 0 1px 0 #fff9;position:relative;overflow:hidden}
 .gift:before{content:"";position:absolute;z-index:0;top:0;bottom:0;left:43%;width:14%;background:linear-gradient(90deg,#ffdcff99,#fff2 45%,#d94be477);box-shadow:0 0 7px #ffd6ff66;pointer-events:none}.gift:after{content:"♡";position:absolute;z-index:1;inset:auto 0 7px;text-align:center;color:#fff9;font-size:16px;pointer-events:none;text-shadow:0 1px 5px #8c26b9}.gift:not(:disabled){background-image:linear-gradient(145deg,#ffb5f3 0,#c34fe5 45%,#7724b7 100%)}.gift .word{position:relative;z-index:2}
@@ -120,7 +120,7 @@ footer{text-align:center;color:#d9b8f5;font-size:12px;margin:18px 0 0}
    <div class="center-title"><h2 id="categoryTitle">🎁 کادوها</h2><p>یکی از کادوهای جادویی را انتخاب کن</p></div>
    <div class="player" id="dorsaPlayer"><img src="icon.png" alt=""><div><strong>درسا</strong><small id="dorsaStatus">منتظر نوبت...</small></div></div>
   </div>
-  <div class="turn-banner" id="turnBanner">👑 نوبت دلساست! یک کادو انتخاب کن</div>
+  <div class="turn-banner" id="turnBanner">👑 نوبت دلساست! یک کادو انتخاب کن</div><div class="score-strip"><span class="score-chip">💗 دلسا: <b id="liveDelsa">۰</b></span><span class="score-chip">💜 درسا: <b id="liveDorsa">۰</b></span></div>
   <div class="gift-grid" id="giftGrid"></div>
   <div class="result" aria-live="polite"><div class="who" id="resultWho">کادوت رو باز کن تا سورپرایزت رو ببینی!</div><div class="word" id="resultWord">🎁</div></div>
   <div class="controls"><button id="backCategories">↩ انتخاب بخش دیگر</button><button class="highlight" id="newRound">🔀 دور تازه</button><button id="gameHome">⌂ خانه</button></div>
@@ -129,7 +129,7 @@ footer{text-align:center;color:#d9b8f5;font-size:12px;margin:18px 0 0}
 
 <section class="screen" id="scoresScreen">
  <div class="panel">
-  <div class="section-head"><h2>🏆 امتیازات دوستانه</h2><p>هر کادو یک لبخند و یک امتیاز برای بازیکن!</p></div>
+  <div class="section-head"><h2>🏆 جدول امتیازات</h2><p>جایزه بگیر، از تله‌ها فرار کن و قهرمان شو!</p></div>
   <div class="score-list"><div class="score-row"><strong>💗 دلسا</strong><b id="delsaScore">۰ امتیاز</b></div><div class="score-row"><strong>💜 درسا</strong><b id="dorsaScore">۰ امتیاز</b></div></div>
   <div class="controls"><button id="scoresHome">⌂ صفحه اصلی</button><button id="clearScores">پاک کردن امتیازها</button></div>
  </div>
@@ -164,33 +164,60 @@ function renderCategories(){const host=$("categories");host.innerHTML="";data.fo
 function updatePlayers(){
  $("delsaPlayer").classList.toggle("current",turn===0);$("dorsaPlayer").classList.toggle("current",turn===1);
  $("delsaStatus").textContent=turn===0?"نوبت توست!":"منتظر نوبت...";$("dorsaStatus").textContent=turn===1?"نوبت توست!":"منتظر نوبت...";
- $("turnBanner").textContent=opened===10?"🎉 هر دو برنده‌اید! دور تازه شروع کنید.":"👑 نوبت "+players[turn]+" است! یک کادو انتخاب کن";
+ $("turnBanner").textContent=opened===10?"🎉 همه کادوها باز شدند!":"👑 نوبت "+players[turn]+" است! یک کادو انتخاب کن";updateScores();
 }
+const specialCards=[
+{label:"الماس جادویی",emoji:"💎",points:5,kind:"good",note:"۵ امتیاز جایزه گرفتی!"},
+{label:"تاج طلایی",emoji:"👑",points:3,kind:"good",note:"۳ امتیاز جایزه گرفتی!"},
+{label:"قلب مهربانی",emoji:"💗",points:2,kind:"good",note:"۲ امتیاز هدیه گرفتی!"},
+{label:"پری مهربان",emoji:"🧚",points:3,kind:"good",note:"پری مهربان ۳ امتیاز هدیه داد!"},
+{label:"جادوگر شرور",emoji:"🧙‍♀️",points:-3,kind:"bad",note:"طلسم شدی؛ ۳ امتیاز کم شد!"},
+{label:"تله تار عنکبوت",emoji:"🕸️",points:-2,kind:"bad",note:"در تله افتادی؛ ۲ امتیاز کم شد!"},
+{label:"کلم بروکلی بدطعم",emoji:"🥦",points:-1,kind:"bad",note:"غذای بدطعم بود؛ ۱ امتیاز کم شد!"},
+{label:"ماهی بدبو",emoji:"🐟",points:-2,kind:"bad",note:"چه سورپرایز بدبویی؛ ۲ امتیاز کم شد!"},
+{label:"دزد امتیاز",emoji:"🥷",points:0,kind:"steal",note:"۲ امتیاز از حریف به تو منتقل شد!"},
+{label:"معجون نجات",emoji:"🧪",points:2,kind:"good",note:"معجون جادویی ۲ امتیاز به تو داد!"},
+{label:"چالش خنده‌دار",emoji:"🎭",points:2,kind:"challenge",note:"یک حرکت خنده‌دار اجرا کن؛ ۲ امتیاز گرفتی!"}
+];
+
 function startGame(index){
- selected=index;turn=Math.random()<0.5?0:1;opened=0;locked=false;deck=shuffle([...data[index].words]).slice(0,10);
+ selected=index;turn=Math.random()<0.5?0:1;opened=0;locked=false;
+ const words=shuffle([...data[index].words]).slice(0,7).map(label=>({label,emoji:"🎁",kind:"word",points:1,note:"کلمه معمولی؛ ۱ امتیاز گرفتی!"}));
+ deck=shuffle([...words,...shuffle([...specialCards]).slice(0,3)]);
  $("categoryTitle").textContent=data[index].emoji+" بخش "+data[index].name;
  $("resultWho").textContent="کادوت رو باز کن تا سورپرایزت رو ببینی!";$("resultWord").textContent="🎁";
  const host=$("giftGrid");host.innerHTML="";
- shuffle([...deck]).forEach(word=>{const b=document.createElement("button");b.type="button";b.className="gift";b.textContent="🎁";b.setAttribute("aria-label","کادوی مخفی");b.addEventListener("click",()=>openGift(b,word));host.appendChild(b)});
+ deck.forEach(card=>{const b=document.createElement("button");b.type="button";b.className="gift";b.textContent="🎁";b.setAttribute("aria-label","کادوی مخفی");b.addEventListener("click",()=>openGift(b,card));host.appendChild(b)});
  updatePlayers();show("gameScreen");
 }
-function openGift(button,word){
+function saveScores(){try{localStorage.setItem("dordeliScores",JSON.stringify(score))}catch(e){}}
+function openGift(button,card){
  if(locked||button.disabled)return;
- const activePlayer=players[turn];button.disabled=true;button.classList.add("opened");const span=document.createElement("span");span.className="word";span.textContent=word;button.replaceChildren(span);
- $("resultWho").textContent="آفرین "+activePlayer+"! سورپرایز تو این بود:";$("resultWord").textContent=word;
- score[turn]++;try{localStorage.setItem("dordeliScores",JSON.stringify(score))}catch(e){}opened++;
- if(opened===10){locked=true;$("turnBanner").textContent="🎉 همه کادوها باز شدند! هر دو عالی بودید!";$("delsaStatus").textContent="آفرین!";$("dorsaStatus").textContent="آفرین!";$("delsaPlayer").classList.remove("current");$("dorsaPlayer").classList.remove("current");showModal("🎁 سورپرایز آخر!", "<p style=\"font-size:30px;color:#ffe69a;font-weight:bold\">"+word+"</p><p>همه کادوها باز شدند! دلسا و درسا، هر دو برنده‌اید! 💜</p>")}
- else{turn=1-turn;updatePlayers();showModal("🎁 کادو باز شد!", "<p>"+activePlayer+" جان، کادوی تو این بود:</p><p style=\"font-size:30px;color:#ffe69a;font-weight:bold\">"+word+"</p><p style=\"font-weight:bold\">حالا نوبت "+players[turn]+" است! 👑</p>")}
+ const active=turn,other=1-active,activePlayer=players[active];button.disabled=true;button.classList.add("opened");
+ const span=document.createElement("span");span.className="word";span.textContent=card.emoji;button.replaceChildren(span);
+ let effect=card.note,pointsText;
+ if(card.kind==="steal"){const taken=Math.min(2,Math.max(0,score[other]));score[other]-=taken;score[active]+=taken;effect=taken?("۲ امتیاز از "+players[other]+" گرفتی!"):"حریفت امتیازی نداشت؛ این بار چیزی دزدیده نشد!";pointsText="انتقال امتیاز"}
+ else{score[active]+=card.points;pointsText=(card.points>0?"+":"")+card.points+" امتیاز"}
+ saveScores();opened++;
+ $("resultWho").textContent=activePlayer+"، کارت تو:";$("resultWord").textContent=card.emoji+" "+card.label;updateScores();
+ if(opened===10){
+ locked=true;$("turnBanner").textContent="🎉 همه کادوها باز شدند!";$("delsaStatus").textContent="آفرین!";$("dorsaStatus").textContent="آفرین!";$("delsaPlayer").classList.remove("current");$("dorsaPlayer").classList.remove("current");
+ const winner=score[0]===score[1]?"بازی مساوی شد!":(score[0]>score[1]?"دلسا":"درسا")+" قهرمان این رقابت است!";
+ showModal("🏆 پایان دور","<p style='font-size:27px;color:#ffe69a;font-weight:bold'>"+card.emoji+" "+card.label+"</p><p>"+effect+"</p><p>امتیاز کل: دلسا "+score[0]+" | درسا "+score[1]+"</p><p>"+winner+" 💜</p>");
+ }else{
+ turn=1-turn;updatePlayers();
+ showModal("🎁 کادو باز شد!","<p>"+activePlayer+" جان، کارت تو:</p><p style='font-size:27px;color:#ffe69a;font-weight:bold'>"+card.emoji+" "+card.label+"</p><p>"+effect+"</p><p style='font-weight:bold'>"+pointsText+"</p><p>حالا نوبت "+players[turn]+" است! 👑</p>");
+ }
  $("closeModal").textContent="ادامه بازی 💜";
 }
-function updateScores(){$("delsaScore").textContent=score[0].toLocaleString("fa-IR")+" امتیاز";$("dorsaScore").textContent=score[1].toLocaleString("fa-IR")+" امتیاز"}
+function updateScores(){$("delsaScore").textContent=score[0].toLocaleString("fa-IR")+" امتیاز";$("dorsaScore").textContent=score[1].toLocaleString("fa-IR")+" امتیاز";if($("liveDelsa"))$("liveDelsa").textContent=score[0].toLocaleString("fa-IR");if($("liveDorsa"))$("liveDorsa").textContent=score[1].toLocaleString("fa-IR")}
 $("startBtn").onclick=()=>show("categoryScreen");$("scoresBtn").onclick=()=>{updateScores();show("scoresScreen")};
 $("homeBtn").onclick=()=>show("homeScreen");$("categoriesHome").onclick=()=>show("homeScreen");$("gameHome").onclick=()=>show("homeScreen");$("scoresHome").onclick=()=>show("homeScreen");
 $("backCategories").onclick=()=>show("categoryScreen");$("newRound").onclick=()=>startGame(selected);
 $("settingsBtn").onclick=$("homeSettingsBtn").onclick=()=>showModal("⚙ تنظیمات","<p>بازی Dordeli برای دو نفر طراحی شده است.</p><p>بازیکن اول: دلسا 💗<br>بازیکن دوم: درسا 💜</p><p>برای شروع هر دور، کادوها و ترتیب آن‌ها دوباره تصادفی می‌شوند.</p>");
 $("aboutBtn").onclick=()=>showModal("💜 درباره Dordeli","<p>Dordeli یک بازی نوبتی و شاد برای درسا و دلساست؛ با کادوهای مخفی، سورپرایزهای تازه و کلی لحظه قشنگ.</p>");
 $("closeModal").onclick=()=>$("modalWrap").classList.remove("show");$("modalWrap").addEventListener("click",e=>{if(e.target===$("modalWrap"))$("modalWrap").classList.remove("show")});
-$("clearScores").onclick=()=>{score=[0,0];try{localStorage.setItem("dordeliScores",JSON.stringify(score))}catch(e){}updateScores()};
+$("clearScores").onclick=()=>{if(confirm("امتیازهای هر دو بازیکن پاک شود؟")){score=[0,0];saveScores();updateScores()}};
 renderCategories();updateScores();
 </script>
 </body>
