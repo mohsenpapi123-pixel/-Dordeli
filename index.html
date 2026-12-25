@@ -9,7 +9,7 @@
 <style>
 :root{--ink:#301052;--violet:#7626bd;--pink:#f08adf;--lilac:#f6d8ff;--gold:#ffe69a}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;padding:18px 14px 36px;color:#fff;font-family:Tahoma,Arial,sans-serif;background:radial-gradient(ellipse at 50% -10%,#a84bdb 0,#6423a0 33%,#2b1050 76%,#170b2b 100%);overflow-x:hidden}
+body{margin:0;min-height:100vh;padding:12px 10px 30px;color:#fff;font-family:Tahoma,Arial,sans-serif;background:radial-gradient(ellipse at 50% -10%,#d16af4 0,#862fc0 30%,#41146f 68%,#1b0a32 100%);overflow-x:hidden}
 body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;background-image:radial-gradient(#fff 1px,transparent 1.5px);background-size:35px 35px;mask-image:linear-gradient(to bottom,#000,transparent 85%)}
 button{font-family:inherit}
 .app{position:relative;width:min(980px,100%);margin:auto}
@@ -23,12 +23,12 @@ button{font-family:inherit}
 .screen{display:none;animation:appear .35s ease}
 .screen.active{display:block}
 @keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.panel{border:2px solid #f5c7ff99;border-radius:28px;background:linear-gradient(145deg,#7026a8dd,#32115deF);box-shadow:0 12px 35px #10051f77,inset 0 1px 0 #fff6;overflow:hidden}
-.home{display:grid;grid-template-columns:1.05fr .95fr;min-height:510px}
-.home-art{position:relative;display:flex;align-items:center;justify-content:center;padding:25px;background:radial-gradient(circle at 50% 45%,#bd67e8 0,#6d279f 55%,#35145c 100%)}
+.panel{border:2px solid #ffcaffcc;border-radius:25px;background:linear-gradient(145deg,#8c32c7ee,#42136feF);box-shadow:0 10px 30px #10051f77,inset 0 1px 0 #fff9;overflow:hidden}
+.home{display:grid;grid-template-columns:1fr 1fr;min-height:590px}
+.home-art{position:relative;display:flex;align-items:center;justify-content:center;padding:14px;background:radial-gradient(circle at 50% 45%,#d783f2 0,#842fbd 55%,#42146b 100%)}
 .home-art:after{content:"🦋　✦　♡　✧　🦋";position:absolute;inset:15px 8px auto;text-align:center;color:#ffd9ff;font-size:23px;letter-spacing:7px;opacity:.9}
-.hero-image{width:min(100%,390px);aspect-ratio:1;object-fit:cover;border-radius:30px;border:3px solid #f8c7ff;box-shadow:0 0 35px #f0abfc88,0 12px 25px #1a082c88}
-.home-copy{padding:42px 28px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:linear-gradient(150deg,#642397aa,#38115fdd)}
+.hero-image{width:100%;height:100%;max-height:560px;aspect-ratio:1;object-fit:cover;border-radius:22px;border:3px solid #f8c7ff;box-shadow:0 0 35px #f0abfc88,0 12px 25px #1a082c88}
+.home-copy{padding:34px 22px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:linear-gradient(150deg,#812eb8aa,#401366dd)}
 .home-copy h1{font-size:clamp(28px,5vw,43px);margin:0;color:#ffe0ff;text-shadow:0 4px 0 #501875,0 0 18px #f0abfc}
 .tagline{margin:10px 0 25px;color:#f9ddff;font-size:15px}
 .primary,.secondary{border:0;border-radius:19px;padding:14px 24px;font-weight:900;font-size:17px;cursor:pointer;transition:transform .15s,filter .15s}
@@ -43,7 +43,7 @@ button{font-family:inherit}
 .section-head h2{margin:0 0 9px;color:#ffe0ff;font-size:clamp(22px,4vw,30px)}
 .section-head p{margin:0;color:#f0d7ff;font-size:14px}
 .categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;padding:20px 24px 28px}
-.category{min-height:135px;border:2px solid #f6caffaa;border-radius:22px;color:white;cursor:pointer;background:linear-gradient(145deg,#c05be0,#8a36c2 55%,#5a208e);box-shadow:0 6px 0 #3b125f,0 10px 20px #16062266,inset 0 1px 0 #fff9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.category{min-height:145px;border:2px solid #ffd1ff;border-radius:22px;color:white;cursor:pointer;background:linear-gradient(145deg,#ed9af2,#b94ee0 55%,#7728b2);box-shadow:0 6px 0 #3b125f,0 10px 20px #16062266,inset 0 1px 0 #fff9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 .category .emoji{font-size:40px;filter:drop-shadow(0 3px 2px #4a176d)}
 .category b{font-size:16px;text-shadow:0 2px 3px #4a176d}
 .game-panel{padding:18px 20px 24px}
@@ -58,7 +58,7 @@ button{font-family:inherit}
 .center-title p{margin:0;color:#eed5ff;font-size:12px}
 .turn-banner{margin:16px auto 10px;text-align:center;border-radius:16px;padding:11px;background:linear-gradient(90deg,#7e2bb6aa,#d34acb77,#7e2bb6aa);border:1px solid #f7caff66;color:#fff0ff;font-weight:bold}
 .gift-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:690px;margin:18px auto}
-.gift{aspect-ratio:1/1;min-height:85px;border:2px solid #f9caff;border-radius:18px;color:white;cursor:pointer;font-size:clamp(27px,5vw,39px);background:linear-gradient(145deg,#ed8df1 0,#a43ed0 45%,#63219c 100%);box-shadow:0 6px 0 #3b125f,0 9px 16px #17052677,inset 0 1px 0 #fff9;position:relative;overflow:hidden}
+.gift{aspect-ratio:1/1;min-height:85px;border:2px solid #ffd2ff;border-radius:18px;color:white;cursor:pointer;font-size:clamp(27px,5vw,39px);background:linear-gradient(145deg,#ffb5f3 0,#c34fe5 45%,#7724b7 100%);box-shadow:0 6px 0 #3b125f,0 9px 16px #17052677,inset 0 1px 0 #fff9;position:relative;overflow:hidden}
 .gift:after{content:"";position:absolute;inset:8px;border:1px solid #ffffff44;border-radius:11px;pointer-events:none}
 .gift:disabled{cursor:default;box-shadow:none;background:linear-gradient(145deg,#4b2869,#32174b);border-color:#d6a5e655}
 .gift .word{display:block;font-size:clamp(11px,2.1vw,16px);font-weight:bold;line-height:1.4;padding:5px;overflow-wrap:anywhere}
@@ -173,11 +173,12 @@ function startGame(index){
 }
 function openGift(button,word){
  if(locked||button.disabled)return;
- button.disabled=true;button.classList.add("opened");const span=document.createElement("span");span.className="word";span.textContent=word;button.replaceChildren(span);
- $("resultWho").textContent="آفرین "+players[turn]+"! سورپرایز تو این بود:";$("resultWord").textContent=word;
+ const activePlayer=players[turn];button.disabled=true;button.classList.add("opened");const span=document.createElement("span");span.className="word";span.textContent=word;button.replaceChildren(span);
+ $("resultWho").textContent="آفرین "+activePlayer+"! سورپرایز تو این بود:";$("resultWord").textContent=word;
  score[turn]++;opened++;
- if(opened===10){locked=true;$("turnBanner").textContent="🎉 همه کادوها باز شدند! هر دو عالی بودید!";$("delsaStatus").textContent="آفرین!";$("dorsaStatus").textContent="آفرین!";$("delsaPlayer").classList.remove("current");$("dorsaPlayer").classList.remove("current")}
- else{turn=1-turn;updatePlayers()}
+ if(opened===10){locked=true;$("turnBanner").textContent="🎉 همه کادوها باز شدند! هر دو عالی بودید!";$("delsaStatus").textContent="آفرین!";$("dorsaStatus").textContent="آفرین!";$("delsaPlayer").classList.remove("current");$("dorsaPlayer").classList.remove("current");showModal("🎁 سورپرایز آخر!", "<p style=\"font-size:30px;color:#ffe69a;font-weight:bold\">"+word+"</p><p>همه کادوها باز شدند! دلسا و درسا، هر دو برنده‌اید! 💜</p>")}
+ else{turn=1-turn;updatePlayers();showModal("🎁 کادو باز شد!", "<p>"+activePlayer+" جان، کادوی تو این بود:</p><p style=\"font-size:30px;color:#ffe69a;font-weight:bold\">"+word+"</p><p style=\"font-weight:bold\">حالا نوبت "+players[turn]+" است! 👑</p>")}
+ $("closeModal").textContent="ادامه بازی 💜";
 }
 function updateScores(){$("delsaScore").textContent=score[0].toLocaleString("fa-IR")+" امتیاز";$("dorsaScore").textContent=score[1].toLocaleString("fa-IR")+" امتیاز"}
 $("startBtn").onclick=()=>show("categoryScreen");$("scoresBtn").onclick=()=>{updateScores();show("scoresScreen")};
