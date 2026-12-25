@@ -105,7 +105,7 @@ footer{text-align:center;color:#d9b8f5;font-size:12px;margin:18px 0 0}
     <button class="primary" id="startBtn">▶ شروع بازی</button>
     <button class="secondary" id="scoresBtn">🏆 امتیازات</button>
    </div>
-   <div class="mini-menu"><button id="aboutBtn">♡ درباره بازی</button><button id="homeSettingsBtn">⚙ تنظیمات</button></div><div class="adventure-tools"><button id="shopBtn">🪄 جادوخانه</button><button id="missionBtn">📜 مأموریت‌ها</button><button id="storyBtn">🗺️ نقشه ماجراجویی</button><button id="bossBtn">🐉 نبرد غول</button></div><div class="adventure-tools" style="color:#ffe8ff;font-size:12px"><span id="homeProgress">سطح‌ها و جایزه‌ها</span></div>
+   <div class="mini-menu"><button id="aboutBtn">♡ درباره بازی</button><button id="homeSettingsBtn">⚙ تنظیمات</button></div><div class="adventure-tools"><button id="shopBtn">🪄 جادوخانه</button><button id="missionBtn">📜 مأموریت‌ها</button><button id="storyBtn">🗺️ نقشه ماجراجویی</button><button id="bossBtn">🐉 نبرد غول</button><button id="medalsBtn">🏅 تالار مدال‌ها</button></div><div class="adventure-tools" style="color:#ffe8ff;font-size:12px"><span id="homeProgress">سطح‌ها و جایزه‌ها</span></div>
    <p class="sparkle" style="margin:22px 0 0">🎁　🦋　💜　🦋　🎁</p>
   </div>
  </div>
@@ -287,6 +287,30 @@ const baseStartGame=startGame;
 startGame=function(index){baseStartGame(index);if(Math.random()<0.35){const secret={label:"گنج اسرارآمیز",emoji:"🗝️",kind:"secret",points:0,note:"گنج مخفی پیدا شد!"};const pos=Math.floor(Math.random()*7);deck[pos]=secret;const btn=$("giftGrid").children[pos];if(btn)btn.setAttribute("aria-label","یک کادوی اسرارآمیز در میان هدیه‌ها پنهان است")}};
 const baseOpenGift=openGift;
 openGift=function(button,card){if(card.kind!=="secret"){baseOpenGift(button,card);return}if(locked||button.disabled)return;const p=turn;button.disabled=true;button.classList.add("opened");button.replaceChildren(Object.assign(document.createElement("span"),{className:"word",textContent:"🗝️"}));opened++;gems[p]+=10;addXP(p,8);persistAdventure();questTick("open",p);$("resultWho").textContent=players[p]+"، راز را پیدا کردی!";$("resultWord").textContent="🗝️ گنج اسرارآمیز";if(opened===10){locked=true;const wi=score[0]===score[1]?-1:score[0]>score[1]?0:1;if(wi>=0){addXP(wi,12);gems[wi]+=5;questTick("round",wi)}showModal("🗝️ گنج افسانه‌ای!", "<p>۱۰ الماس و ۸ تجربه جایزه گرفتی!</p><p>این گنج یکی از رازهای کمیاب Dordeli است.</p><p>امتیاز نهایی: دلسا "+score[0]+" · درسا "+score[1]+"</p>")}else{turn=1-turn;updatePlayers();showModal("🗝️ گنج مخفی!", "<p>"+players[p]+" گنج اسرارآمیز را پیدا کرد!</p><p>💎 ۱۰ الماس و ⭐ ۸ تجربه گرفتی.</p><p>حالا نوبت "+players[turn]+" است.</p>")}$("closeModal").textContent="ادامه بازی 💜"};
+
+
+/* Medal gallery and lifetime achievements */
+let medalState=(()=>{try{return JSON.parse(localStorage.getItem("dordeliMedals"))||{earned:[],gifts:0,categories:[]}}catch(e){return {earned:[],gifts:0,categories:[]}}})();
+const medalCatalog=[
+{id:"first-gift",title:"اولین سورپرایز",emoji:"🎁",desc:"اولین کادو را باز کن"},
+{id:"ten-gifts",title:"شکارچی کادو",emoji:"🎀",desc:"۱۰ کادو باز کن"},
+{id:"fifty-gifts",title:"استاد سورپرایز",emoji:"🌟",desc:"۵۰ کادو باز کن"},
+{id:"all-categories",title:"جهان‌گرد رنگی",emoji:"🌈",desc:"همه ۱۲ دسته را امتحان کن"},
+{id:"first-boss",title:"غول‌شکن",emoji:"⚔️",desc:"اولین غول را شکست بده"},
+{id:"three-bosses",title:"قهرمان سرزمین‌ها",emoji:"🏰",desc:"سه غول را شکست بده"},
+{id:"all-bosses",title:"افسانه Dordeli",emoji:"👑",desc:"هر پنج غول را شکست بده"},
+{id:"level-five",title:"ستاره درخشان",emoji:"✨",desc:"به سطح پنج برس"}
+];
+function saveMedals(){try{localStorage.setItem("dordeliMedals",JSON.stringify(medalState))}catch(e){}}
+function awardMedal(id){if(!medalState.earned.includes(id)){medalState.earned.push(id);saveMedals();const m=medalCatalog.find(x=>x.id===id);if(m)showModal("🏅 مدال تازه!","<p style='font-size:34px'>"+m.emoji+"</p><b>"+m.title+"</b><p>"+m.desc+"</p><p>به تالار مدال‌ها اضافه شد!</p>")}}
+function medalGallery(){let h="<p>هر مدالی که به دست می‌آورید اینجا برای همیشه نگهداری می‌شود.</p><div class='adventure-card'>🎁 کادوهای بازشده: "+medalState.gifts+" · 🗺️ دسته‌های امتحان‌شده: "+medalState.categories.length+"/۱۲</div>";medalCatalog.forEach(m=>{const got=medalState.earned.includes(m.id);h+="<div class='adventure-card' style='opacity:"+(got?"1":".55")+"'><b>"+(got?m.emoji:"🔒")+" "+m.title+"</b><p class='adventure-muted'>"+m.desc+"</p><small>"+(got?"🏅 دریافت شده":"هنوز دریافت نشده")+"</small></div>"});showModal("🏅 تالار افتخارات",h)}
+const medalTrackedStart=startGame;
+startGame=function(index){medalState.categories=Array.from(new Set([...medalState.categories,index]));saveMedals();if(medalState.categories.length===12)awardMedal("all-categories");medalTrackedStart(index)};
+const medalTrackedOpen=openGift;
+openGift=function(button,card){if(locked||button.disabled)return;medalTrackedOpen(button,card);medalState.gifts++;saveMedals();if(medalState.gifts>=1)awardMedal("first-gift");if(medalState.gifts>=10)awardMedal("ten-gifts");if(medalState.gifts>=50)awardMedal("fifty-gifts");players.forEach((p,i)=>{if(levelOf(xp[i])>=5)awardMedal("level-five")})};
+const medalTrackedBossHit=bossHit;
+bossHit=function(i){const before=story.cleared;medalTrackedBossHit(i);if(story.cleared>before){if(story.cleared>=1)awardMedal("first-boss");if(story.cleared>=3)awardMedal("three-bosses");if(story.cleared>=5)awardMedal("all-bosses")}};
+$("medalsBtn").onclick=medalGallery;
 
 
 renderCategories();updateScores();
