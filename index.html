@@ -105,7 +105,7 @@ footer{text-align:center;color:#d9b8f5;font-size:12px;margin:18px 0 0}
     <button class="primary" id="startBtn">▶ شروع بازی</button>
     <button class="secondary" id="scoresBtn">🏆 امتیازات</button>
    </div>
-   <div class="mini-menu"><button id="aboutBtn">♡ درباره بازی</button><button id="homeSettingsBtn">⚙ تنظیمات</button></div><div class="adventure-tools"><button id="shopBtn">🪄 جادوخانه</button><button id="missionBtn">📜 مأموریت‌ها</button></div><div class="adventure-tools" style="color:#ffe8ff;font-size:12px"><span id="homeProgress">سطح‌ها و جایزه‌ها</span></div>
+   <div class="mini-menu"><button id="aboutBtn">♡ درباره بازی</button><button id="homeSettingsBtn">⚙ تنظیمات</button></div><div class="adventure-tools"><button id="shopBtn">🪄 جادوخانه</button><button id="missionBtn">📜 مأموریت‌ها</button><button id="storyBtn">🗺️ نقشه ماجراجویی</button><button id="bossBtn">🐉 نبرد غول</button></div><div class="adventure-tools" style="color:#ffe8ff;font-size:12px"><span id="homeProgress">سطح‌ها و جایزه‌ها</span></div>
    <p class="sparkle" style="margin:22px 0 0">🎁　🦋　💜　🦋　🎁</p>
   </div>
  </div>
@@ -264,6 +264,30 @@ const oldUpdateScores=updateScores;
 updateScores=function(){oldUpdateScores();const el=$("homeProgress");if(el)el.textContent=progressSummary()};
 $("shopBtn").onclick=openShop;$("missionBtn").onclick=openMissions;
 $("homeProgress").onclick=showProgress;
+
+/* Story chapters, cooperative boss battles and rare treasure cards */
+let story=(()=>{try{return JSON.parse(localStorage.getItem("dordeliStory"))||{cleared:0,battles:0}}catch(e){return {cleared:0,battles:0}}})();
+let boss=null;
+const chapters=[
+{name:"جنگل پروانه‌های گمشده",boss:"اژدهای خاردار",emoji:"🐉",hp:12,reward:12},
+{name:"قلعه آینه‌های جادویی",boss:"جادوگر آینه‌ای",emoji:"🧙‍♀️",hp:15,reward:15},
+{name:"جزیره آب‌نبات‌ها",boss:"هیولای ژله‌ای",emoji:"🍬",hp:18,reward:18},
+{name:"کوهستان ابرهای صورتی",boss:"غول برفی",emoji:"☃️",hp:21,reward:21},
+{name:"قصر ستاره‌ها",boss:"نگهبان تاریکی",emoji:"🌑",hp:25,reward:30}
+];
+function saveStory(){try{localStorage.setItem("dordeliStory",JSON.stringify(story))}catch(e){}}
+function storyMap(){let h="<p>با هم از پنج سرزمین جادویی عبور کنید و نگهبان هر سرزمین را شکست دهید.</p>";chapters.forEach((ch,i)=>{const done=i<story.cleared,open=i<=story.cleared;h+="<div class='adventure-card'><b>"+ch.emoji+" مرحله "+(i+1)+": "+ch.name+"</b><p class='adventure-muted'>غول مرحله: "+ch.boss+"</p><small>"+(done?"✅ فتح شده":open?"🔓 آماده نبرد":"🔒 پس از مرحله قبل باز می‌شود")+"</small></div>"});h+="<p>سرزمین‌های فتح‌شده: "+story.cleared+" از ۵</p><button onclick='beginBoss()' "+(story.cleared>=5?"disabled":"")+">⚔️ "+(story.cleared>=5?"همه مرحله‌ها فتح شده":"شروع مرحله بعد")+"</button>";showModal("🗺️ نقشه ماجراجویی",h)}
+window.beginBoss=function(){if(story.cleared>=chapters.length){showModal("🏆 قهرمان‌ها","<p>همه سرزمین‌ها را فتح کردید! شما نگهبانان مهربانی هستید.</p>");return}const ch=chapters[story.cleared];boss={chapter:story.cleared,hp:ch.hp,max:ch.hp,turn:0,rounds:0};renderBoss()};
+function renderBoss(){if(!boss)return;const ch=chapters[boss.chapter];const attacks=[{name:"ضربه ستاره‌ای",dmg:3,emoji:"⭐"},{name:"طلسم رنگین‌کمان",dmg:4,emoji:"🌈"},{name:"قدرت دوستی",dmg:5,emoji:"💞"}];let h="<p style='font-size:38px'>"+ch.emoji+"</p><p><b>"+ch.boss+"</b> ظاهر شده است!</p><p>قهرمان نوبت: <b>"+players[boss.turn]+"</b></p><p>جان غول: "+boss.hp+" از "+boss.max+"</p><div class='progress-line'><span style='width:"+(100*boss.hp/boss.max)+"%'></span></div><p>یکی از قدرت‌ها را انتخاب کنید:</p>";attacks.forEach((a,i)=>{h+="<div class='adventure-card'><button data-boss-hit='"+i+"'>"+a.emoji+" "+a.name+" · "+a.dmg+" ضربه</button></div>"});h+="<p class='adventure-muted'>برای شکست غول با هم همکاری کنید؛ نوبت‌ها یکی‌درمیان است.</p>";showModal("⚔️ نبرد بزرگ",h)}
+function bossHit(i){if(!boss)return;const attacks=[3,4,5],names=["ضربه ستاره‌ای","طلسم رنگین‌کمان","قدرت دوستی"];const p=boss.turn;boss.hp=Math.max(0,boss.hp-attacks[i]);boss.rounds++;if(boss.hp<=0){const ch=chapters[boss.chapter];story.cleared++;story.battles++;gems[0]+=ch.reward;gems[1]+=ch.reward;addXP(0,10);addXP(1,10);persistAdventure();saveStory();boss=null;showModal("🌟 سرزمین آزاد شد!", "<p>"+ch.boss+" شکست خورد!</p><p>دلسا و درسا با همکاری هم "+ch.name+" را نجات دادند.</p><p>هر کدام 💎 "+ch.reward+" الماس و ⭐ ۱۰ تجربه گرفتید.</p><p>مرحله بعدی در نقشه باز شد!</p>");return}boss.turn=1-boss.turn;renderBoss()}
+$("modalText").addEventListener("click",e=>{const b=e.target.closest("[data-boss-hit]");if(b)bossHit(Number(b.getAttribute("data-boss-hit")))});
+$("storyBtn").onclick=storyMap;$("bossBtn").onclick=()=>story.cleared>=chapters.length?storyMap():beginBoss();
+/* Rare secret card: chance to replace one ordinary word in a round */
+const baseStartGame=startGame;
+startGame=function(index){baseStartGame(index);if(Math.random()<0.35){const secret={label:"گنج اسرارآمیز",emoji:"🗝️",kind:"secret",points:0,note:"گنج مخفی پیدا شد!"};const pos=Math.floor(Math.random()*7);deck[pos]=secret;const btn=$("giftGrid").children[pos];if(btn)btn.setAttribute("aria-label","یک کادوی اسرارآمیز در میان هدیه‌ها پنهان است")}};
+const baseOpenGift=openGift;
+openGift=function(button,card){if(card.kind!=="secret"){baseOpenGift(button,card);return}if(locked||button.disabled)return;const p=turn;button.disabled=true;button.classList.add("opened");button.replaceChildren(Object.assign(document.createElement("span"),{className:"word",textContent:"🗝️"}));opened++;gems[p]+=10;addXP(p,8);persistAdventure();questTick("open",p);$("resultWho").textContent=players[p]+"، راز را پیدا کردی!";$("resultWord").textContent="🗝️ گنج اسرارآمیز";if(opened===10){locked=true;const wi=score[0]===score[1]?-1:score[0]>score[1]?0:1;if(wi>=0){addXP(wi,12);gems[wi]+=5;questTick("round",wi)}showModal("🗝️ گنج افسانه‌ای!", "<p>۱۰ الماس و ۸ تجربه جایزه گرفتی!</p><p>این گنج یکی از رازهای کمیاب Dordeli است.</p><p>امتیاز نهایی: دلسا "+score[0]+" · درسا "+score[1]+"</p>")}else{turn=1-turn;updatePlayers();showModal("🗝️ گنج مخفی!", "<p>"+players[p]+" گنج اسرارآمیز را پیدا کرد!</p><p>💎 ۱۰ الماس و ⭐ ۸ تجربه گرفتی.</p><p>حالا نوبت "+players[turn]+" است.</p>")}$("closeModal").textContent="ادامه بازی 💜"};
+
 
 renderCategories();updateScores();
 </script>
