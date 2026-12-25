@@ -79,6 +79,12 @@ button{font-family:inherit}
 .modal button{margin:6px}
 footer{text-align:center;color:#d9b8f5;font-size:12px;margin:18px 0 0}
 @media(max-width:650px){body{padding:12px 10px 28px}.home{grid-template-columns:1fr}.home-art{padding:18px}.hero-image{width:min(76vw,300px);height:auto;aspect-ratio:1}.home-copy{padding:25px 18px}.categories{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:15px}.category{min-height:112px}.category .emoji{font-size:34px}.game-panel{padding:14px 10px 18px}.player{min-width:0;padding:6px 8px}.player img{width:35px;height:35px}.player strong{font-size:13px}.center-title h2{font-size:18px}.gift-grid{gap:7px}.gift{min-height:58px;border-radius:13px}.gift:after{inset:5px}.brand img{width:47px;height:47px}}
+
+/* Adventure progression */
+.adventure-tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.adventure-tools button{background:linear-gradient(145deg,#ffe2ff,#e9a1f2);color:#4b176c;border:1px solid #ffd6ff;border-radius:13px;padding:10px 14px;font-weight:900;cursor:pointer;box-shadow:0 3px 0 #7b2c9f}
+.progress-line{height:9px;border-radius:20px;background:#ffffff30;overflow:hidden;margin:6px 0 12px}.progress-line span{display:block;height:100%;background:linear-gradient(90deg,#ffe69a,#ff9eea);border-radius:20px}
+.adventure-card{background:#ffffff16;border:1px solid #f4caff77;border-radius:16px;padding:12px;margin:9px 0;text-align:right}.adventure-card button{background:#f4b4f4;color:#451365;border:0;border-radius:10px;padding:8px 12px;font-weight:bold;cursor:pointer}.adventure-muted{font-size:12px;color:#f2d8ff}
 </style>
 </head>
 <body>
@@ -99,7 +105,7 @@ footer{text-align:center;color:#d9b8f5;font-size:12px;margin:18px 0 0}
     <button class="primary" id="startBtn">▶ شروع بازی</button>
     <button class="secondary" id="scoresBtn">🏆 امتیازات</button>
    </div>
-   <div class="mini-menu"><button id="aboutBtn">♡ درباره بازی</button><button id="homeSettingsBtn">⚙ تنظیمات</button></div>
+   <div class="mini-menu"><button id="aboutBtn">♡ درباره بازی</button><button id="homeSettingsBtn">⚙ تنظیمات</button></div><div class="adventure-tools"><button id="shopBtn">🪄 جادوخانه</button><button id="missionBtn">📜 مأموریت‌ها</button></div><div class="adventure-tools" style="color:#ffe8ff;font-size:12px"><span id="homeProgress">سطح‌ها و جایزه‌ها</span></div>
    <p class="sparkle" style="margin:22px 0 0">🎁　🦋　💜　🦋　🎁</p>
   </div>
  </div>
@@ -218,6 +224,47 @@ $("settingsBtn").onclick=$("homeSettingsBtn").onclick=()=>showModal("⚙ تنظ�
 $("aboutBtn").onclick=()=>showModal("💜 درباره Dordeli","<p>Dordeli یک بازی نوبتی و شاد برای درسا و دلساست؛ با کادوهای مخفی، سورپرایزهای تازه و کلی لحظه قشنگ.</p>");
 $("closeModal").onclick=()=>$("modalWrap").classList.remove("show");$("modalWrap").addEventListener("click",e=>{if(e.target===$("modalWrap"))$("modalWrap").classList.remove("show")});
 $("clearScores").onclick=()=>{if(confirm("امتیازهای هر دو بازیکن پاک شود؟")){score=[0,0];saveScores();updateScores()}};
+
+/* Dordeli adventure: levels, daily quests, gems and protective shields */
+let xp=(()=>{try{return JSON.parse(localStorage.getItem("dordeliXP"))||[0,0]}catch(e){return [0,0]}})();
+let gems=(()=>{try{return JSON.parse(localStorage.getItem("dordeliGems"))||[0,0]}catch(e){return [0,0]}})();
+let shields=(()=>{try{return JSON.parse(localStorage.getItem("dordeliShields"))||[0,0]}catch(e){return [0,0]}})();
+const levelOf=n=>Math.floor(Math.sqrt(Math.max(0,n)/30))+1;
+const levelXp=n=>Math.pow(levelOf(n),2)*30;
+const questTemplates=[{id:"open",title:"کادو بازکن حرفه‌ای",desc:"۵ کادو باز کن",goal:5,reward:5},{id:"good",title:"شکارچی خوش‌شانسی",desc:"یک کارت جایزه‌دار پیدا کن",goal:1,reward:6},{id:"round",title:"قهرمان رقابت",desc:"یک دور را ببر",goal:1,reward:8},{id:"play",title:"وقت خوش دونفره",desc:"۳ کادو در یک روز باز کن",goal:3,reward:4},{id:"big",title:"گنج‌یاب",desc:"کارت الماس یا تاج پیدا کن",goal:1,reward:7}];
+function todayKey(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function loadQuests(){try{const q=JSON.parse(localStorage.getItem("dordeliQuests"));if(q&&q.day===todayKey())return q;}catch(e){}const chosen=shuffle([...questTemplates]).slice(0,3);return {day:todayKey(),items:chosen.map(q=>({...q,progress:0,done:false}))}}
+let quests=loadQuests();
+function persistAdventure(){try{localStorage.setItem("dordeliXP",JSON.stringify(xp));localStorage.setItem("dordeliGems",JSON.stringify(gems));localStorage.setItem("dordeliShields",JSON.stringify(shields));localStorage.setItem("dordeliQuests",JSON.stringify(quests))}catch(e){}}
+function addXP(p,n){xp[p]+=n;gems[p]+=Math.max(1,Math.floor(n/3));persistAdventure()}
+function questTick(id,p){let changed=false;quests.items.forEach(q=>{if(q.id===id&&!q.done){q.progress=Math.min(q.goal,q.progress+1);if(q.progress>=q.goal){q.done=true;gems[p]+=q.reward;changed=true;showModal("🎉 مأموریت کامل شد!", "<p>"+q.title+"</p><p>💎 "+q.reward+" الماس جایزه گرفتی!</p>")} }});persistAdventure();if(changed)persistAdventure()}
+function progressSummary(){return players.map((n,i)=>n+": سطح "+levelOf(xp[i])+" · 💎 "+gems[i]+" · 🛡 "+shields[i]).join("　 |　 ")}
+function openMissions(){let html="<p>هر روز سه مأموریت تازه داری. با انجامشان الماس بگیر!</p>";quests.items.forEach(q=>{html+="<div class='adventure-card'><b>"+q.title+"</b><p class='adventure-muted'>"+q.desc+" · جایزه: 💎 "+q.reward+"</p><div class='progress-line'><span style='width:"+(100*q.progress/q.goal)+"%'></span></div><small>"+q.progress+" از "+q.goal+(q.done?" · انجام شد ✅":"")+"</small></div>"});showModal("📜 مأموریت‌های امروز",html)}
+function openShop(){let html="<p>الماس‌ها را برای کمک‌های جادویی خرج کن. هر بازیکن موجودی جداگانه دارد.</p>";players.forEach((p,i)=>{html+="<div class='adventure-card'><b>"+p+"</b><p>💎 "+gems[i]+" الماس　 ·　🛡 "+shields[i]+" سپر</p><button onclick='buyShield("+i+")'>خرید سپر محافظ · ۸ الماس</button></div>"});showModal("🪄 جادوخانه",html)}
+window.buyShield=function(i){if(gems[i]<8){showModal("الماس کافی نیست","<p>با انجام مأموریت‌ها الماس جمع کن و دوباره سر بزن! 💜</p>");return}gems[i]-=8;shields[i]++;persistAdventure();openShop()};
+function showProgress(){let html="";players.forEach((p,i)=>{let lv=levelOf(xp[i]),need=levelXp(xp[i]),base=(lv-1)*(lv-1)*30,percent=Math.min(100,Math.round((xp[i]-base)/(need-base)*100));html+="<div class='adventure-card'><b>"+p+" · سطح "+lv+"</b><p>⭐ "+xp[i]+" تجربه　💎 "+gems[i]+" الماس　🛡 "+shields[i]+" سپر</p><div class='progress-line'><span style='width:"+percent+"%'></span></div><small>تا سطح بعدی: "+Math.max(0,need-xp[i])+" تجربه</small></div>"});showModal("✨ پیشرفت قهرمان‌ها",html)}
+const originalOpenGift=openGift;
+openGift=function(button,card){
+ if(locked||button.disabled)return;
+ const active=turn,other=1-active,activePlayer=players[active];button.disabled=true;button.classList.add("opened");const span=document.createElement("span");span.className="word";span.textContent=card.emoji;button.replaceChildren(span);
+ let effect=card.note,pointsText;
+ if(card.kind==="steal"){const taken=Math.min(2,Math.max(0,score[other]));score[other]-=taken;score[active]+=taken;effect=taken?("۲ امتیاز از "+players[other]+" گرفتی!"):"حریفت امتیازی نداشت؛ این بار چیزی دزدیده نشد!";pointsText="انتقال امتیاز"}
+ else if(card.points<0&&shields[active]>0){shields[active]--;effect="🛡 سپر محافظت کرد! هیچ امتیازی از دست ندادی.";pointsText="سپر مصرف شد"}
+ else{score[active]+=card.points;pointsText=(card.points>0?"+":"")+card.points+" امتیاز"}
+ const gained=card.kind==="good"?Math.max(2,card.points*2):(card.kind==="word"?2:card.kind==="challenge"?3:1);
+ addXP(active,gained);opened++;questTick("open",active);questTick("play",active);if(card.kind==="good")questTick("good",active);if(card.label==="الماس جادویی"||card.label==="تاج طلایی")questTick("big",active);
+ saveScores();$( "resultWho").textContent=activePlayer+"، کارت تو:"; $("resultWord").textContent=card.emoji+" "+card.label;updatePlayers();
+ if(opened===10){locked=true;$("turnBanner").textContent="🎉 همه کادوها باز شدند!";$("delsaStatus").textContent="آفرین!";$("dorsaStatus").textContent="آفرین!";$("delsaPlayer").classList.remove("current");$("dorsaPlayer").classList.remove("current");
+ let winner="بازی مساوی شد!";if(score[0]!==score[1]){const wi=score[0]>score[1]?0:1;winner=players[wi]+" قهرمان این رقابت است!";addXP(wi,12);gems[wi]+=5;questTick("round",wi);persistAdventure()}
+ showModal("🏆 پایان دور","<p style='font-size:27px;color:#ffe69a;font-weight:bold'>"+card.emoji+" "+card.label+"</p><p>"+effect+"</p><p>امتیاز کل: دلسا "+score[0]+" | درسا "+score[1]+"</p><p>"+winner+" 💜</p><p>⭐ تجربه‌ها و 💎 الماس‌ها ذخیره شدند.</p>");
+ }else{turn=1-turn;updatePlayers();showModal("🎁 کادو باز شد!","<p>"+activePlayer+" جان، کارت تو:</p><p style='font-size:27px;color:#ffe69a;font-weight:bold'>"+card.emoji+" "+card.label+"</p><p>"+effect+"</p><p style='font-weight:bold'>"+pointsText+" · ⭐ +"+gained+" تجربه</p><p>حالا نوبت "+players[turn]+" است! 👑</p>")}
+ $("closeModal").textContent="ادامه بازی 💜";
+};
+const oldUpdateScores=updateScores;
+updateScores=function(){oldUpdateScores();const el=$("homeProgress");if(el)el.textContent=progressSummary()};
+$("shopBtn").onclick=openShop;$("missionBtn").onclick=openMissions;
+$("homeProgress").onclick=showProgress;
+
 renderCategories();updateScores();
 </script>
 </body>
