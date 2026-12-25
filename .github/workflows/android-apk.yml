@@ -32,28 +32,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Prepare offline game assets and launcher icon
+      - name: Prepare offline game assets and launcher icons
         run: |
           mkdir -p app/src/main/assets
           cp index.html app/src/main/assets/index.html
           cp icon.png app/src/main/assets/icon.png
-          python3 - <<'PY'
-          from PIL import Image, ImageOps
-          from pathlib import Path
-          source = Image.open("icon.png").convert("RGBA")
-          sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-          for folder, size in sizes.items():
-              target = Path("app/src/main/res") / folder
-              target.mkdir(parents=True, exist_ok=True)
-              icon = ImageOps.fit(source, (size, size), method=Image.Resampling.LANCZOS)
-              icon.save(target / "ic_launcher.png", optimize=True)
-          PY
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          mkdir -p app/src/main/res/mipmap-mdpi app/src/main/res/mipmap-hdpi app/src/main/res/mipmap-xhdpi app/src/main/res/mipmap-xxhdpi app/src/main/res/mipmap-xxxhdpi
+          convert icon.png -resize 48x48^ -gravity center -extent 48x48 app/src/main/res/mipmap-mdpi/ic_launcher.png
+          convert icon.png -resize 72x72^ -gravity center -extent 72x72 app/src/main/res/mipmap-hdpi/ic_launcher.png
+          convert icon.png -resize 96x96^ -gravity center -extent 96x96 app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          convert icon.png -resize 144x144^ -gravity center -extent 144x144 app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          convert icon.png -resize 192x192^ -gravity center -extent 192x192 app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
