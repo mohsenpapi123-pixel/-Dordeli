@@ -1,108 +1,66 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#6d28d9">
-<title>Dordeli | بازی درسا و دلسا</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#6d28d9"><title>Dordeli | دنیای درسا و دلسا</title>
 <link rel="icon" type="image/png" href="icon.png">
 <style>
-:root{color-scheme:dark;--pink:#f0abfc;--purple:#8b5cf6;--deep:#160b2c}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;font-family:Tahoma,Arial,sans-serif;color:#fff;background:radial-gradient(ellipse at 50% 0%,#54218b 0,#241044 48%,#10091f 100%);padding:22px 14px 40px}
-main{width:min(760px,100%);margin:auto;text-align:center}
-header img{width:104px;height:104px;object-fit:cover;border-radius:25px;border:2px solid #e879f9;box-shadow:0 0 25px #c026d355}
-h1{font-size:clamp(28px,6vw,42px);margin:12px 0 6px;color:#f5d0fe}
-.sub{color:#e9d5ff;margin:0 0 22px}
-.turn{background:#ffffff16;border:1px solid #ffffff30;border-radius:18px;padding:14px;margin:18px auto;max-width:440px}
-.turn strong{display:block;font-size:23px;color:#f0abfc;margin-top:5px}
-.hint{font-size:14px;color:#e9d5ff;min-height:22px}
-.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:22px auto;max-width:620px}
-.gift{border:1px solid #f5d0fe88;border-radius:17px;min-height:105px;background:linear-gradient(145deg,#a855f7,#6b21a8 65%,#4c1d95);color:white;font-size:35px;cursor:pointer;box-shadow:0 7px 0 #32105c,0 10px 20px #0005;transition:transform .15s,filter .15s;position:relative}
-.gift:active{transform:translateY(4px);box-shadow:0 3px 0 #32105c}
-.gift:disabled{cursor:default;filter:saturate(.7);box-shadow:none;background:linear-gradient(145deg,#31204b,#211632);border-color:#ffffff20}
-.gift .word{display:block;font-size:clamp(11px,2.4vw,16px);font-weight:bold;line-height:1.5;padding:4px}
-.gift.opened{background:linear-gradient(145deg,#ec4899,#9333ea)}
-.result{min-height:82px;margin:16px auto;padding:16px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff2a;max-width:520px}
-.result .who{color:#f5d0fe;font-size:14px}
-.result .wordbig{font-size:clamp(24px,6vw,34px);font-weight:bold;color:#fde68a;margin-top:5px}
-.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px}
-button.action{border:0;border-radius:14px;padding:13px 20px;font-size:15px;font-weight:bold;cursor:pointer}
-#newGame{background:#f0abfc;color:#321047}
-#reset{background:#ffffff20;color:white;border:1px solid #ffffff40}
-footer{color:#c4b5fd;font-size:12px;margin-top:25px}
-@media(max-width:480px){.grid{gap:8px}.gift{min-height:82px;border-radius:13px;font-size:29px}header img{width:88px;height:88px}}
-</style>
-</head>
-<body>
-<main>
-<header>
-<img src="icon.png" alt="آیکون بازی درسا و دلسا">
-<h1>دنیای کادوهای Dordeli</h1>
-<p class="sub">یک بازی شیرین برای درسا و دلسا 💜</p>
-</header>
-<section class="turn" aria-live="polite">
-<span>الان نوبتِ</span>
-<strong id="currentPlayer">دلسا</strong>
-<div class="hint" id="hint">یکی از کادوها را انتخاب کن!</div>
-</section>
-<div class="grid" id="giftGrid" aria-label="ده کادوی بازی"></div>
-<section class="result" aria-live="polite">
-<div class="who" id="resultWho">کادوت رو باز کن تا کلمه‌ات رو ببینی ✨</div>
-<div class="wordbig" id="resultWord">🎁</div>
-</section>
-<div class="actions">
-<button class="action" id="newGame">شروع بازی جدید 🔀</button>
-<button class="action" id="reset">از اول همین بازی ↩</button>
-</div>
-<footer>هر بار بازی تازه، کادوها و کلمه‌های تازه! 🌙</footer>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:20px 14px 40px;color:#fff;font-family:Tahoma,Arial,sans-serif;background:radial-gradient(ellipse at 50% 0%,#54218b,#241044 52%,#10091f)}
+main{width:min(780px,100%);margin:auto;text-align:center}header img{width:96px;height:96px;object-fit:cover;border-radius:24px;border:2px solid #e879f9;box-shadow:0 0 25px #c026d355}h1{color:#f5d0fe;font-size:clamp(27px,6vw,40px);margin:10px 0 5px}.sub{color:#e9d5ff;margin:0 0 20px}
+.turn{background:#ffffff16;border:1px solid #ffffff30;border-radius:18px;padding:13px;margin:18px auto;max-width:440px}.turn strong{display:block;font-size:23px;color:#f0abfc;margin:5px}.hint{font-size:13px;color:#e9d5ff;min-height:20px}
+h2{font-size:20px;color:#f5d0fe;margin:22px 0 14px}.categories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.category{border:1px solid #f5d0fe66;border-radius:18px;padding:15px 5px;background:linear-gradient(145deg,#8b5cf6aa,#4c1d95aa);color:white;cursor:pointer;min-height:105px;font:inherit;box-shadow:0 5px 0 #32105c}.category .emoji{display:block;font-size:30px;margin-bottom:8px}.category b{font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;margin:20px auto;max-width:640px}.gift{border:1px solid #f5d0fe88;border-radius:16px;min-height:100px;background:linear-gradient(145deg,#a855f7,#6b21a8 65%,#4c1d95);color:white;font-size:34px;cursor:pointer;box-shadow:0 6px 0 #32105c,0 10px 20px #0005}.gift:disabled{cursor:default;box-shadow:none;background:linear-gradient(145deg,#31204b,#211632);border-color:#ffffff20}.gift .word{display:block;font-size:clamp(11px,2.4vw,16px);font-weight:bold;line-height:1.5;padding:4px}.gift.opened{background:linear-gradient(145deg,#ec4899,#9333ea)}
+.result{min-height:78px;margin:16px auto;padding:15px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff2a;max-width:520px}.who{color:#f5d0fe;font-size:14px}.wordbig{font-size:clamp(23px,6vw,32px);font-weight:bold;color:#fde68a;margin-top:5px}
+.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px}.action{border:0;border-radius:14px;padding:12px 18px;font-size:14px;font-weight:bold;cursor:pointer}#newGame{background:#f0abfc;color:#321047}#back,#reset{background:#ffffff20;color:white;border:1px solid #ffffff40}[hidden]{display:none!important}footer{color:#c4b5fd;font-size:12px;margin-top:25px}
+@media(max-width:500px){.categories{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{gap:8px}.gift{min-height:82px;border-radius:13px;font-size:29px}header img{width:84px;height:84px}}
+</style></head>
+<body><main>
+<header><img src="icon.png" alt="آیکون درسا و دلسا"><h1>دنیای Dordeli</h1><p class="sub">بازی نوبتی و شاد درسا و دلسا 💜</p></header>
+<section class="turn" aria-live="polite"><span>الان نوبتِ</span><strong id="player">دلسا</strong><div class="hint" id="hint">یک بخش را انتخاب کنید!</div></section>
+<section id="categoryScreen"><h2>دوست دارید کدام بخش را بازی کنید؟</h2><div class="categories" id="categories"></div></section>
+<section id="gameScreen" hidden><h2 id="categoryTitle"></h2><p class="sub">یکی از ۱۰ کادوی این بخش را انتخاب کن 🎁</p><div class="grid" id="giftGrid"></div></section>
+<section class="result" aria-live="polite"><div class="who" id="resultWho">یک بخش را انتخاب کنید تا بازی شروع شود ✨</div><div class="wordbig" id="resultWord">🎁</div></section>
+<div class="actions"><button class="action" id="back" hidden>↩ برگشت به بخش‌ها</button><button class="action" id="newGame" hidden>بازی جدید 🔀</button><button class="action" id="reset" hidden>از اول همین بخش ↻</button></div>
+<footer>هر بخش ۱۰ کادو دارد؛ هر بار با کلمه‌های تازه! 🌙</footer>
 </main>
 <script>
-const words = ["خوش‌قلب","مهربان","باهوش","شجاع","خلاق","خنده‌رو","صبور","دوست‌داشتنی","بامزه","پرتلاش","باگذشت","هنرمند","پر انرژی","باوفا","ماجراجو","باهَمّت","دلسوز","خوش‌سلیقه","زرنگ","امیدوار"];
-const players = ["دلسا","درسا"];
-let turn = 0, deck = [], opened = 0, locked = false;
-const grid = document.getElementById("giftGrid");
-const currentPlayer = document.getElementById("currentPlayer");
-const hint = document.getElementById("hint");
-const resultWho = document.getElementById("resultWho");
-const resultWord = document.getElementById("resultWord");
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function newRound(){
- turn=0;opened=0;locked=false;
- deck=shuffle([...words]).slice(0,10);
- const positions=shuffle([...deck]);
+const data=[
+ {name:"غذاها",emoji:"🍓",words:["پیتزا","بستنی","ماکارونی","سیب","کیک","فلافل","هندوانه","ساندویچ","شکلات","پاپ‌کورن"]},
+ {name:"کادوها",emoji:"🎁",words:["عروسک","گردنبند","دوچرخه","کتاب","جعبه موسیقی","گل","مداد رنگی","کیف","بازی فکری","گوشواره"]},
+ {name:"شخصیت‌ها",emoji:"👸",words:["شاهزاده","پری","فضانورد","کارآگاه","آشپز","نقاش","قهرمان","دزد دریایی","دانشمند","جادوگر"]},
+ {name:"وسایل",emoji:"🧸",words:["مداد","چراغ خواب","کوله‌پشتی","ساعت","توپ","هدفون","دفتر","عینک","چتر","دوربین"]},
+ {name:"حیوانات",emoji:"🐱",words:["گربه","خرگوش","پاندا","دلفین","اسب","پروانه","روباه","لاک‌پشت","طوطی","فیل"]},
+ {name:"مکان‌ها",emoji:"🏰",words:["قلعه","ساحل","جنگل","مدرسه","کتابخانه","پارک","ماه","جزیره","باغ گل","شهربازی"]},
+ {name:"رنگ‌ها",emoji:"🌈",words:["بنفش","صورتی","آبی","سبز","زرد","نارنجی","قرمز","فیروزه‌ای","طلایی","نقره‌ای"]},
+ {name:"سرگرمی‌ها",emoji:"🎨",words:["نقاشی","رقص","آواز","شنا","دوچرخه‌سواری","قصه‌گویی","پازل","آشپزی","باغبانی","عکاسی"]}
+];
+const players=["دلسا","درسا"];let turn=0,selected=null,opened=0,deck=[],locked=false;
+const $=id=>document.getElementById(id),grid=$("giftGrid");
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function showCategories(){
+ $("categoryScreen").hidden=false;$("gameScreen").hidden=true;$("back").hidden=true;$("newGame").hidden=true;$("reset").hidden=true;
+ $("hint").textContent="یک بخش را انتخاب کنید!";$("resultWho").textContent="کدام بخش را انتخاب می‌کنید؟";$("resultWord").textContent="🎁";
+}
+function startCategory(index){
+ selected=index;turn=0;opened=0;locked=false;deck=shuffle([...data[index].words]);
+ $("categoryScreen").hidden=true;$("gameScreen").hidden=false;$("back").hidden=false;$("newGame").hidden=false;$("reset").hidden=false;
+ $("categoryTitle").textContent=data[index].emoji+" بخش "+data[index].name;
+ $("player").textContent=players[turn];$("hint").textContent="یکی از کادوها را انتخاب کن!";
+ $("resultWho").textContent="کادوت رو باز کن تا کلمه‌ات رو ببینی ✨";$("resultWord").textContent="🎁";
  grid.innerHTML="";
- positions.forEach((word,i)=>{
-  const b=document.createElement("button");
-  b.className="gift";b.type="button";b.setAttribute("aria-label","کادوی شماره "+(i+1));
-  b.innerHTML="🎁";
-  b.addEventListener("click",()=>openGift(b,word));
-  grid.appendChild(b);
+ shuffle([...deck]).forEach((word)=>{
+  const b=document.createElement("button");b.className="gift";b.type="button";b.textContent="🎁";b.setAttribute("aria-label","کادوی مخفی");
+  b.addEventListener("click",()=>openGift(b,word));grid.appendChild(b);
  });
- currentPlayer.textContent=players[turn];
- hint.textContent="یکی از کادوها را انتخاب کن!";
- resultWho.textContent="کادوت رو باز کن تا کلمه‌ات رو ببینی ✨";
- resultWord.textContent="🎁";
 }
 function openGift(button,word){
- if(button.disabled||locked)return;
- button.disabled=true;button.classList.add("opened");
- button.innerHTML='<span class="word"></span>';
- button.querySelector(".word").textContent=word;
- opened++;
- resultWho.textContent="آفرین "+players[turn]+"! کادوی تو این بود:";
- resultWord.textContent=word;
- if(opened===10){
-  locked=true;hint.textContent="همه کادوها باز شدند! برای دور تازه بازی جدید را بزنید 🎉";
-  currentPlayer.textContent="هر دو قهرمانید! 💜";
- }else{
-  turn=1-turn;currentPlayer.textContent=players[turn];
-  hint.textContent="حالا نوبت "+players[turn]+" است؛ یک کادوی دیگر انتخاب کن.";
- }
+ if(button.disabled||locked)return;button.disabled=true;button.classList.add("opened");
+ const span=document.createElement("span");span.className="word";span.textContent=word;button.replaceChildren(span);
+ $("resultWho").textContent="آفرین "+players[turn]+"! کادوی تو این بود:";$("resultWord").textContent=word;opened++;
+ if(opened===10){locked=true;$("hint").textContent="همه کادوها باز شدند! برای دور تازه بازی جدید را بزنید 🎉";$("player").textContent="هر دو قهرمانید! 💜"}
+ else{turn=1-turn;$("player").textContent=players[turn];$("hint").textContent="حالا نوبت "+players[turn]+" است؛ یک کادوی دیگر انتخاب کن."}
 }
-document.getElementById("newGame").addEventListener("click",newRound);
-document.getElementById("reset").addEventListener("click",newRound);
-newRound();
-</script>
-</body>
-</html>
+data.forEach((item,i)=>{const b=document.createElement("button");b.className="category";b.type="button";const e=document.createElement("span");e.className="emoji";e.textContent=item.emoji;const t=document.createElement("b");t.textContent=item.name;b.append(e,t);b.addEventListener("click",()=>startCategory(i));$("categories").appendChild(b)});
+$("back").addEventListener("click",showCategories);$("newGame").addEventListener("click",()=>startCategory(selected));$("reset").addEventListener("click",()=>startCategory(selected));
+showCategories();
+</script></body></html>
