@@ -150,3 +150,27 @@ def test_api_keeps_calibration_disabled_even_after_positive_single_window(monkey
     assert report["probability_validation_status"] == "single_window_positive_not_validated"
     assert report["calibration_eligible"] is False
     assert report["multi_period_validation_required"] is True
+
+def test_walk_forward_forecast_origins_exclude_all_future_target_candles():
+    candles = make_candles(207)
+    observed = []
+
+    def signal_fn(symbol, timeframe, history):
+        origin = history[-1].timestamp
+        observed.append((len(history), origin))
+        assert history == candles[:len(history)]
+        assert origin < candles[len(history)].timestamp
+        return SimpleNamespace(probability_up_pct=60.0)
+
+    report = evaluate_directional_estimates(
+        "EURUSD", "1m", candles, horizon_bars=2, signal_fn=signal_fn
+    )
+
+    assert [length for length, _ in observed] == [200, 202, 204]
+    assert [origin for _, origin in observed] == [
+        candles[199].timestamp, candles[201].timestamp, candles[203].timestamp
+    ]
+    assert report["forecast_count"] == 3
+    assert report["sample_count"] == 3
+    assert report["evaluation_method"] == "walk_forward_non_overlapping_targets"
+
