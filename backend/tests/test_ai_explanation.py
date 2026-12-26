@@ -66,4 +66,5 @@ def test_groq_failure_degrades_gracefully(monkeypatch):
     monkeypatch.setattr(ai_explanation.httpx, "AsyncClient", FakeClient)
     result = asyncio.run(ai_explanation.explain_signal({"action": "hold"}))
     assert result["status"] == "unavailable"
+    assert result["error_code"] == "timeout"
     assert result["explanation"] is None
