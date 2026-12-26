@@ -36,6 +36,8 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run backend test suite
         working-directory: backend
+        env:
+          MARKET_DATA_MODE: demo
         run: |
           pip install pytest
           pytest -q
