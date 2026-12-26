@@ -47,32 +47,12 @@ object Api {
     private fun defaultBaseUrl(): String = CLOUD_DEFAULT_BASE_URL
 
     fun initialize(context: Context) {
-        val fallback = defaultBaseUrl()
-        val saved = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(BASE_URL_KEY, null)
-        // Migrate the app's former local-PC defaults to the cloud endpoint.
-        val candidate = if (saved.isNullOrBlank() ||
-            saved == LEGACY_EMULATOR_BASE_URL || saved == LEGACY_PHONE_BASE_URL) fallback else saved
-        baseUrl = try {
-            validateBaseUrl(candidate)
-        } catch (_: IllegalArgumentException) {
-            fallback
-        }
-        val encryptedToken = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(TOKEN_KEY, null)
-        if (encryptedToken.isNullOrBlank()) {
-            apiToken = ""
-            tokenLoadError = null
-        } else {
-            try {
-                apiToken = decryptToken(encryptedToken)
-                tokenLoadError = null
-            } catch (e: Exception) {
-                // Never erase a saved credential silently. A user can re-enter it explicitly.
-                apiToken = ""
-                tokenLoadError = "کلید ذخیره‌شده قابل‌بازیابی نیست؛ آن را دوباره در تنظیمات وارد و اتصال را آزمایش کنید."
-            }
-        }
+        // Public market-data and signal endpoints use the cloud service without a
+        // client-side credential. Keep the endpoint fixed so a fresh install,
+        // reinstall, or old local-server preference never requires user setup.
+        baseUrl = CLOUD_DEFAULT_BASE_URL
+        apiToken = ""
+        tokenLoadError = null
     }
 
     fun currentBaseUrl(): String = baseUrl
