@@ -286,6 +286,7 @@ def signal(symbol: str, timeframe: str = "1h"):
 
         if demo:
             result.action = "hold"
+            result.directional_action = None
             result.probability_up_pct = 50
             result.probability_down_pct = 50
             result.timeframe_alignment = "unavailable" if higher_timeframe is not None else "not_applicable"
@@ -294,6 +295,7 @@ def signal(symbol: str, timeframe: str = "1h"):
             )
         elif not fresh:
             result.action = "hold"
+            result.directional_action = None
             result.probability_up_pct = 50
             result.probability_down_pct = 50
             result.reasons.append(
