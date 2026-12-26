@@ -322,12 +322,28 @@ def backtest(
                 status_code=503,
                 detail="Backtesting is disabled for synthetic demo candles. Connect a real market-data provider before evaluating strategy performance.",
             )
-        history = get_candles(symbol.upper(), timeframe, limit)
-        report = run_backtest(symbol.upper(), timeframe, history,
+        normalized_symbol = symbol.upper()
+        history = get_candles(normalized_symbol, timeframe, limit)
+        higher_timeframe = higher_timeframe_for(timeframe)
+        higher_history = None
+        if higher_timeframe is not None:
+            higher_history = get_candles(normalized_symbol, higher_timeframe, 500)
+            if len(higher_history) < 200:
+                raise MarketDataUnavailable(
+                    f"At least 200 closed {higher_timeframe} candles are required for a safe multi-timeframe backtest."
+                )
+        report = run_backtest(
+            normalized_symbol, timeframe, history,
             spread_bps=spread_bps, slippage_bps=slippage_bps,
-            commission_bps=commission_bps, risk_pct=risk_pct)
+            commission_bps=commission_bps, risk_pct=risk_pct,
+            higher_timeframe=higher_timeframe,
+            higher_timeframe_candles=higher_history,
+        )
         report["data_mode"] = data_mode().upper()
-        report["provider"] = provider_for(symbol.upper())
+        report["provider"] = provider_for(normalized_symbol)
+        report["higher_timeframe_provider"] = (
+            provider_for(normalized_symbol) if higher_timeframe is not None else None
+        )
         report["demo_data"] = False
         return report
     except ValueError as exc:
