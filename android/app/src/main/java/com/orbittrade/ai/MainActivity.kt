@@ -1111,6 +1111,95 @@ fun OrbitApp() {
                         }
                     }
                 }
+                if (selectedTab == "signals") {
+                    item {
+                        when {
+                            signalBusy && signal == null -> Card(
+                                colors = CardDefaults.cardColors(containerColor = Panel),
+                                shape = RoundedCornerShape(18.dp)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    CircularProgressIndicator(color = AccentCyan, modifier = Modifier.size(22.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("در حال تحلیل $selected", color = TextMain, fontWeight = FontWeight.Bold)
+                                        Text("در حال دریافت داده زنده و محاسبه شاخص‌ها…", color = TextMuted, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                            signal == null && error != null -> Card(
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2030)),
+                                shape = RoundedCornerShape(18.dp)
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text("تحلیل دریافت نشد", color = Color(0xFFFF9AAA), fontWeight = FontWeight.Bold)
+                                    Text(error ?: "خطای نامشخص", color = TextMain, fontSize = 11.sp)
+                                    Button(onClick = { refreshSignal() }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("تلاش مجدد برای دریافت تحلیل")
+                                    }
+                                }
+                            }
+                            signal != null -> {
+                                val result = signal!!
+                                val direction = result.optString("directional_action").lowercase()
+                                val up = result.optInt("probability_up_pct", 50).coerceIn(0, 100)
+                                val down = result.optInt("probability_down_pct", 50).coerceIn(0, 100)
+                                val directionColor = if (direction == "buy") Mint else Color(0xFFFF7185)
+                                val entryAction = result.optString("action").lowercase()
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF16385B)),
+                                    shape = RoundedCornerShape(20.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text("خروجی تحلیل بازار", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                                Text("$selected • ${chartTimeframe.uppercase()}", color = TextMain, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                                            }
+                                            Surface(color = directionColor.copy(alpha = 0.16f), shape = RoundedCornerShape(12.dp)) {
+                                                Text(
+                                                    if (direction == "buy") "BUY • صعود" else if (direction == "sell") "SELL • نزول" else "جهت نامشخص",
+                                                    Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                                    color = directionColor, fontWeight = FontWeight.Black, fontSize = 15.sp
+                                                )
+                                            }
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("صعود $up٪", color = Mint, fontWeight = FontWeight.Bold)
+                                            Text("نزول $down٪", color = Color(0xFFFF7185), fontWeight = FontWeight.Bold)
+                                        }
+                                        Row(Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF284768))) {
+                                            if (up > 0) Box(Modifier.weight(up.toFloat()).fillMaxHeight().background(Mint))
+                                            if (down > 0) Box(Modifier.weight(down.toFloat()).fillMaxHeight().background(Color(0xFFFF7185)))
+                                        }
+                                        Text(
+                                            if (entryAction == "buy") "وضعیت ورود: خرید تأیید شده" else if (entryAction == "sell") "وضعیت ورود: فروش تأیید شده" else "وضعیت ورود: فعلاً انتظار؛ جهت بازار جداگانه نمایش داده شده",
+                                            color = if (entryAction == "hold") Warning else TextMain,
+                                            fontWeight = FontWeight.Bold, fontSize = 11.sp
+                                        )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            listOf("ورود" to "entry", "حد ضرر" to "stop_loss", "هدف اول" to "take_profit_1").forEach { (label, key) ->
+                                                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0D2744)).padding(9.dp)) {
+                                                    Text(label, color = TextMuted, fontSize = 9.sp)
+                                                    Text(if (result.isNull(key)) "—" else result.optString(key), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                                }
+                                            }
+                                        }
+                                        Text("امتیاز شاخصی است، نه احتمال آماری کالیبره‌شده یا تضمین نتیجه.", color = TextMuted, fontSize = 9.sp)
+                                        Button(onClick = { selectedTab = "analysis_detail" }, modifier = Modifier.fillMaxWidth()) {
+                                            Text("مشاهده تحلیل کامل و دلایل")
+                                        }
+                                        if (error != null) Text("هشدار تکمیلی: $error", color = Warning, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (selectedTab == "settings") {
                 item {
                     Card(
