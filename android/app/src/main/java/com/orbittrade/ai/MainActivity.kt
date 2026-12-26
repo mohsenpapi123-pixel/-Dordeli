@@ -304,10 +304,10 @@ fun OrbitApp() {
         val marketMatches = marketFilter == "ALL" ||
             instrument.optString("market").equals(marketFilter, ignoreCase = true)
         val marketName = when (instrument.optString("market").lowercase()) {
-            "forex" -> "فارکس"
-            "indices" -> "شاخص‌ها"
-            "crypto" -> "کریپتو"
-            "commodities" -> "کالاها"
+            "forex" -> "فارکس ارز جفت ارز ارزها"
+            "indices" -> "شاخص شاخص‌ها ایندکس"
+            "crypto" -> "کریپتو رمزارز ارز دیجیتال"
+            "commodities" -> "کالا کالاها طلا نفت فلزات"
             "other" -> "سایر"
             else -> ""
         }
