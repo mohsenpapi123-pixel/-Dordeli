@@ -101,3 +101,26 @@ def test_stale_higher_timeframe_blocks_live_signal(monkeypatch):
     assert result.timeframe_alignment == "unavailable"
     assert result.stop_loss is None
     assert result.take_profit_1 is None
+
+
+
+def test_missing_higher_timeframe_data_fails_closed(monkeypatch):
+    from app import main
+    from app.market_data import MarketDataUnavailable, get_demo_candles
+
+    def candles(symbol, timeframe, limit):
+        if timeframe == "4h":
+            raise MarketDataUnavailable("higher timeframe feed unavailable")
+        return get_demo_candles(symbol, timeframe, limit)
+
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(main, "get_candles", candles)
+    monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness("recent"))
+
+    result = main.signal("BTCUSDT", "1h")
+
+    assert result.action == "hold"
+    assert result.signal_eligible is False
+    assert result.timeframe_alignment == "unavailable"
+    assert result.higher_timeframe == "4h"
+    assert result.stop_loss is None
