@@ -1,0 +1,48 @@
+name: Backtest Stage 3 Audit
+
+on:
+  push:
+    branches:
+      - audit/backtest-stage-3-daily-candles
+    paths:
+      - "backend/**"
+      - ".github/workflows/backtest-stage3-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backtest-stage3-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-backtest-tests:
+    name: Backend backtest and candle integrity tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout audit branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Install backend test dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run Stage 3 required tests
+        working-directory: backend
+        run: |
+          python -m pytest -q \
+            tests/test_market_data_timezone.py \
+            tests/test_backtest.py \
+            tests/test_calibration.py \
+            tests/test_live_closed_candles.py
