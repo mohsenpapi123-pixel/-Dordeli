@@ -99,3 +99,54 @@ def test_calibration_bins_include_observed_rate_confidence_intervals():
     populated = [row for row in report["calibration_bins"] if row["sample_count"]]
     assert populated
     assert all(row["observed_up_ci_95_pct"] is not None for row in populated)
+
+
+
+def test_api_does_not_mark_probability_eligible_when_brier_skill_is_negative(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(main, "provider_for", lambda symbol: "BINANCE_PUBLIC")
+    monkeypatch.setattr(main, "get_candles", lambda *args: make_candles())
+    monkeypatch.setattr(
+        main,
+        "evaluate_directional_estimates",
+        lambda *args, **kwargs: {
+            "sample_count": 299,
+            "sample_status": "minimum_sample_reached",
+            "brier_score": 0.27111,
+            "brier_skill_vs_50_50": -0.084439,
+            "calibration_applied": False,
+        },
+    )
+
+    report = main.directional_calibration("BTCUSDT", "1h")
+
+    assert report["probability_validation_status"] == "not_better_than_50_50"
+    assert report["calibration_eligible"] is False
+    assert report["multi_period_validation_required"] is True
+
+
+def test_api_requires_multi_period_validation_even_after_positive_single_window(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(main, "provider_for", lambda symbol: "BINANCE_PUBLIC")
+    monkeypatch.setattr(main, "get_candles", lambda *args: make_candles())
+    monkeypatch.setattr(
+        main,
+        "evaluate_directional_estimates",
+        lambda *args, **kwargs: {
+            "sample_count": 250,
+            "sample_status": "minimum_sample_reached",
+            "brier_score": 0.20,
+            "brier_skill_vs_50_50": 0.20,
+            "calibration_applied": False,
+        },
+    )
+
+    report = main.directional_calibration("BTCUSDT", "1h")
+
+    assert report["probability_validation_status"] == "preliminary_positive_requires_multi_period"
+    assert report["calibration_eligible"] is True
+    assert report["multi_period_validation_required"] is True
