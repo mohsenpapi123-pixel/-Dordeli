@@ -1,7 +1,14 @@
 """Research-only historical simulator. Fills occur no earlier than the next bar."""
 from dataclasses import dataclass
+from datetime import timedelta
 from math import isfinite
-from .hybrid_engine import analyze
+from .hybrid_engine import (
+    analyze,
+    apply_higher_timeframe_confirmation,
+    higher_timeframe_for,
+    _validate_candles,
+)
+from .market_data import TIMEFRAME_MINUTES
 
 
 @dataclass
@@ -19,9 +26,51 @@ class Trade:
     r_multiple: float
 
 
+def _make_multi_timeframe_evaluator(symbol, timeframe, higher_timeframe, higher_candles):
+    if higher_timeframe != higher_timeframe_for(timeframe):
+        raise ValueError("higher_timeframe does not match the configured timeframe mapping.")
+    if higher_timeframe is None or higher_candles is None:
+        raise ValueError("Higher-timeframe candles are required for multi-timeframe backtesting.")
+    if len(higher_candles) < 200:
+        raise ValueError("At least 200 higher-timeframe candles are required for multi-timeframe backtesting.")
+    _validate_candles(higher_candles)
+
+    base_duration = timedelta(minutes=TIMEFRAME_MINUTES[timeframe])
+    higher_duration = timedelta(minutes=TIMEFRAME_MINUTES[higher_timeframe])
+
+    def evaluate(requested_symbol, requested_timeframe, history):
+        base_signal = analyze(requested_symbol, requested_timeframe, history)
+        signal_close_time = history[-1].timestamp + base_duration
+        # A higher-timeframe candle is visible only after its full close boundary
+        # has passed. This prevents using a still-forming higher bar as a filter.
+        closed_higher = [
+            candle for candle in higher_candles
+            if candle.timestamp + higher_duration <= signal_close_time
+        ]
+        if len(closed_higher) < 200:
+            base_signal.action = "hold"
+            base_signal.stop_loss = None
+            base_signal.take_profit_1 = None
+            base_signal.take_profit_2 = None
+            base_signal.risk_reward = None
+            base_signal.timeframe_alignment = "unavailable"
+            base_signal.higher_timeframe = higher_timeframe
+            base_signal.reasons.append(
+                f"تاریخچه بسته‌شده کافی برای تایم‌فریم بالاتر {higher_timeframe} وجود ندارد؛ ورود متوقف شد."
+            )
+            return base_signal
+
+        higher_signal = analyze(
+            requested_symbol, higher_timeframe, closed_higher[-250:]
+        )
+        return apply_higher_timeframe_confirmation(base_signal, higher_signal)
+
+    return evaluate
+
+
 def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
                  slippage_bps=1.0, commission_bps=1.0, risk_pct=0.5,
-                 signal_fn=None):
+                 signal_fn=None, higher_timeframe=None, higher_timeframe_candles=None):
     if len(candles) < 220:
         raise ValueError("Backtest requires at least 220 candles.")
     for name, value in (("spread_bps", spread_bps),
@@ -45,7 +94,17 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
             raise ValueError("Candle timestamps must be strictly increasing.")
         previous_timestamp = candle.timestamp
 
-    evaluator = signal_fn or analyze
+    if (higher_timeframe is None) != (higher_timeframe_candles is None):
+        raise ValueError("higher_timeframe and higher_timeframe_candles must be supplied together.")
+    if higher_timeframe is not None and signal_fn is not None:
+        raise ValueError("Custom signal_fn cannot be combined with the built-in multi-timeframe filter.")
+    evaluator = (
+        _make_multi_timeframe_evaluator(
+            symbol, timeframe, higher_timeframe, higher_timeframe_candles
+        )
+        if higher_timeframe is not None
+        else signal_fn or analyze
+    )
     equity, peak, max_dd = 10_000.0, 10_000.0, 0.0
     trades, position = [], None
     equity_curve = [{"timestamp": candles[0].timestamp.isoformat(), "equity": 10_000.0, "pnl": 0.0}]
@@ -195,8 +254,11 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
         "costs_bps": {"spread": spread_bps, "slippage_per_side": slippage_bps,
                       "commission_per_side": commission_bps},
         "risk_pct_per_trade": risk_pct,
+        "higher_timeframe": higher_timeframe,
+        "multi_timeframe_filter": "enabled" if higher_timeframe is not None else "not_applicable",
         "execution_assumptions": [
             "Signal uses only data through its signal candle; entry is next candle open.",
+            "Higher-timeframe confirmation uses only higher bars fully closed by the base signal candle close.",
             "Spread and slippage worsen entry and exit fills; commission applies both ways.",
             "If stop and target are both touched in one candle, stop is assumed first.",
             "An open position closes at the final available candle close.",
