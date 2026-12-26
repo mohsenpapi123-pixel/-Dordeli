@@ -581,7 +581,7 @@ fun OrbitApp() {
     }
 
     LaunchedEffect(selected, chartTimeframe, selectedTab) {
-        if (selectedTab == "signals" || selectedTab == "technical") {
+        if (selectedTab == "signals" || selectedTab == "technical" || selectedTab == "analysis_detail") {
             while (true) {
                 delay(60_000)
                 refreshSignal()
