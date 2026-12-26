@@ -31,12 +31,15 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install backend dependencies
+        working-directory: backend
         run: pip install -r requirements.txt
       - name: Run backend test suite
+        working-directory: backend
         run: |
           pip install pytest
           pytest -q
       - name: Fetch live futures candles and generate signals
+        working-directory: backend
         run: |
           python - <<'PY'
           from app.market_data import get_candles, provider_for
