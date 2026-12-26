@@ -23,6 +23,9 @@ def _signal(action: str, timeframe: str) -> Signal:
         take_profit_2=None if target is None else (102.0 if action == "buy" else 98.0),
         reasons=[],
         risk_reward=1.0 if stop is not None else None,
+        adx_value=25.0 if action != "hold" else 10.0,
+        trend_direction="bullish" if action == "buy" else "bearish" if action == "sell" else "mixed",
+        market_regime="trending" if action != "hold" else "ranging",
         created_at=datetime.now(timezone.utc),
     )
 
@@ -71,3 +74,18 @@ def test_neutral_higher_timeframe_is_disclosed_without_fabricating_confirmation(
     assert result.action == "buy"
     assert result.timeframe_alignment == "neutral"
     assert result.higher_timeframe_action == "hold"
+
+
+
+def test_ranging_higher_timeframe_blocks_entry_even_if_direction_matches():
+    base = _signal("buy", "1h")
+    higher = _signal("buy", "4h")
+    higher.market_regime = "ranging"
+    higher.adx_value = 14.5
+
+    result = apply_higher_timeframe_confirmation(base, higher)
+
+    assert result.action == "hold"
+    assert result.timeframe_alignment == "neutral"
+    assert result.stop_loss is None
+    assert result.higher_timeframe_adx == 14.5
