@@ -1,0 +1,79 @@
+name: Real Market Probability Smoke Test
+
+on:
+  push:
+    branches:
+      - feature/probability-validation-stage-7
+    paths:
+      - "backend/**"
+      - ".github/workflows/probability-live-smoke.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probability-live-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  binance-walk-forward:
+    name: Live Binance walk-forward evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      MARKET_DATA_MODE: live
+    steps:
+      - name: Checkout probability validation branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Fetch real BTCUSDT history and evaluate out of sample
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          from app.calibration import evaluate_directional_estimates
+          from app.market_data import data_mode, get_candles, provider_for
+
+          symbol = "BTCUSDT"
+          timeframe = "1h"
+          candles = get_candles(symbol, timeframe, 500)
+          report = evaluate_directional_estimates(symbol, timeframe, candles)
+
+          print({
+              "mode": data_mode(),
+              "provider": provider_for(symbol),
+              "candle_count": len(candles),
+              "first_candle": candles[0].timestamp.isoformat(),
+              "last_closed_candle": candles[-1].timestamp.isoformat(),
+              "forecast_count": report["forecast_count"],
+              "sample_count": report["sample_count"],
+              "sample_status": report["sample_status"],
+              "brier_score": report["brier_score"],
+              "brier_skill_vs_50_50": report["brier_skill_vs_50_50"],
+              "log_loss": report["log_loss"],
+              "directional_accuracy_pct": report["directional_accuracy_pct"],
+              "observed_up_ci_95_pct": report["observed_up_ci_95_pct"],
+              "calibration_applied": report["calibration_applied"],
+          })
+
+          assert data_mode() == "live"
+          assert provider_for(symbol) == "BINANCE_PUBLIC"
+          assert len(candles) >= 250
+          assert report["sample_count"] >= 200
+          assert report["brier_score"] is not None
+          assert report["log_loss"] is not None
+          assert report["observed_up_ci_95_pct"] is not None
+          assert report["calibration_applied"] is False
+          PY
