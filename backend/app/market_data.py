@@ -325,17 +325,22 @@ def _twelve_data_candles(symbol: str, timeframe: str, limit: int) -> list[Candle
 
 
 def _exclude_forming_intraday_candles(
-    candles: list[Candle], timeframe: str, now: datetime | None = None
+    candles: list[Candle],
+    timeframe: str,
+    now: datetime | None = None,
+    *,
+    provider_id: str | None = None,
 ) -> list[Candle]:
-    """Keep only fully closed intraday candles from live providers.
+    """Keep only completed bars whose open-time convention is well-defined.
 
-    Provider timestamps identify candle open times. The unfinished last bar
-    must not leak into indicators, signals, backtests, or calibration.
-    Daily bars are intentionally excluded from this helper because Yahoo's
-    daily futures bars follow exchange sessions rather than fixed UTC days.
+    Binance and Twelve Data use UTC-aligned daily candles, so their current
+    daily bar must be excluded just like an unfinished intraday bar. Yahoo
+    daily futures candles follow exchange sessions and are deliberately not
+    filtered using a fixed UTC-day boundary.
     """
     if timeframe not in {"1m", "5m", "15m", "1h", "4h"}:
-        return list(candles)
+        if not (timeframe == "1d" and provider_id in {"BINANCE_PUBLIC", "TWELVE_DATA"}):
+            return list(candles)
     current_time = now or datetime.now(timezone.utc)
     if current_time.tzinfo is None:
         current_time = current_time.replace(tzinfo=timezone.utc)
@@ -464,7 +469,9 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
         candles = adapter_for(symbol).fetch(symbol, timeframe, limit)
         # Provider feeds commonly include the currently-forming intraday bar.
         # Exclude it before caching so every downstream consumer sees closed bars only.
-        candles = _exclude_forming_intraday_candles(candles, timeframe)
+        candles = _exclude_forming_intraday_candles(
+            candles, timeframe, provider_id=adapter_for(symbol).provider_id
+        )
         if len(candles) < 50:
             raise MarketDataUnavailable("Provider returned fewer than 50 complete candles; analysis refused.")
         _store_candles(symbol, timeframe, candles)
