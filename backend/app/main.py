@@ -18,17 +18,35 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_allowed_origins, 
                    allow_methods=["GET", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 
 
+def _is_public_analysis_request(request: Request) -> bool:
+    """Allow only public, read-only market-analysis APIs; keep private account data protected."""
+    if request.method != "GET":
+        return False
+    path = request.url.path
+    if path in {"/health", "/docs", "/openapi.json", "/redoc"}:
+        return True
+    public_prefixes = (
+        "/api/v1/markets",
+        "/api/v1/market-status/",
+        "/api/v1/candles/",
+        "/api/v1/signals/",
+    )
+    # AI explanations can incur third-party API usage and remain authenticated.
+    if path.endswith("/explanation"):
+        return False
+    return path.startswith(public_prefixes)
+
+
 @app.middleware("http")
 async def require_api_token(request: Request, call_next):
-    # Health stays public for deployment probes; every market/data endpoint is protected
-    # whenever an operator configures ORBIT_API_TOKEN.
-    # Public operational endpoints and interactive API documentation.
-    # All market/data endpoints remain protected by the Bearer token.
-    public_paths = {"/health", "/docs", "/openapi.json", "/redoc"}
-    if request.url.path in public_paths or request.method == "OPTIONS":
+    # Core read-only analysis works without setup in the mobile app.
+    # Private MT5 account data and optional/expensive endpoints still require a Bearer token.
+    if request.url.path == "/health" or request.method == "OPTIONS":
+        return await call_next(request)
+    if _is_public_analysis_request(request):
         return await call_next(request)
     if settings.environment == "production" and not settings.api_token:
-        return JSONResponse(status_code=503, content={"detail": "API authentication is not configured"})
+        return JSONResponse(status_code=503, content={"detail": "Private API authentication is not configured"})
     if settings.api_token:
         supplied = request.headers.get("authorization", "")
         expected = f"Bearer {settings.api_token}"
@@ -42,7 +60,8 @@ def health():
     return {
         "status": "ok", "app": settings.app_name, "version": settings.version,
         "execution_mode": "SIGNALS_ONLY", "market_data_mode": data_mode().upper(),
-        "auth_required": bool(settings.api_token) or settings.environment == "production",
+        "auth_required": False,
+        "private_auth_required": bool(settings.api_token) or settings.environment == "production",
         "providers": {
             "crypto": "BINANCE_PUBLIC" if data_mode() == "live" else "UNAVAILABLE_IN_AMARKETS_MT5" if data_mode() == "amarkets_mt5" else "SYNTHETIC_DEMO",
             "forex": "TWELVE_DATA" if data_mode() == "live" else "UNAVAILABLE_IN_AMARKETS_MT5" if data_mode() == "amarkets_mt5" else "SYNTHETIC_DEMO",
