@@ -63,6 +63,20 @@ async def explain_signal(signal: dict) -> dict:
             "model": settings.groq_model,
             "explanation": explanation.strip()[:2000],
         }
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
-        # A Groq outage must never block or change the deterministic signal.
-        return {"status": "unavailable", "provider": "groq", "explanation": None}
+    except httpx.HTTPStatusError as exc:
+        error_code = f"http_{exc.response.status_code}"
+    except httpx.TimeoutException:
+        error_code = "timeout"
+    except httpx.RequestError:
+        error_code = "network_error"
+    except (ValueError, KeyError, TypeError, IndexError):
+        error_code = "invalid_response"
+
+    # Expose only a non-sensitive diagnostic code; never return credentials or
+    # raw provider response bodies. A Groq outage cannot alter the signal.
+    return {
+        "status": "unavailable",
+        "provider": "groq",
+        "error_code": error_code,
+        "explanation": None,
+    }
