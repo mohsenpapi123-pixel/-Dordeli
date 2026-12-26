@@ -777,15 +777,11 @@ fun OrbitApp() {
                     }
                 }
                 if (selectedTab == "analysis_detail") {
-                    item {
-                        when {
-                            signalBusy && signal == null -> Card(
-                                colors = CardDefaults.cardColors(containerColor = Panel),
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(Modifier.fillMaxWidth().padding(18.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                    when {
+                        signalBusy && signal == null -> item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                                shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     CircularProgressIndicator(color = AccentCyan, modifier = Modifier.size(24.dp))
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -794,103 +790,84 @@ fun OrbitApp() {
                                     }
                                 }
                             }
-                            signal == null -> Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2030)),
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        }
+                        signal == null -> item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2030)),
+                                shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text("تحلیل دریافت نشد", color = Color(0xFFFF9AAA), fontWeight = FontWeight.Bold)
                                     Text(error ?: "هنوز خروجی تحلیلی برای این نماد دریافت نشده است.", color = TextMain, fontSize = 11.sp)
-                                    Button(onClick = { refreshSignal() }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("تلاش مجدد")
+                                    Button(onClick = { refreshSignal() }, modifier = Modifier.fillMaxWidth()) { Text("تلاش مجدد") }
+                                }
+                            }
+                        }
+                        else -> {
+                            val detail = signal!!
+                            val direction = detail.optString("directional_action").lowercase()
+                            val upPct = detail.optInt("probability_up_pct", 50).coerceIn(0, 100)
+                            val downPct = detail.optInt("probability_down_pct", 50).coerceIn(0, 100)
+                            val entryAction = detail.optString("action", "hold").lowercase()
+                            val reasons = detail.optJSONArray("reasons")
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF16385B)),
+                                    shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text("نتیجه تحلیل $selected", color = AccentCyan, fontWeight = FontWeight.Bold)
+                                        Text(if (direction == "buy") "BUY • جهت غالب صعودی" else if (direction == "sell") "SELL • جهت غالب نزولی" else "جهت غالب نامشخص",
+                                            color = if (direction == "buy") Mint else Color(0xFFFF8290), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text("صعود: $upPct٪                         نزول: $downPct٪", color = TextMain, fontWeight = FontWeight.Bold)
+                                        Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF284768))) {
+                                            if (upPct > 0) Box(Modifier.weight(upPct.toFloat()).fillMaxHeight().background(Mint))
+                                            if (downPct > 0) Box(Modifier.weight(downPct.toFloat()).fillMaxHeight().background(Color(0xFFFF7185)))
+                                        }
+                                        Text("وضعیت ورود: " + when (entryAction) {
+                                            "buy" -> "ورود خرید مجاز"
+                                            "sell" -> "ورود فروش مجاز"
+                                            else -> "انتظار • شرایط ورود کامل نیست"
+                                        }, color = if (entryAction == "hold") Warning else Mint, fontWeight = FontWeight.Bold)
+                                        Text("امتیاز تحلیل: ${detail.optInt("score", 0)} از 100 • تایم‌فریم: ${chartTimeframe.uppercase()}", color = TextMuted, fontSize = 11.sp)
+                                        Text("قیمت مرجع ورود: ${if (detail.isNull("entry")) "—" else detail.optString("entry")}", color = TextMain, fontSize = 12.sp)
+                                        Text("حد ضرر: ${if (detail.isNull("stop_loss")) "تعیین نشده" else detail.optString("stop_loss")} • هدف ۱: ${if (detail.isNull("take_profit_1")) "تعیین نشده" else detail.optString("take_profit_1")}", color = TextMain, fontSize = 11.sp)
+                                        Text("هدف ۲: ${if (detail.isNull("take_profit_2")) "تعیین نشده" else detail.optString("take_profit_2")}", color = TextMain, fontSize = 11.sp)
+                                        Text("مبنای درصدها: برآورد اندیکاتوری و کالیبره‌نشده؛ تضمین احتمال موفقیت نیست.", color = Warning, fontSize = 10.sp)
                                     }
                                 }
                             }
-                            else -> {
-                                val detail = signal!!
-                                val direction = detail.optString("directional_action").lowercase()
-                                val upPct = detail.optInt("probability_up_pct", 50).coerceIn(0, 100)
-                                val downPct = detail.optInt("probability_down_pct", 50).coerceIn(0, 100)
-                                val entryAction = detail.optString("action", "hold").lowercase()
-                                val reasons = detail.optJSONArray("reasons")
-                                item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF16385B)),
-                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.fillMaxWidth().padding(16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Text("نتیجه تحلیل $selected", color = AccentCyan, fontWeight = FontWeight.Bold)
-                                            Text(if (direction == "buy") "BUY • جهت غالب صعودی" else if (direction == "sell") "SELL • جهت غالب نزولی" else "جهت غالب نامشخص",
-                                                color = if (direction == "buy") Mint else Color(0xFFFF8290),
-                                                fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                                            Text("صعود: $upPct٪                         نزول: $downPct٪",
-                                                color = TextMain, fontWeight = FontWeight.Bold)
-                                            Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(8.dp))
-                                                .background(Color(0xFF284768))) {
-                                                if (upPct > 0) Box(Modifier.weight(upPct.toFloat()).fillMaxHeight().background(Mint))
-                                                if (downPct > 0) Box(Modifier.weight(downPct.toFloat()).fillMaxHeight().background(Color(0xFFFF7185)))
-                                            }
-                                            Text("وضعیت ورود: " + when (entryAction) {
-                                                "buy" -> "ورود خرید مجاز"
-                                                "sell" -> "ورود فروش مجاز"
-                                                else -> "انتظار • شرایط ورود کامل نیست"
-                                            }, color = if (entryAction == "hold") Warning else Mint, fontWeight = FontWeight.Bold)
-                                            Text("امتیاز تحلیل: ${detail.optInt("score", 0)} از 100 • تایم‌فریم: ${chartTimeframe.uppercase()}",
-                                                color = TextMuted, fontSize = 11.sp)
-                                            Text("قیمت مرجع ورود: ${if (detail.isNull("entry")) "—" else detail.optString("entry")}",
-                                                color = TextMain, fontSize = 12.sp)
-                                            Text("حد ضرر: ${if (detail.isNull("stop_loss")) "تعیین نشده" else detail.optString("stop_loss")} • هدف ۱: ${if (detail.isNull("take_profit_1")) "تعیین نشده" else detail.optString("take_profit_1")}",
-                                                color = TextMain, fontSize = 11.sp)
-                                            Text("هدف ۲: ${if (detail.isNull("take_profit_2")) "تعیین نشده" else detail.optString("take_profit_2")}",
-                                                color = TextMain, fontSize = 11.sp)
-                                            Text("مبنای درصدها: برآورد اندیکاتوری و کالیبره‌نشده؛ تضمین احتمال موفقیت نیست.",
-                                                color = Warning, fontSize = 10.sp)
-                                        }
-                                    }
-                                }
-                                item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = Panel),
-                                        shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.fillMaxWidth().padding(15.dp),
-                                            verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                            Text("دلایل و جزئیات تحلیل", color = Mint, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                                            if (reasons == null || reasons.length() == 0) {
-                                                Text("موتور تحلیل دلیلی در پاسخ برنگردانده است.", color = Warning, fontSize = 11.sp)
-                                            } else {
-                                                for (index in 0 until reasons.length()) {
-                                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalAlignment = Alignment.Top) {
-                                                        Text("•", color = AccentCyan, fontWeight = FontWeight.ExtraBold)
-                                                        Text(reasons.optString(index), color = TextMain, fontSize = 11.sp, lineHeight = 18.sp,
-                                                            modifier = Modifier.weight(1f))
-                                                    }
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                                    shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("دلایل و جزئیات تحلیل", color = Mint, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                        if (reasons == null || reasons.length() == 0) {
+                                            Text("موتور تحلیل دلیلی در پاسخ برنگردانده است.", color = Warning, fontSize = 11.sp)
+                                        } else {
+                                            for (index in 0 until reasons.length()) {
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                                                    Text("•", color = AccentCyan, fontWeight = FontWeight.ExtraBold)
+                                                    Text(reasons.optString(index), color = TextMain, fontSize = 11.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
                                                 }
                                             }
-                                            val higher = detail.optString("higher_timeframe")
-                                            if (higher.isNotBlank() && higher != "null") {
-                                                Text("تأیید تایم‌فریم بالاتر: $higher • ${detail.optString("timeframe_alignment", "نامشخص")}",
-                                                    color = Warning, fontSize = 10.sp)
-                                            }
+                                        }
+                                        val higher = detail.optString("higher_timeframe")
+                                        if (higher.isNotBlank() && higher != "null") {
+                                            Text("تأیید تایم‌فریم بالاتر: $higher • ${detail.optString("timeframe_alignment", "نامشخص")}", color = Warning, fontSize = 10.sp)
                                         }
                                     }
                                 }
-                                item {
-                                    Card(colors = CardDefaults.cardColors(containerColor = Panel),
-                                        shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.fillMaxWidth().padding(15.dp),
-                                            verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            Text("توضیح هوش مصنوعی", color = AccentCyan, fontWeight = FontWeight.Bold)
-                                            Text(aiExplanation ?: aiExplanationStatus.ifBlank { "توضیح تکمیلی در دسترس نیست؛ دلایل فنی بالا مستقیماً از موتور تحلیل دریافت شده‌اند." },
-                                                color = TextMain, fontSize = 11.sp, lineHeight = 18.sp)
-                                        }
+                            }
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                                    shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Text("توضیح هوش مصنوعی", color = AccentCyan, fontWeight = FontWeight.Bold)
+                                        Text(aiExplanation ?: aiExplanationStatus.ifBlank { "توضیح تکمیلی در دسترس نیست؛ دلایل فنی بالا مستقیماً از موتور تحلیل دریافت شده‌اند." },
+                                            color = TextMain, fontSize = 11.sp, lineHeight = 18.sp)
                                     }
                                 }
-                                item {
-                                    OutlinedButton(onClick = { refreshSignal() }, modifier = Modifier.fillMaxWidth(),
-                                        enabled = !signalBusy) {
-                                        Text(if (signalBusy) "در حال به‌روزرسانی…" else "به‌روزرسانی تحلیل")
-                                    }
+                            }
+                            item {
+                                OutlinedButton(onClick = { refreshSignal() }, modifier = Modifier.fillMaxWidth(), enabled = !signalBusy) {
+                                    Text(if (signalBusy) "در حال به‌روزرسانی…" else "به‌روزرسانی تحلیل")
                                 }
                             }
                         }
