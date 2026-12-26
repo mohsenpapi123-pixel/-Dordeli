@@ -6,6 +6,7 @@ on:
       - audit/backtest-stage-3-daily-candles
       - feature/multi-timeframe-stage-6
       - feature/probability-validation-stage-7
+      - feature/mtf-backtest-stage-8
     paths:
       - "backend/**"
       - ".github/workflows/backtest-stage3-audit.yml"
