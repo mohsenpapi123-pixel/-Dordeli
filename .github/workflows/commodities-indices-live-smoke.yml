@@ -46,9 +46,9 @@ jobs:
           failures = []
           for symbol, label in instruments.items():
               try:
-                  candles = get_candles(symbol, "1h", 120)
-                  if len(candles) < 50:
-                      raise RuntimeError(f"Only {len(candles)} complete candles returned")
+                  candles = get_candles(symbol, "1h", 250)
+                  if len(candles) < 200:
+                      raise RuntimeError(f"Only {len(candles)} complete candles returned; EMA200 analysis requires at least 200")
                   signal = analyze(symbol, "1h", candles)
                   print({
                       "symbol": symbol,
