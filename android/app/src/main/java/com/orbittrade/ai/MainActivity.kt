@@ -2649,6 +2649,8 @@ fun OrbitApp() {
                                 val score = s.optInt("score").coerceIn(0, 100)
                                 val upPct = s.optInt("probability_up_pct", 50).coerceIn(0, 100)
                                 val downPct = s.optInt("probability_down_pct", 50).coerceIn(0, 100)
+                                val directionalAction = s.optString("directional_action", if (upPct >= downPct) "buy" else "sell").lowercase()
+                                val directionalColor = if (directionalAction == "buy") Color(0xFF28D7A2) else Color(0xFFFF7185)
                                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text("تحلیل بازار • $selected • ${chartTimeframe.uppercase()}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
@@ -2670,10 +2672,15 @@ fun OrbitApp() {
                                 }
                                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF132946)), shape = RoundedCornerShape(20.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                                        Text("سیگنال نهایی", color = AccentCyan, fontWeight = FontWeight.Bold)
+                                        Text("جهت پیش‌بینی بازار", color = AccentCyan, fontWeight = FontWeight.Bold)
+                                        Surface(color = directionalColor.copy(alpha = 0.14f), shape = RoundedCornerShape(13.dp)) {
+                                            Text(if (directionalAction == "buy") "BUY • جهت صعودی" else "SELL • جهت نزولی",
+                                                Modifier.padding(horizontal = 18.dp, vertical = 10.dp), color = directionalColor, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                        }
+                                        Text("وضعیت ورود", color = TextMuted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         Surface(color = actionColor.copy(alpha = 0.14f), shape = RoundedCornerShape(13.dp)) {
-                                            Text(when(action) { "buy" -> "خرید"; "sell" -> "فروش"; else -> "انتظار" },
-                                                Modifier.padding(horizontal = 18.dp, vertical = 10.dp), color = actionColor, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                            Text(when(action) { "buy" -> "ورود خرید تأیید شد"; "sell" -> "ورود فروش تأیید شد"; else -> "ورود فعلاً تأیید نشده" },
+                                                Modifier.padding(horizontal = 16.dp, vertical = 9.dp), color = actionColor, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                         }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                             listOf("ورود" to "entry", "حد ضرر" to "stop_loss", "هدف اول" to "take_profit_1").forEach { (label, key) ->
