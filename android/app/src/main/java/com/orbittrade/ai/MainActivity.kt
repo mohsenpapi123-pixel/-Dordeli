@@ -1996,15 +1996,15 @@ fun OrbitApp() {
                                                 "unavailable" -> "داده معتبر در دسترس نیست"
                                                 else -> "بررسی‌نشده"
                                             }
-                                            val higherActionLabel = when (forecast.optString("higher_timeframe_action")) {
-                                                "buy" -> "خرید"
-                                                "sell" -> "فروش"
-                                                else -> "خنثی"
+                                            val higherTrendLabel = when (forecast.optString("higher_timeframe_trend")) {
+                                                "bullish" -> "صعودی"
+                                                "bearish" -> "نزولی"
+                                                else -> "مختلط"
                                             }
+                                            val higherAdx = forecast.optDouble("higher_timeframe_adx", 0.0)
                                             Text(
-                                                "فیلتر چندبازه‌ای • $higherTimeframe: $higherActionLabel • $alignmentLabel",
-                                                color = if (forecast.optString("timeframe_alignment") == "conflict" ||
-                                                    forecast.optString("timeframe_alignment") == "unavailable") Warning else AccentCyan,
+                                                "فیلتر چندبازه‌ای • $higherTimeframe: روند $higherTrendLabel • ADX ${"%.1f".format(java.util.Locale.US, higherAdx)} • $alignmentLabel",
+                                                color = if (forecast.optString("timeframe_alignment") != "aligned") Warning else AccentCyan,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold
                                             )
