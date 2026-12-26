@@ -302,7 +302,12 @@ def _twelve_data_candles(symbol: str, timeframe: str, limit: int) -> list[Candle
             "Forex live data requires a Twelve Data API key. Set TWELVE_DATA_API_KEY; "
             "or keep MARKET_DATA_MODE=demo."
         )
-    pair = f"{symbol[:3]}/{symbol[3:]}"
+    normalized = symbol.strip().upper().replace("/", "").replace("-", "")
+    if len(normalized) != 6 or not normalized.isalpha():
+        raise MarketDataUnavailable(
+            f"Unsupported Forex symbol format: {symbol}. Expected a provider-listed six-letter pair."
+        )
+    pair = f"{normalized[:3]}/{normalized[3:]}"
     query = urlencode({
         "symbol": pair, "interval": TWELVE_INTERVALS[timeframe],
         "outputsize": limit, "order": "ASC", "timezone": "UTC",
