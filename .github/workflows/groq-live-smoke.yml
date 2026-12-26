@@ -6,6 +6,8 @@ on:
       - feature/mtf-backtest-stage-8
     paths:
       - .github/workflows/groq-live-smoke.yml
+      - backend/app/ai_explanation.py
+      - backend/tests/test_ai_explanation.py
   workflow_dispatch:
 
 permissions:
@@ -59,9 +61,11 @@ jobs:
           print("Signal action:", signal.get("action"))
           print("AI provider:", ai.get("provider"))
           print("AI status:", ai.get("status"))
+          print("AI diagnostic:", ai.get("error_code", "none"))
           explanation = ai.get("explanation")
           if ai.get("status") != "available" or not isinstance(explanation, str) or not explanation.strip():
               print("AI response missing or unavailable; response status:", ai.get("status"))
+              print("Safe diagnostic code:", ai.get("error_code", "not_provided"))
               sys.exit(1)
           print("Groq returned a non-empty explanation.")
           print("Explanation preview:", explanation[:500])
