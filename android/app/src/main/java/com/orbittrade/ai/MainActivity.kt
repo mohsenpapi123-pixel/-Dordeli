@@ -1986,6 +1986,29 @@ fun OrbitApp() {
                                             "برآورد بر پایه EMA، RSI، MACD، ADX، روند کوتاه‌مدت و حجم است؛ احتمال کالیبره‌شده یا تضمین حرکت نیست.",
                                             color = TextMuted, fontSize = 10.sp
                                         )
+                                        val higherTimeframe = forecast.optString("higher_timeframe")
+                                            .takeIf { it.isNotBlank() && it != "null" }
+                                        if (higherTimeframe != null) {
+                                            val alignmentLabel = when (forecast.optString("timeframe_alignment")) {
+                                                "aligned" -> "همسو"
+                                                "conflict" -> "تعارض • ورود متوقف شد"
+                                                "neutral" -> "خنثی"
+                                                "unavailable" -> "داده معتبر در دسترس نیست"
+                                                else -> "بررسی‌نشده"
+                                            }
+                                            val higherActionLabel = when (forecast.optString("higher_timeframe_action")) {
+                                                "buy" -> "خرید"
+                                                "sell" -> "فروش"
+                                                else -> "خنثی"
+                                            }
+                                            Text(
+                                                "فیلتر چندبازه‌ای • $higherTimeframe: $higherActionLabel • $alignmentLabel",
+                                                color = if (forecast.optString("timeframe_alignment") == "conflict" ||
+                                                    forecast.optString("timeframe_alignment") == "unavailable") Warning else AccentCyan,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
                                     }
                                 }
                             }
