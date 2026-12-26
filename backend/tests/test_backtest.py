@@ -259,3 +259,24 @@ def test_gap_entry_does_not_shift_signal_anchored_stop_and_target():
     # Signal close was 100 with a 99 stop. The gap must not move it to 99.5.
     assert trade["exit_reason"] == "stop"
     assert trade["exit"] == 99.0
+
+def test_signal_evaluator_never_receives_the_next_or_future_candle():
+    candles = make_candles()
+    observed_origins = []
+
+    def signal_fn(symbol, timeframe, history):
+        observed_origins.append(history[-1].timestamp)
+        assert history[-1].timestamp < candles[len(history)].timestamp
+        return SimpleNamespace(action="hold", entry=100.0, stop_loss=None, score=0)
+
+    result = run_backtest(
+        "EURUSD", "1m", candles,
+        spread_bps=0, slippage_bps=0, commission_bps=0,
+        signal_fn=signal_fn,
+    )
+
+    assert result["total_trades"] == 0
+    assert observed_origins
+    assert observed_origins[0] == candles[199].timestamp
+    assert observed_origins[-1] == candles[-2].timestamp
+
