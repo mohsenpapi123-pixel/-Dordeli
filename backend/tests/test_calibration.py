@@ -40,6 +40,10 @@ def test_walk_forward_uses_only_history_before_forecast_and_reports_bins():
     assert report["calibration_bins"][-1]["sample_count"] == 300
     assert report["calibration_bins"][-1]["mean_predicted_up_pct"] == 65.0
     assert report["calibration_bins"][-1]["observed_up_pct"] == 100.0
+    assert report["observed_up_ci_95_pct"]["lower"] < 100.0
+    assert report["observed_up_ci_95_pct"]["upper"] == 100.0
+    assert report["evaluation_start"] == make_candles()[199].timestamp.isoformat()
+    assert report["evaluation_end"] == make_candles()[-1].timestamp.isoformat()
 
 
 def test_flat_market_returns_empty_directional_metrics():
@@ -61,3 +65,37 @@ def test_rejects_invalid_horizon_and_insufficient_history():
         evaluate_directional_estimates("EURUSD", "1m", make_candles(220), horizon_bars=0)
     with pytest.raises(ValueError):
         evaluate_directional_estimates("EURUSD", "1m", make_candles(200))
+    with pytest.raises(ValueError, match="horizon_bars"):
+        evaluate_directional_estimates("EURUSD", "1m", make_candles(220), horizon_bars=True)
+
+
+
+def test_rejects_malformed_candle_even_when_it_is_only_a_future_target():
+    candles = make_candles(202)
+    candles[-1].close = float("nan")
+
+    with pytest.raises(ValueError, match="finite"):
+        evaluate_directional_estimates(
+            "EURUSD", "1m", candles,
+            signal_fn=lambda *args: SimpleNamespace(probability_up_pct=60.0),
+        )
+
+
+@pytest.mark.parametrize("probability", [float("nan"), -1.0, 100.1])
+def test_rejects_invalid_directional_probability(probability):
+    with pytest.raises(ValueError, match="probability_up_pct"):
+        evaluate_directional_estimates(
+            "EURUSD", "1m", make_candles(201),
+            signal_fn=lambda *args: SimpleNamespace(probability_up_pct=probability),
+        )
+
+
+def test_calibration_bins_include_observed_rate_confidence_intervals():
+    report = evaluate_directional_estimates(
+        "EURUSD", "1m", make_candles(500),
+        signal_fn=lambda *args: SimpleNamespace(probability_up_pct=65.0),
+    )
+
+    populated = [row for row in report["calibration_bins"] if row["sample_count"]]
+    assert populated
+    assert all(row["observed_up_ci_95_pct"] is not None for row in populated)
