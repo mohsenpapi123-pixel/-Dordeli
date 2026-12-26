@@ -71,9 +71,11 @@ def test_neutral_higher_timeframe_is_disclosed_without_fabricating_confirmation(
         _signal("buy", "1h"), _signal("hold", "4h")
     )
 
-    assert result.action == "buy"
+    assert result.action == "hold"
     assert result.timeframe_alignment == "neutral"
     assert result.higher_timeframe_action == "hold"
+    assert result.stop_loss is None
+    assert result.take_profit_1 is None
 
 
 
