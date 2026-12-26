@@ -23,6 +23,8 @@ SYMBOLS = {
     "GBPUSD": ("forex", 1.270, 0.004),
     "USDJPY": ("forex", 150.0, 0.003),
     "XAUUSD": ("commodities", 2650.0, 0.012),
+    "USOIL": ("commodities", 75.0, 0.025),   # WTI crude oil futures proxy (CL=F)
+    "UKOIL": ("commodities", 80.0, 0.025),   # Brent crude oil futures proxy (BZ=F)
     "US30": ("indices", 43000.0, 0.014),
     "NAS100": ("indices", 21000.0, 0.018),
 }
@@ -213,7 +215,13 @@ def _binance_candles(symbol: str, timeframe: str, limit: int) -> list[Candle]:
     return candles
 
 
-YAHOO_SYMBOLS = {"XAUUSD": "GC=F", "US30": "YM=F", "NAS100": "NQ=F"}
+YAHOO_SYMBOLS = {
+    "XAUUSD": "GC=F",    # COMEX Gold futures
+    "USOIL": "CL=F",     # NYMEX WTI crude oil futures
+    "UKOIL": "BZ=F",     # ICE Brent crude oil futures
+    "US30": "YM=F",      # Dow Jones futures proxy
+    "NAS100": "NQ=F",    # Nasdaq-100 futures proxy
+}
 YAHOO_INTERVALS = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "60m", "4h": "60m", "1d": "1d"}
 
 
