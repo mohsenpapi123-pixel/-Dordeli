@@ -34,8 +34,13 @@ class Signal(BaseModel):
     freshness_status: str = "unknown"
     data_age_seconds: int | None = None
     freshness_threshold_seconds: int | None = None
+    adx_value: float = 0.0
+    trend_direction: Literal["bullish", "bearish", "mixed"] = "mixed"
+    market_regime: Literal["trending", "ranging"] = "ranging"
     higher_timeframe: str | None = None
     higher_timeframe_action: Literal["buy", "sell", "hold"] | None = None
+    higher_timeframe_trend: Literal["bullish", "bearish", "mixed"] | None = None
+    higher_timeframe_adx: float | None = None
     timeframe_alignment: Literal["aligned", "conflict", "neutral", "unavailable", "not_applicable"] = "not_applicable"
 
 class PaperOrderRequest(BaseModel):
