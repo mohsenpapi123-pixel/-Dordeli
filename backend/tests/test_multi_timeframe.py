@@ -16,6 +16,7 @@ def _signal(action: str, timeframe: str) -> Signal:
         market="crypto",
         timeframe=timeframe,
         action=action,
+        directional_action=action if action in {"buy", "sell"} else "buy",
         score=80,
         entry=entry,
         stop_loss=stop,
@@ -47,6 +48,7 @@ def test_conflicting_higher_timeframe_blocks_entry_and_clears_risk_levels():
     result = apply_higher_timeframe_confirmation(base, higher)
 
     assert result.action == "hold"
+    assert result.directional_action == "buy"
     assert result.timeframe_alignment == "conflict"
     assert result.higher_timeframe == "4h"
     assert result.higher_timeframe_action == "sell"
