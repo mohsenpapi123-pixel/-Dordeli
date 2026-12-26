@@ -26,6 +26,7 @@ def test_public_read_only_analysis_does_not_require_app_token(monkeypatch):
         "/api/v1/market-status/XAUUSD",
         "/api/v1/candles/XAUUSD",
         "/api/v1/signals/XAUUSD",
+        "/api/v1/signals/XAUUSD/explanation",
     ):
         response = asyncio.run(main.require_api_token(_request(path=path), call_next))
         assert response.status_code == 200
@@ -47,13 +48,9 @@ def test_private_endpoints_still_require_bearer_token(monkeypatch):
     valid = asyncio.run(main.require_api_token(
         _request(path="/api/v1/mt5/account", authorization="Bearer private-test-secret"), call_next
     ))
-    explanation = asyncio.run(main.require_api_token(
-        _request(path="/api/v1/signals/XAUUSD/explanation"), call_next
-    ))
     assert missing.status_code == 401
     assert wrong.status_code == 401
     assert valid.status_code == 200
-    assert explanation.status_code == 401
 
 
 def test_production_without_token_keeps_analysis_public_but_fails_private_closed(monkeypatch):
