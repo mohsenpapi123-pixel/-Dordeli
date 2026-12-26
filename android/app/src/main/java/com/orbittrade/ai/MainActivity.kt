@@ -408,6 +408,10 @@ fun OrbitApp() {
             aiExplanation = null
             aiExplanationStatus = ""
             chartCandles = emptyList()
+            chartLevels = emptyList()
+            chartTrendLines = emptyList()
+            pendingTrendPoint = null
+            selectedCandleIndex = null
             calibration = null
             if (loadedBacktestKey != requestKey) backtest = null
             marketDataInfo = null
@@ -455,6 +459,27 @@ fun OrbitApp() {
                     }
                     if (requestId == signalRequestId) {
                         val candles = (0 until rawCandles.length()).mapNotNull { rawCandles.optJSONObject(it) }
+                        val previousCandles = chartCandles
+                        val selectedTimestamp = selectedCandleIndex
+                            ?.let { previousCandles.getOrNull(it)?.optString("timestamp") }
+                            ?.takeIf { !it.isNullOrBlank() }
+                        val remappedTrendLines = chartTrendLines.mapNotNull { line ->
+                            val startTimestamp = previousCandles.getOrNull(line.startIndex)?.optString("timestamp")
+                            val endTimestamp = previousCandles.getOrNull(line.endIndex)?.optString("timestamp")
+                            if (startTimestamp.isNullOrBlank() || endTimestamp.isNullOrBlank()) {
+                                null
+                            } else {
+                                val startIndex = candles.indexOfFirst { it.optString("timestamp") == startTimestamp }
+                                val endIndex = candles.indexOfFirst { it.optString("timestamp") == endTimestamp }
+                                if (startIndex < 0 || endIndex < 0) null
+                                else line.copy(startIndex = startIndex, endIndex = endIndex)
+                            }
+                        }
+                        chartTrendLines = remappedTrendLines
+                        selectedCandleIndex = selectedTimestamp?.let { timestamp ->
+                            candles.indexOfFirst { it.optString("timestamp") == timestamp }
+                                .takeIf { it >= 0 }
+                        }
                         chartCandles = candles
                         chartStatus = if (candles.isEmpty()) "داده نمودار موجود نیست" else
                             "آخرین کندل: ${candles.last().optString("timestamp")}"
@@ -1918,6 +1943,8 @@ fun OrbitApp() {
                                         onClick = {
                                             chartTimeframe = frame
                                             chartLevels = emptyList()
+                                            chartTrendLines = emptyList()
+                                            pendingTrendPoint = null
                                             selectedCandleIndex = null
                                             refreshSignal()
                                         }, label = { Text(frame) })
