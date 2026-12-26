@@ -2649,8 +2649,8 @@ fun OrbitApp() {
                                 val score = s.optInt("score").coerceIn(0, 100)
                                 val upPct = s.optInt("probability_up_pct", 50).coerceIn(0, 100)
                                 val downPct = s.optInt("probability_down_pct", 50).coerceIn(0, 100)
-                                val directionalAction = s.optString("directional_action", if (upPct >= downPct) "buy" else "sell").lowercase()
-                                val directionalColor = if (directionalAction == "buy") Color(0xFF28D7A2) else Color(0xFFFF7185)
+                                val directionalAction = s.optString("directional_action").lowercase()
+                                val directionalColor = when (directionalAction) { "buy" -> Color(0xFF28D7A2); "sell" -> Color(0xFFFF7185); else -> Warning }
                                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Text("تحلیل بازار • $selected • ${chartTimeframe.uppercase()}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
@@ -2674,7 +2674,7 @@ fun OrbitApp() {
                                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                                         Text("جهت پیش‌بینی بازار", color = AccentCyan, fontWeight = FontWeight.Bold)
                                         Surface(color = directionalColor.copy(alpha = 0.14f), shape = RoundedCornerShape(13.dp)) {
-                                            Text(if (directionalAction == "buy") "BUY • جهت صعودی" else "SELL • جهت نزولی",
+                                            Text(when (directionalAction) { "buy" -> "BUY • جهت صعودی"; "sell" -> "SELL • جهت نزولی"; else -> "جهت معتبر نیست • داده آزمایشی یا قدیمی" },
                                                 Modifier.padding(horizontal = 18.dp, vertical = 10.dp), color = directionalColor, fontSize = 20.sp, fontWeight = FontWeight.Black)
                                         }
                                         Text("وضعیت ورود", color = TextMuted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
