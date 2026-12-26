@@ -258,7 +258,9 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
         "multi_timeframe_filter": "enabled" if higher_timeframe is not None else "not_applicable",
         "execution_assumptions": [
             "Signal uses only data through its signal candle; entry is next candle open.",
-            "Higher-timeframe confirmation uses only higher bars fully closed by the base signal candle close.",
+        ] + ([
+            "Higher-timeframe confirmation uses only higher bars fully closed by the base signal candle close."
+        ] if higher_timeframe is not None else []) + [
             "Spread and slippage worsen entry and exit fills; commission applies both ways.",
             "If stop and target are both touched in one candle, stop is assumed first.",
             "An open position closes at the final available candle close.",
