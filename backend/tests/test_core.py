@@ -376,6 +376,38 @@ def test_bot_deduplicates_same_qualifying_candle(monkeypatch):
 
 
 
+def test_get_candles_accepts_provider_verified_dynamic_live_symbol(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from app import market_catalog, market_data
+    from app.models import Candle
+
+    monkeypatch.setattr(settings, "market_data_mode", "live")
+    monkeypatch.setattr(market_catalog, "get_market_catalog", lambda: {
+        "items": [
+            {"symbol": "NEWCOINUSDT", "market": "crypto", "analysis_supported": True},
+        ]
+    })
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    history = [
+        Candle(timestamp=now - timedelta(hours=60 - i), open=100.0,
+               high=102.0, low=98.0, close=101.0, volume=10.0)
+        for i in range(60)
+    ]
+
+    class FakeAdapter:
+        provider_id = "BINANCE_PUBLIC"
+        def fetch(self, symbol, timeframe, limit):
+            assert symbol == "NEWCOINUSDT"
+            return history[-limit:]
+
+    monkeypatch.setattr(market_data, "adapter_for", lambda symbol: FakeAdapter())
+    market_data._CANDLE_CACHE.clear()
+    result = market_data.get_candles("newcoinusdt", "1h", 50)
+    assert len(result) == 50
+    assert result[-1].close == 101.0
+    market_data._CANDLE_CACHE.clear()
+
+
 def test_market_for_requires_provider_verified_dynamic_live_symbol(monkeypatch):
     from app import market_catalog, market_data
     monkeypatch.setattr(settings, "market_data_mode", "live")
