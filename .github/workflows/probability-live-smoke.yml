@@ -43,6 +43,7 @@ jobs:
         working-directory: backend
         run: |
           python - <<'PY'
+          from app.backtest import run_backtest
           from app.calibration import evaluate_directional_estimates
           from app.market_data import data_mode, get_candles, provider_for
 
@@ -76,4 +77,21 @@ jobs:
           assert report["log_loss"] is not None
           assert report["observed_up_ci_95_pct"] is not None
           assert report["calibration_applied"] is False
+
+          higher_timeframe = "4h"
+          higher_candles = get_candles(symbol, higher_timeframe, 500)
+          backtest = run_backtest(
+              symbol, timeframe, candles,
+              higher_timeframe=higher_timeframe,
+              higher_timeframe_candles=higher_candles,
+          )
+          print({
+              "backtest_multi_timeframe_filter": backtest["multi_timeframe_filter"],
+              "backtest_higher_timeframe": backtest["higher_timeframe"],
+              "backtest_total_trades": backtest["total_trades"],
+              "backtest_return_pct": backtest["return_pct"],
+              "backtest_max_drawdown_pct": backtest["max_drawdown_pct"],
+          })
+          assert backtest["multi_timeframe_filter"] == "enabled"
+          assert backtest["higher_timeframe"] == "4h"
           PY
