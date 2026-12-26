@@ -48,6 +48,16 @@ def test_fresh_live_data_is_marked_eligible_but_probability_is_disclosed_as_unca
     monkeypatch.setattr(main, "get_candles", lambda *args: get_demo_candles("BTCUSDT", "1h", 250))
     monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness("recent"))
 
+    def aligned(base, higher):
+        base.higher_timeframe = higher.timeframe
+        base.higher_timeframe_action = base.action
+        base.higher_timeframe_trend = "bullish" if base.action == "buy" else "bearish"
+        base.higher_timeframe_adx = 25.0
+        base.timeframe_alignment = "aligned"
+        return base
+
+    monkeypatch.setattr(main, "apply_higher_timeframe_confirmation", aligned)
+
     result = main.signal("BTCUSDT", "1h")
 
     assert result.signal_eligible is True
