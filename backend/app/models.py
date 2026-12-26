@@ -18,6 +18,7 @@ class Signal(BaseModel):
     market: Market
     timeframe: str
     action: Literal["buy", "sell", "hold"]
+    directional_action: Side | None = None
     score: int = Field(ge=0, le=100)
     entry: float
     stop_loss: float | None = None
