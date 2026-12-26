@@ -256,7 +256,7 @@ def signal(symbol: str, timeframe: str = "1h"):
             fresh = fresh and higher_age is not None and higher_age["freshness_status"] == "recent"
         eligible = (
             not demo and fresh and
-            result.timeframe_alignment not in {"conflict", "unavailable"}
+            (higher_timeframe is None or result.timeframe_alignment == "aligned")
         )
 
         result.demo_data = demo
