@@ -3,24 +3,42 @@
 This module evaluates the existing fixed heuristic; it does not fit or alter it.
 Each prediction sees only candles up to its forecast origin.
 """
-from math import isclose, log
+from math import isclose, isfinite, log, sqrt
 
-from .hybrid_engine import analyze
+from .hybrid_engine import analyze, _validate_candles
 
 
 MIN_HISTORY = 200
 MIN_EVALUATION_SAMPLES = 200
 
 
+def _wilson_interval(successes: int, count: int, z: float = 1.96) -> dict[str, float] | None:
+    """Return a two-sided 95% Wilson interval for a binomial observed rate."""
+    if count <= 0:
+        return None
+    rate = successes / count
+    z2 = z * z
+    denominator = 1.0 + z2 / count
+    center = (rate + z2 / (2.0 * count)) / denominator
+    margin = z * sqrt(rate * (1.0 - rate) / count + z2 / (4.0 * count * count)) / denominator
+    return {
+        "lower": round(max(0.0, center - margin) * 100.0, 2),
+        "upper": round(min(1.0, center + margin) * 100.0, 2),
+    }
+
+
 def evaluate_directional_estimates(symbol, timeframe, candles, *, horizon_bars=1,
                                    signal_fn=None):
-    if not isinstance(horizon_bars, int) or not 1 <= horizon_bars <= 20:
+    if isinstance(horizon_bars, bool) or not isinstance(horizon_bars, int) or not 1 <= horizon_bars <= 20:
         raise ValueError("horizon_bars must be an integer between 1 and 20.")
     if len(candles) < MIN_HISTORY + horizon_bars:
         raise ValueError(
             f"At least {MIN_HISTORY + horizon_bars} candles are required "
             "for directional-estimate evaluation."
         )
+    # Validate the entire window, including future target candles that are never
+    # passed to the signal engine as history.
+    _validate_candles(candles)
 
     evaluator = signal_fn or analyze
     observations = []
@@ -33,7 +51,10 @@ def evaluate_directional_estimates(symbol, timeframe, candles, *, horizon_bars=1
         signal = evaluator(symbol, timeframe, candles[:index + 1])
         current_close = float(candles[index].close)
         future_close = float(candles[index + horizon_bars].close)
-        probability_up = float(signal.probability_up_pct) / 100.0
+        raw_probability = float(signal.probability_up_pct)
+        if not isfinite(raw_probability) or not 0.0 <= raw_probability <= 100.0:
+            raise ValueError("Signal probability_up_pct must be finite and between 0 and 100.")
+        probability_up = raw_probability / 100.0
         forecast_count += 1
         if probability_up == 0.5:
             # Count neutral forecasts independently of whether the eventual market outcome is flat.
@@ -65,6 +86,9 @@ def evaluate_directional_estimates(symbol, timeframe, candles, *, horizon_bars=1
             "brier_skill_vs_50_50": None,
             "log_loss": None,
             "calibration_bins": [],
+            "observed_up_ci_95_pct": None,
+            "evaluation_start": candles[MIN_HISTORY - 1].timestamp.isoformat(),
+            "evaluation_end": candles[-1].timestamp.isoformat(),
             "sample_status": "no_directional_outcomes",
             "calibration_applied": False,
             "note": (
@@ -105,6 +129,9 @@ def evaluate_directional_estimates(symbol, timeframe, candles, *, horizon_bars=1
             "observed_up_pct": round(
                 sum(y for _, y in selected) / len(selected) * 100, 2
             ) if selected else None,
+            "observed_up_ci_95_pct": _wilson_interval(
+                sum(y for _, y in selected), len(selected)
+            ),
         })
 
     return {
@@ -118,6 +145,11 @@ def evaluate_directional_estimates(symbol, timeframe, candles, *, horizon_bars=1
         "neutral_forecast_count": neutral_forecast_count,
         "mean_predicted_up_pct": round(mean_predicted * 100, 2),
         "observed_up_pct": round(actual_rate * 100, 2),
+        "observed_up_ci_95_pct": _wilson_interval(
+            sum(y for _, y in observations), count
+        ),
+        "evaluation_start": candles[MIN_HISTORY - 1].timestamp.isoformat(),
+        "evaluation_end": candles[-1].timestamp.isoformat(),
         "directional_accuracy_pct": round(accuracy * 100, 2),
         "brier_score": round(brier, 6),
         "brier_score_50_50_baseline": 0.25,
