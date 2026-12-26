@@ -2286,6 +2286,8 @@ fun OrbitApp() {
                                             selected = symbol
                                             selectedCandleIndex = null
                                             pendingTrendPoint = null
+                                            error = null
+                                            selectedTab = "analysis_detail"
                                             refreshSignal()
                                         }, label = { Text(symbol, fontSize = 9.sp) })
                                     }
