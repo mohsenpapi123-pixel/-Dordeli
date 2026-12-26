@@ -8,6 +8,62 @@ from .market_data import market_for, data_mode
 
 MIN_ANALYSIS_CANDLES = 200
 
+HIGHER_TIMEFRAME_MAP = {
+    "1m": "5m",
+    "5m": "15m",
+    "15m": "1h",
+    "1h": "4h",
+    # Yahoo futures daily bars are exchange-session based. Until their
+    # completion boundary is validated, do not use them as a higher-TF filter.
+    "4h": None,
+    "1d": None,
+}
+
+
+def higher_timeframe_for(timeframe: str) -> str | None:
+    if timeframe not in HIGHER_TIMEFRAME_MAP:
+        raise ValueError(f"Unsupported timeframe: {timeframe}")
+    return HIGHER_TIMEFRAME_MAP[timeframe]
+
+
+def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Signal) -> Signal:
+    """Fail closed on a direct higher-timeframe directional conflict."""
+    base_signal.higher_timeframe = higher_signal.timeframe
+    base_signal.higher_timeframe_action = higher_signal.action
+
+    if base_signal.action not in {"buy", "sell"}:
+        base_signal.timeframe_alignment = "neutral"
+        base_signal.reasons.append(
+            f"تایم‌فریم بالاتر {higher_signal.timeframe} بررسی شد؛ سیگنال پایه جهت قابل معامله ندارد."
+        )
+        return base_signal
+
+    if higher_signal.action == base_signal.action:
+        base_signal.timeframe_alignment = "aligned"
+        base_signal.reasons.append(
+            f"تأیید چندبازه‌ای: جهت {base_signal.action} در تایم‌فریم بالاتر "
+            f"{higher_signal.timeframe} نیز همسو است."
+        )
+    elif higher_signal.action in {"buy", "sell"}:
+        base_signal.timeframe_alignment = "conflict"
+        base_signal.action = "hold"
+        base_signal.stop_loss = None
+        base_signal.take_profit_1 = None
+        base_signal.take_profit_2 = None
+        base_signal.risk_reward = None
+        base_signal.reasons.append(
+            f"فیلتر چندبازه‌ای فعال شد: سیگنال تایم‌فریم بالاتر "
+            f"{higher_signal.timeframe} خلاف جهت است؛ ورود جدید رد شد."
+        )
+    else:
+        base_signal.timeframe_alignment = "neutral"
+        base_signal.reasons.append(
+            f"تایم‌فریم بالاتر {higher_signal.timeframe} خنثی است؛ "
+            "سیگنال پایه تعارض مستقیم ندارد اما تأیید روند قوی هم دریافت نکرده است."
+        )
+    return base_signal
+
+
 
 def _validate_candles(candles) -> None:
     if len(candles) < MIN_ANALYSIS_CANDLES:
