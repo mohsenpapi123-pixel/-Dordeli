@@ -581,7 +581,16 @@ fun OrbitApp() {
     }
 
     LaunchedEffect(selected, chartTimeframe, selectedTab) {
-        if (selectedTab == "signals" || selectedTab == "technical" || selectedTab == "analysis_detail") {
+        if (selectedTab == "analysis_detail") {
+            // Entering the detail page must always produce a request, even when
+            // navigation did not originate from a symbol chip/button callback.
+            val analysisKey = "$selected|$chartTimeframe"
+            if (loadedAnalysisKey != analysisKey && !signalBusy) refreshSignal()
+            while (true) {
+                delay(60_000)
+                refreshSignal()
+            }
+        } else if (selectedTab == "signals" || selectedTab == "technical") {
             while (true) {
                 delay(60_000)
                 refreshSignal()
