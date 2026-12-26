@@ -27,9 +27,11 @@ def higher_timeframe_for(timeframe: str) -> str | None:
 
 
 def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Signal) -> Signal:
-    """Fail closed on a direct higher-timeframe directional conflict."""
+    """Require a strong, same-direction higher-timeframe trend before entry."""
     base_signal.higher_timeframe = higher_signal.timeframe
     base_signal.higher_timeframe_action = higher_signal.action
+    base_signal.higher_timeframe_trend = higher_signal.trend_direction
+    base_signal.higher_timeframe_adx = higher_signal.adx_value
 
     if base_signal.action not in {"buy", "sell"}:
         base_signal.timeframe_alignment = "neutral"
@@ -38,13 +40,18 @@ def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Sign
         )
         return base_signal
 
-    if higher_signal.action == base_signal.action:
-        base_signal.timeframe_alignment = "aligned"
+    if higher_signal.market_regime != "trending":
+        base_signal.timeframe_alignment = "neutral"
+        base_signal.action = "hold"
+        base_signal.stop_loss = None
+        base_signal.take_profit_1 = None
+        base_signal.take_profit_2 = None
+        base_signal.risk_reward = None
         base_signal.reasons.append(
-            f"تأیید چندبازه‌ای: جهت {base_signal.action} در تایم‌فریم بالاتر "
-            f"{higher_signal.timeframe} نیز همسو است."
+            f"فیلتر بازار خنثی: ADX تایم‌فریم بالاتر {higher_signal.timeframe} "
+            f"برابر {higher_signal.adx_value:.1f} و کمتر از 20 است؛ ورود متوقف شد."
         )
-    elif higher_signal.action in {"buy", "sell"}:
+    elif higher_signal.action in {"buy", "sell"} and higher_signal.action != base_signal.action:
         base_signal.timeframe_alignment = "conflict"
         base_signal.action = "hold"
         base_signal.stop_loss = None
@@ -52,16 +59,30 @@ def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Sign
         base_signal.take_profit_2 = None
         base_signal.risk_reward = None
         base_signal.reasons.append(
-            f"فیلتر چندبازه‌ای فعال شد: سیگنال تایم‌فریم بالاتر "
+            f"فیلتر چندبازه‌ای فعال شد: جهت تایم‌فریم بالاتر "
             f"{higher_signal.timeframe} خلاف جهت است؛ ورود جدید رد شد."
+        )
+    elif (
+        higher_signal.action == base_signal.action
+        and higher_signal.trend_direction == ("bullish" if base_signal.action == "buy" else "bearish")
+    ):
+        base_signal.timeframe_alignment = "aligned"
+        base_signal.reasons.append(
+            f"تأیید چندبازه‌ای: جهت {base_signal.action} در تایم‌فریم بالاتر "
+            f"{higher_signal.timeframe} نیز همسو است و ADX={higher_signal.adx_value:.1f}."
         )
     else:
         base_signal.timeframe_alignment = "neutral"
+        base_signal.action = "hold"
+        base_signal.stop_loss = None
+        base_signal.take_profit_1 = None
+        base_signal.take_profit_2 = None
+        base_signal.risk_reward = None
         base_signal.reasons.append(
-            f"تایم‌فریم بالاتر {higher_signal.timeframe} خنثی است؛ "
-            "سیگنال پایه تعارض مستقیم ندارد اما تأیید روند قوی هم دریافت نکرده است."
+            f"تأیید روند تایم‌فریم بالاتر {higher_signal.timeframe} کافی نیست؛ "
+            "جهت یا قدرت روند همسو تأیید نشد و ورود متوقف شد."
         )
-    return base_signal
+    return base_signall
 
 
 
@@ -185,6 +206,12 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
     probability_up = int(round(50.0 + signed_edge))
     probability_up = max(25, min(75, probability_up))
     probability_down = 100 - probability_up
+    trend_direction = (
+        "bullish" if e20 > e50 > e200 and price > e200
+        else "bearish" if e20 < e50 < e200 and price < e200
+        else "mixed"
+    )
+    market_regime = "trending" if adx_value >= 20 else "ranging"
 
     if score < 55 or momentum > 78 or momentum < 22 or volatility <= 0:
         action = "hold"
@@ -210,5 +237,8 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
         reasons=reasons, risk_reward=rr, created_at=datetime.now(timezone.utc),
         probability_up_pct=probability_up, probability_down_pct=probability_down,
         probability_basis="indicator_ensemble_uncalibrated",
-        demo_data=(data_mode() == "demo")
+        demo_data=(data_mode() == "demo"),
+        adx_value=round(float(adx_value), 2),
+        trend_direction=trend_direction,
+        market_regime=market_regime,
     )
