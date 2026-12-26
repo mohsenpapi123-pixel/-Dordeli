@@ -6,7 +6,7 @@ from .config import settings
 from .market_data import get_candles, get_gold_spot_reference, SYMBOLS, data_mode, provider_for, provider_policy_for, market_for, MarketDataUnavailable, assess_data_age
 from .market_catalog import get_market_catalog
 from .news import get_forex_news
-from .hybrid_engine import analyze
+from .hybrid_engine import analyze, higher_timeframe_for, apply_higher_timeframe_confirmation
 from .backtest import run_backtest
 from .calibration import evaluate_directional_estimates
 from .ai_explanation import explain_signal
@@ -216,8 +216,48 @@ def signal(symbol: str, timeframe: str = "1h"):
         result = analyze(normalized_symbol, timeframe, data)
         demo = data_mode() == "demo"
         age = assess_data_age(data[-1], timeframe, market_for(normalized_symbol))
+
+        higher_timeframe = higher_timeframe_for(timeframe)
+        higher_age = None
+        if higher_timeframe is not None:
+            try:
+                higher_data = get_candles(normalized_symbol, higher_timeframe, 250)
+                higher_result = analyze(normalized_symbol, higher_timeframe, higher_data)
+                result = apply_higher_timeframe_confirmation(result, higher_result)
+                higher_age = assess_data_age(
+                    higher_data[-1], higher_timeframe, market_for(normalized_symbol)
+                )
+                if higher_age["freshness_status"] != "recent":
+                    result.timeframe_alignment = "unavailable"
+                    result.action = "hold"
+                    result.stop_loss = None
+                    result.take_profit_1 = None
+                    result.take_profit_2 = None
+                    result.risk_reward = None
+                    result.reasons.append(
+                        f"کندل‌های تایم‌فریم بالاتر {higher_timeframe} تازه نیستند؛ "
+                        "فیلتر چندبازه‌ای برای جلوگیری از سیگنال نامعتبر، ورود را متوقف کرد."
+                    )
+            except (MarketDataUnavailable, ValueError) as higher_error:
+                result.timeframe_alignment = "unavailable"
+                result.higher_timeframe = higher_timeframe
+                result.action = "hold"
+                result.stop_loss = None
+                result.take_profit_1 = None
+                result.take_profit_2 = None
+                result.risk_reward = None
+                result.reasons.append(
+                    f"داده معتبر تایم‌فریم بالاتر {higher_timeframe} در دسترس نیست؛ "
+                    f"ورود متوقف شد ({higher_error})."
+                )
+
         fresh = age["freshness_status"] == "recent"
-        eligible = not demo and fresh
+        if higher_timeframe is not None:
+            fresh = fresh and higher_age is not None and higher_age["freshness_status"] == "recent"
+        eligible = (
+            not demo and fresh and
+            result.timeframe_alignment not in {"conflict", "unavailable"}
+        )
 
         result.demo_data = demo
         result.signal_eligible = eligible
@@ -229,6 +269,7 @@ def signal(symbol: str, timeframe: str = "1h"):
             result.action = "hold"
             result.probability_up_pct = 50
             result.probability_down_pct = 50
+            result.timeframe_alignment = "unavailable" if higher_timeframe is not None else "not_applicable"
             result.reasons.append(
                 "ورودی از داده ساختگی آزمایشی است؛ این خروجی فقط برای آزمایش رابط است و سیگنال قابل استفاده نیست."
             )
