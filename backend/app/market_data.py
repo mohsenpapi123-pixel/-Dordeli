@@ -161,8 +161,7 @@ def adapter_for(symbol: str) -> MarketDataAdapter:
 
 
 def get_demo_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Candle]:
-    if symbol not in SYMBOLS:
-        raise ValueError(f"Unsupported symbol: {symbol}")
+    market_for(symbol)  # accept only configured symbols or instruments verified by a live provider catalogue
     if timeframe not in TIMEFRAME_MINUTES:
         raise ValueError(f"Unsupported timeframe: {timeframe}")
     if not 50 <= limit <= 500:
@@ -479,9 +478,25 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
 
 
 def market_for(symbol: str) -> str:
-    if symbol not in SYMBOLS:
+    symbol = symbol.strip().upper()
+    configured = SYMBOLS.get(symbol)
+    if configured is not None:
+        return configured[0]
+    if settings.market_data_mode != "live":
         raise ValueError(f"Unsupported symbol: {symbol}")
-    return SYMBOLS[symbol][0]
+
+    # Dynamic instruments are accepted only when the live provider catalogue
+    # has independently verified the exact symbol and marks signal analysis
+    # as supported. Import lazily to avoid the market_catalog -> market_data
+    # module dependency becoming an import cycle during startup.
+    from .market_catalog import get_market_catalog
+    catalogue = get_market_catalog()
+    for item in catalogue.get("items", []):
+        if (item.get("symbol", "").upper() == symbol
+                and item.get("analysis_supported") is True
+                and item.get("market") in {"crypto", "forex"}):
+            return item["market"]
+    raise ValueError(f"Unsupported or unverified live symbol: {symbol}")
 
 
 def is_paper_supported(symbol: str) -> bool:
