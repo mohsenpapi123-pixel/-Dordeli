@@ -303,10 +303,21 @@ fun OrbitApp() {
         val query = marketSearch.trim().lowercase()
         val marketMatches = marketFilter == "ALL" ||
             instrument.optString("market").equals(marketFilter, ignoreCase = true)
+        val marketName = when (instrument.optString("market").lowercase()) {
+            "forex" -> "فارکس"
+            "indices" -> "شاخص‌ها"
+            "crypto" -> "کریپتو"
+            "commodities" -> "کالاها"
+            "other" -> "سایر"
+            else -> ""
+        }
         val searchableFields = listOf(
             instrument.optString("symbol"),
             instrument.optString("display_symbol"),
+            instrument.optString("broker_symbol"),
             instrument.optString("market"),
+            marketName,
+            instrument.optString("category"),
             instrument.optString("base_asset"),
             instrument.optString("quote_asset"),
             instrument.optString("provider"),
@@ -1247,6 +1258,10 @@ fun OrbitApp() {
                                 fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                             Text("${instrument.optString("market").uppercase()} • ${instrument.optString("provider")}",
                                 color = TextMuted, fontSize = 10.sp)
+                            val marketCategory = instrument.optString("category")
+                            if (marketCategory.isNotBlank()) {
+                                Text("گروه: $marketCategory", color = TextMuted, fontSize = 9.sp)
+                            }
                             val brokerSymbol = instrument.optString("broker_symbol")
                             if (brokerSymbol.isNotBlank() && brokerSymbol != instrumentSymbol) {
                                 Text("نماد بروکر: $brokerSymbol", color = AccentCyan, fontSize = 9.sp)
