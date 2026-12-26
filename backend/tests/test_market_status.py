@@ -29,14 +29,16 @@ def test_market_status_warns_for_futures_proxy(monkeypatch):
     monkeypatch.setattr(main, "provider_for", lambda symbol: "YAHOO_FINANCE_FUTURES_PROXY")
     monkeypatch.setattr(main, "data_mode", lambda: "live")
 
-    result = main.market_status("US30", "1h")
+    for symbol in ("XAUUSD", "USOIL", "UKOIL", "US30", "NAS100"):
+        result = main.market_status(symbol, "1h")
 
-    assert result["mode"] == "LIVE"
-    assert result["provider"] == "YAHOO_FINANCE_FUTURES_PROXY"
-    assert result["is_demo"] is False
-    assert result["is_proxy"] is True
-    assert "قرارداد آتی" in result["source_label"]
-    assert "CFD" in result["data_note"]
+        assert result["symbol"] == symbol
+        assert result["mode"] == "LIVE"
+        assert result["provider"] == "YAHOO_FINANCE_FUTURES_PROXY"
+        assert result["is_demo"] is False
+        assert result["is_proxy"] is True
+        assert "قرارداد آتی" in result["source_label"]
+        assert "CFD" in result["data_note"]
 
 
 
