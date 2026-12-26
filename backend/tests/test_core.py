@@ -385,6 +385,7 @@ def test_get_candles_accepts_provider_verified_dynamic_live_symbol(monkeypatch):
     monkeypatch.setattr(market_catalog, "get_market_catalog", lambda: {
         "items": [
             {"symbol": "NEWCOINUSDT", "market": "crypto", "analysis_supported": True},
+            {"symbol": "EURGBP", "market": "forex", "analysis_supported": True},
         ]
     })
     now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
@@ -395,16 +396,22 @@ def test_get_candles_accepts_provider_verified_dynamic_live_symbol(monkeypatch):
     ]
 
     class FakeAdapter:
-        provider_id = "BINANCE_PUBLIC"
+        def __init__(self, provider_id):
+            self.provider_id = provider_id
         def fetch(self, symbol, timeframe, limit):
-            assert symbol == "NEWCOINUSDT"
+            assert symbol in {"NEWCOINUSDT", "EURGBP"}
             return history[-limit:]
 
-    monkeypatch.setattr(market_data, "adapter_for", lambda symbol: FakeAdapter())
+    monkeypatch.setattr(
+        market_data, "adapter_for",
+        lambda symbol: FakeAdapter("BINANCE_PUBLIC" if symbol == "NEWCOINUSDT" else "TWELVE_DATA"),
+    )
     market_data._CANDLE_CACHE.clear()
-    result = market_data.get_candles("newcoinusdt", "1h", 50)
-    assert len(result) == 50
-    assert result[-1].close == 101.0
+    crypto_result = market_data.get_candles("newcoinusdt", "1h", 50)
+    forex_result = market_data.get_candles("eurgbp", "1h", 50)
+    assert len(crypto_result) == 50
+    assert len(forex_result) == 50
+    assert crypto_result[-1].close == forex_result[-1].close == 101.0
     market_data._CANDLE_CACHE.clear()
 
 
