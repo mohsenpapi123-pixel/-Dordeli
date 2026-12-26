@@ -357,9 +357,20 @@ def directional_calibration(
         report["demo_data"] = demo
         if demo:
             report["sample_status"] = "demo_data_not_valid_for_calibration"
+            report["probability_validation_status"] = "demo_data_not_valid"
+        elif report["sample_count"] < 200:
+            report["probability_validation_status"] = "insufficient_sample"
+        elif report["brier_skill_vs_50_50"] is None or report["brier_skill_vs_50_50"] <= 0:
+            report["probability_validation_status"] = "not_better_than_50_50"
+        else:
+            report["probability_validation_status"] = "preliminary_positive_requires_multi_period"
         report["calibration_eligible"] = (
-            not demo and report["sample_count"] >= 200
+            not demo
+            and report["sample_count"] >= 200
+            and report["brier_skill_vs_50_50"] is not None
+            and report["brier_skill_vs_50_50"] > 0
         )
+        report["multi_period_validation_required"] = True
         return report
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
