@@ -2405,6 +2405,13 @@ fun OrbitApp() {
                                         color = TextMain, fontSize = 12.sp)
                                     Text("مهارت نسبت به مبنا: ${report.optDouble("brier_skill_vs_50_50")}",
                                         color = TextMain, fontSize = 12.sp)
+                                    val observedCi = report.optJSONObject("observed_up_ci_95_pct")
+                                    if (observedCi != null) {
+                                        Text(
+                                            "بازه اطمینان ۹۵٪ نرخ صعود واقعی: ${observedCi.optDouble("lower")}٪ تا ${observedCi.optDouble("upper")}٪",
+                                            color = TextMuted, fontSize = 10.sp
+                                        )
+                                    }
                                 }
                                 val bins = report.optJSONArray("calibration_bins")
                                 if (bins != null && bins.length() > 0) {
@@ -2424,12 +2431,17 @@ fun OrbitApp() {
                                     }
                                 }
                                 val demo = report.optBoolean("demo_data", true)
-                                val enough = report.optString("sample_status") == "minimum_sample_reached"
+                                val validationStatus = report.optString("probability_validation_status")
                                 Text(
                                     when {
                                         demo -> "داده آزمایشی است؛ این گزارش برای سنجش عملکرد واقعی معتبر نیست."
-                                        enough -> "حداقل تعداد نمونه فراهم است؛ با این حال این گزارش به‌تنهایی کالیبراسیون را اثبات نمی‌کند."
-                                        else -> "نمونه آماری کافی نیست؛ برای نتیجه‌گیری به تاریخچه بیشتری نیاز است."
+                                        validationStatus == "not_better_than_50_50" ->
+                                            "هشدار آماری: این نمونه از مبنای ۵۰/۵۰ بهتر نبود؛ درصدها هنوز اعتبار آماری ندارند."
+                                        validationStatus == "preliminary_positive_requires_multi_period" ->
+                                            "نتیجه اولیه مثبت است؛ پیش از تأیید، چند دوره و نماد دیگر باید خارج از نمونه بررسی شوند."
+                                        validationStatus == "insufficient_sample" ->
+                                            "نمونه آماری کافی نیست؛ برای نتیجه‌گیری به تاریخچه بیشتری نیاز است."
+                                        else -> "ارزیابی معتبر هنوز کامل نشده است."
                                     },
                                     color = Warning, fontSize = 11.sp, fontWeight = FontWeight.Bold
                                 )
