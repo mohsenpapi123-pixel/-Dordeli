@@ -7,6 +7,7 @@ on:
       - feature/chart-sync-stage-5
       - feature/multi-timeframe-stage-6
       - feature/probability-validation-stage-7
+      - feature/mtf-backtest-stage-8
     paths:
       - "android/**"
       - ".github/workflows/android-stage4-build.yml"
