@@ -261,6 +261,7 @@ fun OrbitApp() {
     val orbitDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val orbitScope = rememberCoroutineScope()
     var signal by remember { mutableStateOf<JSONObject?>(null) }
+    var signalBusy by remember { mutableStateOf(false) }
     var aiExplanation by remember { mutableStateOf<String?>(null) }
     var aiExplanationStatus by remember { mutableStateOf("") }
     var signalRequestId by remember { mutableIntStateOf(0) }
@@ -419,6 +420,7 @@ fun OrbitApp() {
             status = "در حال دریافت داده‌های $requestedSymbol…"
             chartStatus = "در حال دریافت نمودار $requestedSymbol…"
         }
+        signalBusy = true
         scope.launch {
             error = null
             try {
@@ -514,6 +516,8 @@ fun OrbitApp() {
                     status = "دریافت تحلیل ناموفق بود"
                     error = e.message ?: "Signal request failed"
                 }
+            } finally {
+                if (requestId == signalRequestId) signalBusy = false
             }
         }
     }
@@ -996,6 +1000,101 @@ fun OrbitApp() {
                                     fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("ORBIT تحلیل و سیگنال ارائه می‌کند و هیچ معامله‌ای به‌صورت خودکار انجام نمی‌دهد.",
                                     color = TextMuted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                if (selectedTab == "signals") {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Panel),
+                            shape = RoundedCornerShape(22.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(15.dp),
+                                verticalArrangement = Arrangement.spacedBy(11.dp)
+                            ) {
+                                Text("انتخاب بازار برای تحلیل", color = Color.White,
+                                    fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("نماد موردنظر و بازه زمانی را انتخاب کن؛ سپس دکمه شروع تحلیل را بزن.",
+                                    color = TextMuted, fontSize = 11.sp)
+                                val quickSymbols = listOf("EURUSD", "GBPUSD", "USDJPY", "XAUUSD",
+                                    "BTCUSDT", "ETHUSDT", "US30", "NAS100", "USOIL", "UKOIL")
+                                    .filter { symbol ->
+                                        marketItems.any { it.optString("symbol") == symbol &&
+                                            it.optBoolean("analysis_supported", false) } ||
+                                            marketItems.isEmpty()
+                                    }
+                                Row(
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    quickSymbols.forEach { symbol ->
+                                        FilterChip(
+                                            selected = selected.equals(symbol, true),
+                                            onClick = {
+                                                selected = symbol
+                                                signal = null
+                                                error = null
+                                                refreshSignal()
+                                            },
+                                            label = { Text(symbol, fontSize = 10.sp) },
+                                            enabled = !signalBusy
+                                        )
+                                    }
+                                }
+                                TextButton(
+                                    onClick = { selectedTab = "markets"; refreshMarkets() },
+                                    modifier = Modifier.align(Alignment.End)
+                                ) { Text("جست‌وجو و انتخاب از همه نمادها  ›", color = AccentCyan) }
+                                Text("بازه زمانی", color = TextMuted, fontSize = 11.sp)
+                                Row(
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    listOf("1m", "5m", "15m", "1h", "4h", "1d").forEach { frame ->
+                                        FilterChip(
+                                            selected = chartTimeframe == frame,
+                                            onClick = {
+                                                chartTimeframe = frame
+                                                signal = null
+                                                error = null
+                                                refreshSignal()
+                                            },
+                                            label = { Text(frame) },
+                                            enabled = !signalBusy
+                                        )
+                                    }
+                                }
+                                Button(
+                                    onClick = { refreshSignal() },
+                                    enabled = !signalBusy,
+                                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                                ) {
+                                    if (signalBusy) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            color = Color.White,
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(Modifier.width(9.dp))
+                                        Text("در حال دریافت داده و تحلیل…")
+                                    } else {
+                                        Text("شروع تحلیل بازار  •  $selected / ${chartTimeframe.uppercase()}",
+                                            fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Text(
+                                    when {
+                                        signalBusy -> "درخواست تحلیل به سرور ارسال شده است."
+                                        error != null -> "تحلیل ناموفق بود؛ جزئیات خطا پایین صفحه نمایش داده می‌شود."
+                                        signal != null -> "آخرین تحلیل برای $selected دریافت شده است."
+                                        else -> "برای دریافت سیگنال، شروع تحلیل را لمس کن."
+                                    },
+                                    color = if (error != null) Color(0xFFFF7185) else TextMuted,
+                                    fontSize = 10.sp
+                                )
                             }
                         }
                     }
