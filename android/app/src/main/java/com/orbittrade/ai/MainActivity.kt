@@ -252,6 +252,10 @@ private fun orbitMarketFlag(market: String, symbol: String, baseAsset: String, q
 @Composable
 fun OrbitApp() {
     var status by remember { mutableStateOf("در حال اتصال به سرور…") }
+    var apiBaseUrl by remember { mutableStateOf(Api.currentBaseUrl()) }
+    var apiToken by remember { mutableStateOf("") }
+    var apiTokenVisible by remember { mutableStateOf(false) }
+    var connectionStatus by remember { mutableStateOf("نشانی سرور را بررسی کنید.") }
     var selected by remember { mutableStateOf("XAUUSD") }
     var selectedTab by remember { mutableStateOf("signals") }
     val orbitDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -1054,7 +1058,7 @@ fun OrbitApp() {
                         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("اتصال خودکار به سرور", color = Mint, fontWeight = FontWeight.Bold)
-                            Text("برنامه به‌صورت خودکار و امن به سرور رسمی ORBIT متصل می‌شود. نیازی به واردکردن آدرس سرور، کلید API یا روشن‌بودن رایانه شخصی نیست.",
+                            Text("برنامه به‌صورت خودکار به سرور رسمی ORBIT متصل می‌شود. نیازی به واردکردن آدرس سرور، کلید API یا روشن‌بودن رایانه شخصی نیست.",
                                 color = TextMuted, fontSize = 11.sp)
                             Text("کلیدهای سرویس‌های داده فقط روی سرور نگهداری می‌شوند و داخل APK قرار نمی‌گیرند.",
                                 color = AccentCyan, fontSize = 10.sp)
@@ -1062,6 +1066,7 @@ fun OrbitApp() {
                     }
                 }
                 }
+                if (selectedTab == "settings") {
                     item { UpdateCard() }
                 }
                 if (selectedTab == "markets") {
