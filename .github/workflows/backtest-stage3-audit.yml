@@ -5,6 +5,7 @@ on:
     branches:
       - audit/backtest-stage-3-daily-candles
       - feature/multi-timeframe-stage-6
+      - feature/probability-validation-stage-7
     paths:
       - "backend/**"
       - ".github/workflows/backtest-stage3-audit.yml"
