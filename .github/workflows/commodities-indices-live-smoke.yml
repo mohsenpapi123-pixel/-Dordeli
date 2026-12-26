@@ -1,0 +1,69 @@
+name: Commodities and Indices Live Signal Smoke Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mtf-backtest-stage-8
+    paths:
+      - "backend/app/market_data.py"
+      - "backend/app/market_catalog.py"
+      - "backend/app/hybrid_engine.py"
+      - ".github/workflows/commodities-indices-live-smoke.yml"
+
+jobs:
+  futures-proxy-live-smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      MARKET_DATA_MODE: live
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/mtf-backtest-stage-8
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+      - name: Fetch live futures candles and generate signals
+        run: |
+          python - <<'PY'
+          from app.market_data import get_candles, provider_for
+          from app.hybrid_engine import analyze
+
+          instruments = {
+              "XAUUSD": "Gold / COMEX",
+              "USOIL": "WTI crude oil",
+              "UKOIL": "Brent crude oil",
+              "US30": "Dow Jones futures proxy",
+              "NAS100": "Nasdaq-100 futures proxy",
+          }
+          failures = []
+          for symbol, label in instruments.items():
+              try:
+                  candles = get_candles(symbol, "1h", 120)
+                  if len(candles) < 50:
+                      raise RuntimeError(f"Only {len(candles)} complete candles returned")
+                  signal = analyze(symbol, "1h", candles)
+                  print({
+                      "symbol": symbol,
+                      "instrument": label,
+                      "provider": provider_for(symbol),
+                      "closed_candles": len(candles),
+                      "action": signal.action,
+                      "score": signal.score,
+                      "probability_basis": signal.probability_basis,
+                      "demo_data": signal.demo_data,
+                  })
+                  if signal.demo_data:
+                      raise RuntimeError("Synthetic demo candles were returned in live mode")
+              except Exception as exc:
+                  failures.append(f"{symbol}: {exc}")
+          if failures:
+              raise SystemExit("Live futures proxy smoke failures:\\n" + "\\n".join(failures))
+          PY
