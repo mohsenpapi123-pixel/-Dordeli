@@ -55,3 +55,49 @@ def test_fresh_live_data_is_marked_eligible_but_probability_is_disclosed_as_unca
     assert result.probability_basis == "indicator_ensemble_uncalibrated"
     assert result.probability_up_pct + result.probability_down_pct == 100
     assert any("کالیبره‌نشده" in reason for reason in result.reasons)
+
+
+
+def test_live_signal_fetches_and_reports_higher_timeframe_confirmation(monkeypatch):
+    from app import main
+    from app.market_data import get_demo_candles
+
+    calls = []
+
+    def candles(symbol, timeframe, limit):
+        calls.append(timeframe)
+        return get_demo_candles(symbol, timeframe, limit)
+
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(main, "get_candles", candles)
+    monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness("recent"))
+
+    result = main.signal("BTCUSDT", "1h")
+
+    assert calls == ["1h", "4h"]
+    assert result.higher_timeframe == "4h"
+    assert result.higher_timeframe_action in {"buy", "sell", "hold"}
+    assert result.timeframe_alignment in {"aligned", "conflict", "neutral"}
+
+
+def test_stale_higher_timeframe_blocks_live_signal(monkeypatch):
+    from app import main
+    from app.market_data import get_demo_candles
+
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(
+        main, "get_candles",
+        lambda symbol, timeframe, limit: get_demo_candles(symbol, timeframe, limit),
+    )
+    monkeypatch.setattr(
+        main, "assess_data_age",
+        lambda candle, timeframe, market: _freshness("old" if timeframe == "4h" else "recent"),
+    )
+
+    result = main.signal("BTCUSDT", "1h")
+
+    assert result.action == "hold"
+    assert result.signal_eligible is False
+    assert result.timeframe_alignment == "unavailable"
+    assert result.stop_loss is None
+    assert result.take_profit_1 is None
