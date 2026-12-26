@@ -99,7 +99,7 @@ def market_status(symbol: str, timeframe: str = "1h"):
         provider = provider_for(symbol)
         demo = data_mode() == "demo"
         mt5_mode = data_mode() == "amarkets_mt5"
-        proxy = not demo and not mt5_mode and symbol in {"XAUUSD", "US30", "NAS100"}
+        proxy = not demo and not mt5_mode and provider == "YAHOO_FINANCE_FUTURES_PROXY"
         provider_labels = {
             "SYNTHETIC_DEMO": "داده ساختگی آزمایشی",
             "BINANCE_PUBLIC": "Binance Spot",
