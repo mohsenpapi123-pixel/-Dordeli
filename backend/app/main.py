@@ -122,7 +122,7 @@ def market_status(symbol: str, timeframe: str = "1h"):
                 mt5_quote = mt5_feed.get_status(symbol)
             except mt5_feed.MT5FeedUnavailable:
                 mt5_quote = None
-        age = assess_data_age(latest, timeframe, SYMBOLS[symbol][0])
+        age = assess_data_age(latest, timeframe, market_for(symbol))
         provider_policy = provider_policy_for(symbol)
         note = f"{note} {provider_policy['policy_note']}"
         if mt5_mode and not mt5_quote:
