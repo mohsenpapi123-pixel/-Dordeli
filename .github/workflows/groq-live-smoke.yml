@@ -1,0 +1,68 @@
+name: Groq Live Explanation Smoke Test
+
+on:
+  push:
+    branches:
+      - feature/mtf-backtest-stage-8
+    paths:
+      - .github/workflows/groq-live-smoke.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: groq-live-smoke
+  cancel-in-progress: false
+
+jobs:
+  groq-live-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wait for Render health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            code="$(curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 15 https://orbit-trade-ai.onrender.com/health || true)"
+            if [ "$code" = "200" ] && grep -q '"status":"ok"' /tmp/health.json; then
+              echo "Render health endpoint is responding."
+              cat /tmp/health.json
+              exit 0
+            fi
+            echo "Render not ready yet (attempt $attempt/30, HTTP $code); waiting 20 seconds."
+            sleep 20
+          done
+          echo "::error::Render health endpoint did not become ready."
+          exit 1
+
+      - name: Call real Groq-backed explanation endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          code="$(curl -sS -o /tmp/explanation.json -w '%{http_code}' --max-time 100 'https://orbit-trade-ai.onrender.com/api/v1/signals/EURUSD/explanation?timeframe=1h' || true)"
+          echo "HTTP status: $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Explanation endpoint returned HTTP $code."
+            cat /tmp/explanation.json || true
+            exit 1
+          fi
+          python - <<'PY'
+          import json, sys
+          with open("/tmp/explanation.json", encoding="utf-8") as f:
+              data = json.load(f)
+          signal = data.get("signal") or {}
+          ai = data.get("ai_explanation") or {}
+          print("Symbol:", signal.get("symbol"))
+          print("Market data demo:", signal.get("demo_data"))
+          print("Signal action:", signal.get("action"))
+          print("AI provider:", ai.get("provider"))
+          print("AI status:", ai.get("status"))
+          explanation = ai.get("explanation")
+          if ai.get("status") != "available" or not isinstance(explanation, str) or not explanation.strip():
+              print("AI response missing or unavailable; response status:", ai.get("status"))
+              sys.exit(1)
+          print("Groq returned a non-empty explanation.")
+          print("Explanation preview:", explanation[:500])
+          PY
