@@ -73,6 +73,18 @@ jobs:
           assert data_mode() == "live"
           assert provider_for(symbol) == "BINANCE_PUBLIC"
           assert len(candles) >= 250
+
+          # Verify a provider-listed Binance symbol outside the static allowlist.
+          dynamic_symbol = "SOLUSDT"
+          dynamic_candles = get_candles(dynamic_symbol, timeframe, 120)
+          print({
+              "dynamic_symbol": dynamic_symbol,
+              "dynamic_provider": provider_for(dynamic_symbol),
+              "dynamic_candle_count": len(dynamic_candles),
+              "dynamic_last_closed_candle": dynamic_candles[-1].timestamp.isoformat(),
+          })
+          assert provider_for(dynamic_symbol) == "BINANCE_PUBLIC"
+          assert len(dynamic_candles) >= 50
           assert report["sample_count"] >= 200
           assert report["brier_score"] is not None
           assert report["log_loss"] is not None
