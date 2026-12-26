@@ -778,6 +778,36 @@ def test_paper_broker_marks_prior_open_trades_interrupted_after_restart(tmp_path
     assert store.closed_trade_analytics()["closed_trade_count"] == 0
 
 
+def test_gold_oil_dow_and_nasdaq_symbols_map_to_expected_yahoo_futures():
+    from app.market_data import YAHOO_SYMBOLS, SYMBOLS
+
+    expected = {
+        "XAUUSD": "GC=F",
+        "USOIL": "CL=F",
+        "UKOIL": "BZ=F",
+        "US30": "YM=F",
+        "NAS100": "NQ=F",
+    }
+    for symbol, yahoo_ticker in expected.items():
+        assert YAHOO_SYMBOLS[symbol] == yahoo_ticker
+        assert SYMBOLS[symbol][0] in {"commodities", "indices"}
+
+
+def test_gold_oil_dow_and_nasdaq_all_generate_demo_analysis():
+    for symbol, market in (
+        ("XAUUSD", "commodities"),
+        ("USOIL", "commodities"),
+        ("UKOIL", "commodities"),
+        ("US30", "indices"),
+        ("NAS100", "indices"),
+    ):
+        candles = get_candles(symbol, "1h", 250)
+        signal = analyze(symbol, "1h", candles)
+        assert len(candles) == 250
+        assert signal.market == market
+        assert signal.demo_data is True
+
+
 def test_gold_and_index_symbols_are_signal_supported_in_demo_mode():
     for symbol, expected_market in (("XAUUSD", "commodities"), ("US30", "indices"), ("NAS100", "indices")):
         candles = get_candles(symbol, "1h", 250)
