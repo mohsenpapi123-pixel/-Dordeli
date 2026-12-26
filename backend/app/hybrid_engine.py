@@ -170,14 +170,19 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
         reasons.append(f"ADX {adx_value:.1f} does not confirm a strong directional trend.")
 
     short_return = (closes[-1] / closes[-9] - 1)
-    if short_return > 0:
+    # Ignore tiny changes that are below a fraction of normal ATR noise.
+    momentum_noise_floor = max(0.00005, (volatility / price) * 0.10)
+    if short_return > momentum_noise_floor:
         bullish += 10
         reasons.append(f"Eight-candle price momentum is positive ({short_return * 100:.2f}%).")
-    elif short_return < 0:
+    elif short_return < -momentum_noise_floor:
         bearish += 10
         reasons.append(f"Eight-candle price momentum is negative ({short_return * 100:.2f}%).")
     else:
-        reasons.append("Eight-candle price momentum is flat.")
+        reasons.append(
+            f"Eight-candle price momentum is flat/noise ({short_return * 100:.2f}%; "
+            f"threshold ±{momentum_noise_floor * 100:.3f}%)."
+        )
 
     if not volume_available:
         reasons.append("Volume confirmation is unavailable because the latest or average volume is zero; no volume points were added.")
@@ -193,32 +198,45 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
     direction = "buy" if bullish > bearish else "sell" if bearish > bullish else "hold"
     score = max(bullish, bearish)
 
-    # Directional estimate from the same indicator ensemble, not a calibrated win probability.
-    # Keep neutral/mixed markets close to 50/50 and cap the displayed edge.
-    net_edge = bullish - bearish
-    edge_strength = min(abs(net_edge) * 0.22, 18.0)
-    trend_confirmation = min(max(adx_value - 15.0, 0.0), 35.0) / 35.0 * 4.0
-    momentum_confirmation = min(abs(momentum - 50.0), 25.0) / 25.0 * 3.0
-    directional_edge = min(25.0, edge_strength + trend_confirmation + momentum_confirmation)
-    if score < 55 or adx_value < 15:
-        directional_edge *= 0.6
-    signed_edge = directional_edge if net_edge > 0 else -directional_edge if net_edge < 0 else 0.0
-    probability_up = int(round(50.0 + signed_edge))
-    probability_up = max(25, min(75, probability_up))
-    probability_down = 100 - probability_up
     trend_direction = (
         "bullish" if e20 > e50 > e200 and price > e200
         else "bearish" if e20 < e50 < e200 and price < e200
         else "mixed"
     )
     market_regime = "trending" if adx_value >= 20 else "ranging"
-    # Directional bias is a forecast, not an instruction to enter a position.
-    # Keep BUY/SELL available even when a quality or higher-timeframe gate later blocks entry.
-    directional_action = (
-        "buy" if bullish > bearish else
-        "sell" if bearish > bullish else
-        "sell" if trend_direction == "bearish" else "buy"
-    )
+    net_edge = bullish - bearish
+
+    # A direction is always selected, but a tie-breaker is explicitly low-confidence.
+    # Prefer the EMA trend, then MACD, DI, RSI and finally the last closed-candle move.
+    if bullish > bearish:
+        directional_action = "buy"
+    elif bearish > bullish:
+        directional_action = "sell"
+    elif trend_direction == "bullish":
+        directional_action = "buy"
+    elif trend_direction == "bearish":
+        directional_action = "sell"
+    elif macd_histogram != 0:
+        directional_action = "buy" if macd_histogram > 0 else "sell"
+    elif plus_di != minus_di:
+        directional_action = "buy" if plus_di > minus_di else "sell"
+    elif momentum != 50:
+        directional_action = "buy" if momentum > 50 else "sell"
+    else:
+        directional_action = "buy" if closes[-1] >= closes[-2] else "sell"
+
+    # Directional estimate from the same weighted indicator ensemble. This is
+    # an uncalibrated analysis estimate, never a measured win probability.
+    edge_strength = min(abs(net_edge) * 0.22, 18.0)
+    trend_confirmation = min(max(adx_value - 15.0, 0.0), 35.0) / 35.0 * 4.0
+    momentum_confirmation = min(abs(momentum - 50.0), 25.0) / 25.0 * 3.0
+    directional_edge = min(25.0, edge_strength + trend_confirmation + momentum_confirmation)
+    if score < 55 or adx_value < 15 or bullish == bearish:
+        directional_edge *= 0.6
+    signed_edge = directional_edge if directional_action == "buy" else -directional_edge
+    probability_up = int(round(50.0 + signed_edge))
+    probability_up = max(25, min(75, probability_up))
+    probability_down = 100 - probability_up
 
     if score < 55 or momentum > 78 or momentum < 22 or volatility <= 0:
         action = "hold"
