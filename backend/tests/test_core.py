@@ -415,6 +415,65 @@ def test_get_candles_accepts_provider_verified_dynamic_live_symbol(monkeypatch):
     market_data._CANDLE_CACHE.clear()
 
 
+def test_twelve_data_fetches_dynamic_forex_pair_with_provider_symbol_format(monkeypatch):
+    from urllib.parse import urlparse, parse_qs
+    from app import market_data
+
+    monkeypatch.setattr(settings, "twelve_data_api_key", "test-key")
+    captured = {}
+    rows = [
+        {"datetime": f"2026-12-20 {hour:02d}:00:00", "open": "1.1",
+         "high": "1.2", "low": "1.0", "close": "1.15", "volume": "0"}
+        for hour in range(24)
+    ]
+    def fake_get_json(url):
+        captured.update(parse_qs(urlparse(url).query))
+        return {"values": rows}
+
+    monkeypatch.setattr(market_data, "_get_json", fake_get_json)
+    candles = market_data._twelve_data_candles("EURGBP", "1h", 24)
+    assert captured["symbol"] == ["EUR/GBP"]
+    assert captured["interval"] == ["1h"]
+    assert captured["outputsize"] == ["24"]
+    assert len(candles) == 24
+    assert candles[-1].close == 1.15
+
+
+def test_twelve_data_rejects_malformed_forex_symbol(monkeypatch):
+    from app import market_data
+    monkeypatch.setattr(settings, "twelve_data_api_key", "test-key")
+    import pytest
+    with pytest.raises(market_data.MarketDataUnavailable, match="Unsupported Forex symbol format"):
+        market_data._twelve_data_candles("EURUSDXXX", "1h", 250)
+
+
+def test_live_forex_catalog_lists_all_valid_provider_pairs(monkeypatch):
+    from app import market_catalog, market_data
+    monkeypatch.setattr(settings, "market_data_mode", "live")
+    monkeypatch.setattr(settings, "twelve_data_api_key", "test-key")
+    market_catalog.clear_catalog_cache()
+
+    def fake_fetch(url):
+        if "exchangeInfo" in url:
+            return {"symbols": []}
+        if "forex_pairs" in url:
+            return {"data": [
+                {"symbol": "EUR/USD", "currency_base": "Euro", "currency_quote": "US Dollar", "currency_group": "Major"},
+                {"symbol": "GBP/JPY", "currency_base": "Pound Sterling", "currency_quote": "Japanese Yen", "currency_group": "Minor"},
+                {"symbol": "BAD/PAIR/ROW"},
+            ]}
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(market_catalog, "_fetch_json", fake_fetch)
+    result = market_catalog.get_market_catalog(force_refresh=True)
+    by_symbol = {item["symbol"]: item for item in result["items"]}
+    assert by_symbol["EURUSD"]["analysis_supported"] is True
+    assert by_symbol["GBPJPY"]["analysis_supported"] is True
+    assert "BADPAIROW" not in by_symbol
+    assert market_data.market_for("GBPJPY") == "forex"
+    market_catalog.clear_catalog_cache()
+
+
 def test_market_for_requires_provider_verified_dynamic_live_symbol(monkeypatch):
     from app import market_catalog, market_data
     monkeypatch.setattr(settings, "market_data_mode", "live")
