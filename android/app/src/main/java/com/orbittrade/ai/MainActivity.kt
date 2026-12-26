@@ -602,10 +602,8 @@ fun OrbitApp() {
         "signals" -> "خانه و تحلیل بازار"
         "markets" -> "بازارهای جهانی"
         "technical" -> "تحلیل تکنیکال"
-        "calendar" -> "تقویم اقتصادی"
         "reports" -> "گزارش‌های معاملاتی"
         "accounts" -> "حساب‌های من"
-        "news" -> "اخبار بازار"
         "settings" -> "تنظیمات"
         "more" -> "مرکز امکانات ORBIT"
         else -> "ORBIT TRADE AI"
@@ -614,10 +612,8 @@ fun OrbitApp() {
         "signals" -> "تحلیل هوشمند • طلا • نزدک • داوجونز"
         "markets" -> "فهرست نمادها و دسته‌بندی بازارها"
         "technical" -> "نمودار حرفه‌ای • اندیکاتورها • ابزارهای ترسیم"
-        "calendar" -> "رویدادهای اقتصادی جهان • منبع Myfxbook"
         "reports" -> "عملکرد، آمار و آزمون تاریخی"
         "accounts" -> "نمای کلی حساب‌ها و وضعیت اتصال"
-        "news" -> "خبرهای مالی و منابع منتشرکننده"
         "settings" -> "اتصال سرور، امنیت و ترجیحات"
         "more" -> "دسترسی سریع به بخش‌های برنامه"
         else -> "Your Personal Trading Partner"
@@ -652,12 +648,10 @@ fun OrbitApp() {
                             Triple("signals", "خانه و تحلیل", "⌂"),
                             Triple("markets", "بازارهای جهانی", "◫"),
                             Triple("technical", "تحلیل تکنیکال", "⌁"),
-                            Triple("calendar", "تقویم اقتصادی", "▦"),
                             Triple("reports", "گزارش‌های معاملاتی", "▤"),
                             Triple("more", "مرکز امکانات", "⋯"),
                             Triple("accounts", "حساب‌های من", "▣"),
                             Triple("settings", "تنظیمات", "⚙"),
-                            Triple("news", "اخبار بازار", "◈")
                         )
                         drawerItems.forEach { (key, label, glyph) ->
                             NavigationDrawerItem(
@@ -666,10 +660,7 @@ fun OrbitApp() {
                                 icon = { if (key == "technical") TechnicalAnalysisIcon(Modifier.size(26.dp)) else Text(glyph, color = if (selectedTab == key) AccentCyan else TextMuted, fontSize = 19.sp) },
                                 onClick = {
                                     selectedTab = key
-                                    when (key) {
-                                        "markets" -> refreshMarkets()
-                                        "news" -> refreshForexNews(forceRefresh = true)
-                                    }
+                                    if (key == "markets") refreshMarkets()
                                     orbitScope.launch { orbitDrawerState.close() }
                                 },
                                 colors = NavigationDrawerItemDefaults.colors(
@@ -784,11 +775,11 @@ fun OrbitApp() {
                                 Text("ORBIT TRADE AI", color = Color(0xFF8FE5F2), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
                                 Text("دستیار تحلیل بازارهای مالی", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                                 Text(
-                                    "قیمت‌ها و نمادهای بازار را بررسی کن، سیگنال‌ها را ببین، نمودارها را تحلیل کن و اخبار و رویدادهای اقتصادی را دنبال کن.",
+                                    "نمادهای بازار را انتخاب کن، نمودارها را بررسی کن و سیگنال‌های تحلیلی را دریافت کن.",
                                     color = Color(0xFFE0ECF8), fontSize = 11.sp, lineHeight = 18.sp
                                 )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("بازارها", "سیگنال‌ها", "تکنیکال", "اخبار و تقویم").forEach { label ->
+                                    listOf("بازارها", "سیگنال‌ها", "تکنیکال").forEach { label ->
                                         Box(
                                             Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
                                                 .background(Color(0xFF132946)).padding(vertical = 7.dp, horizontal = 3.dp),
@@ -844,7 +835,6 @@ fun OrbitApp() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OrbitShortcut("▦", "بازارها", Modifier.weight(1f)) { selectedTab = "markets"; refreshMarkets() }
                                 OrbitShortcut("⌁", "تحلیل", Modifier.weight(1f)) { selectedTab = "signals" }
-                                OrbitShortcut("▣", "تقویم", Modifier.weight(1f)) { selectedTab = "calendar" }
                                 OrbitShortcut("▤", "گزارش‌ها", Modifier.weight(1f)) { selectedTab = "reports" }
                             }
                         }
@@ -1407,7 +1397,6 @@ fun OrbitApp() {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OrbitMenuTile("◈", "اخبار بازار", "خبرهای دارای منبع", Modifier.weight(1f)) { selectedTab = "news"; refreshForexNews() }
                                 OrbitMenuTile("▤", "گزارش‌ها", "آمار و آزمون تاریخی", Modifier.weight(1f)) { selectedTab = "reports" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1415,7 +1404,6 @@ fun OrbitApp() {
                                 OrbitMenuTile("⚙", "تنظیمات", "اتصال و امنیت", Modifier.weight(1f)) { selectedTab = "settings" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OrbitMenuTile("▦", "تقویم اقتصادی", "رویدادهای جهانی", Modifier.weight(1f)) { selectedTab = "calendar" }
                                 OrbitMenuTile("◫", "بازارها", "فهرست نمادهای بروکر", Modifier.weight(1f)) { selectedTab = "markets"; refreshMarkets() }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2741,11 +2729,10 @@ fun OrbitApp() {
                 val destinations = listOf(
                     "signals" to ("خانه" to "⌂"),
                     "markets" to ("بازارها" to "◫"),
-                    "calendar" to ("تقویم" to "▦"),
                     "reports" to ("گزارش‌ها" to "▤"),
                     "more" to ("بیشتر" to "⋯")
                 )
-                val activeDestination = if (selectedTab in setOf("news", "accounts", "settings")) "more" else selectedTab
+                val activeDestination = if (selectedTab in setOf("accounts", "settings")) "more" else selectedTab
                 destinations.forEach { (key, labelAndIcon) ->
                     NavigationBarItem(
                         selected = activeDestination == key,
@@ -2754,7 +2741,7 @@ fun OrbitApp() {
                             if (key == "markets") refreshMarkets()
                         },
                         icon = { Text(labelAndIcon.second, fontSize = 19.sp, fontWeight = FontWeight.SemiBold) },
-                        label = { Text(if (key == "calendar") "تقویم اقتصادی" else labelAndIcon.first, fontSize = 10.sp, fontWeight = if (activeDestination == key) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
+                        label = { Text(labelAndIcon.first, fontSize = 10.sp, fontWeight = if (activeDestination == key) FontWeight.Bold else FontWeight.Medium, maxLines = 1) },
                         alwaysShowLabel = true,
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = AccentCyan,
