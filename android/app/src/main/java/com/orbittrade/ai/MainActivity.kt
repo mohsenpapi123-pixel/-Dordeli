@@ -2469,6 +2469,14 @@ fun OrbitApp() {
                                 Text("گزارش آزمون تاریخی", color = Mint, fontWeight = FontWeight.Bold)
                                 Text("${result.optString("symbol")} • ${result.optString("timeframe")} • ${result.optInt("total_trades")} trades",
                                     color = TextMain)
+                                val higherTimeframe = result.optString("higher_timeframe")
+                                    .takeIf { it.isNotBlank() && it != "null" }
+                                Text(
+                                    if (higherTimeframe != null) "فیلتر چندبازه‌ای فعال • تأیید با $higherTimeframe"
+                                    else "فیلتر چندبازه‌ای برای این تایم‌فریم اعمال نمی‌شود",
+                                    color = if (higherTimeframe != null) Mint else TextMuted,
+                                    fontSize = 10.sp
+                                )
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
