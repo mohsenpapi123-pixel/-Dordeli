@@ -1,9 +1,10 @@
-name: Backtest Stage 3 Audit
+name: Backend Test Suite
 
 on:
   push:
     branches:
       - audit/backtest-stage-3-daily-candles
+      - feature/multi-timeframe-stage-6
     paths:
       - "backend/**"
       - ".github/workflows/backtest-stage3-audit.yml"
