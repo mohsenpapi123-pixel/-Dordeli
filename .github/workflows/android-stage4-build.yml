@@ -1,3 +1,4 @@
+# Re-trigger Android APK validation for the latest feature branch state.
 name: Android Build Validation
 
 on:
