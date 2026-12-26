@@ -40,7 +40,7 @@ def get_market_catalog(force_refresh: bool = False):
     """Return cached provider catalogue; in demo mode expose only configured examples."""
     if settings.market_data_mode == "demo":
         return {"updated_at": datetime.now(timezone.utc).isoformat(), "mode": "DEMO",
-                "items": _fallback_items(), "warnings": ["حالت نمایشی: قیمت‌ها ساختگی‌اند و زنده نیستند.", "XAUUSD/US30/NAS100 در حالت زنده با قرارداد آتی به‌عنوان جانشین نمایش داده می‌شوند، نه قیمت دقیق CFD بروکر."]}
+                "items": _fallback_items(), "warnings": ["حالت نمایشی: قیمت‌ها ساختگی‌اند و زنده نیستند.", "XAUUSD/USOIL/UKOIL/US30/NAS100 در حالت زنده با قراردادهای آتی به‌عنوان جانشین نمایش داده می‌شوند، نه قیمت دقیق CFD بروکر."]}
 
     if settings.market_data_mode == "amarkets_mt5":
         from . import mt5_feed
@@ -142,7 +142,7 @@ def get_market_catalog(force_refresh: bool = False):
                     "provider": "YAHOO_FINANCE_FUTURES_PROXY", "status": "configured",
                     "analysis_supported": True, "paper_supported": False})
         if any(item["market"] in {"commodities", "indices"} for item in items):
-            warnings.append("Gold and index prices use futures proxies (GC=F, YM=F, NQ=F), not exact broker CFD quotes.")
+            warnings.append("Gold, WTI, Brent and index prices use futures proxies (GC=F, CL=F, BZ=F, YM=F, NQ=F), not exact broker CFD quotes.")
 
         if not items:
             raise MarketDataUnavailable("No instrument catalogue is available from configured providers.")
