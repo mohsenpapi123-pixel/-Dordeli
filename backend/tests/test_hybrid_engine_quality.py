@@ -34,3 +34,4 @@ def test_signal_explains_eight_candle_momentum_contribution():
 
     assert any("eight-candle price momentum is positive" in reason.lower()
                for reason in signal.reasons)
+    assert signal.directional_action in {"buy", "sell"}
