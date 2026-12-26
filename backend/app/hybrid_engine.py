@@ -82,7 +82,7 @@ def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Sign
             f"تأیید روند تایم‌فریم بالاتر {higher_signal.timeframe} کافی نیست؛ "
             "جهت یا قدرت روند همسو تأیید نشد و ورود متوقف شد."
         )
-    return base_signall
+    return base_signal
 
 
 
