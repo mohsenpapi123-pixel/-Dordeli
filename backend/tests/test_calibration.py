@@ -127,7 +127,7 @@ def test_api_does_not_mark_probability_eligible_when_brier_skill_is_negative(mon
     assert report["multi_period_validation_required"] is True
 
 
-def test_api_requires_multi_period_validation_even_after_positive_single_window(monkeypatch):
+def test_api_keeps_calibration_disabled_even_after_positive_single_window(monkeypatch):
     from app import main
 
     monkeypatch.setattr(main, "data_mode", lambda: "live")
@@ -147,6 +147,6 @@ def test_api_requires_multi_period_validation_even_after_positive_single_window(
 
     report = main.directional_calibration("BTCUSDT", "1h")
 
-    assert report["probability_validation_status"] == "preliminary_positive_requires_multi_period"
-    assert report["calibration_eligible"] is True
+    assert report["probability_validation_status"] == "single_window_positive_not_validated"
+    assert report["calibration_eligible"] is False
     assert report["multi_period_validation_required"] is True
