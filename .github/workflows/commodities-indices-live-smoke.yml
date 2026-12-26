@@ -21,6 +21,7 @@ jobs:
         working-directory: backend
     env:
       MARKET_DATA_MODE: live
+      PYTHONPATH: ${{ github.workspace }}/backend
     steps:
       - name: Checkout development branch
         uses: actions/checkout@v4
