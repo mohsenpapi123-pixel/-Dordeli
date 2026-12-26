@@ -1,8 +1,8 @@
-"""Read-only instrument catalogue for the configured market-data providers.
+"""Read-only catalogue for live Binance Spot and Twelve Data Forex instruments.
 
-This catalogue does not imply that every listed instrument is enabled for signal
-analysis or paper orders. Those paths remain allow-listed until sizing and
-quote-currency conversion are validated for each instrument.
+Every provider-listed crypto/forex instrument is eligible for on-demand market
+analysis. Signal generation still requires enough valid, closed candles from the
+provider; catalogue membership alone never fabricates market data.
 """
 from datetime import datetime, timezone
 from threading import RLock
@@ -105,15 +105,20 @@ def get_market_catalog(force_refresh: bool = False):
                 query = urlencode({"apikey": settings.twelve_data_api_key})
                 payload = _fetch_json(f"https://api.twelvedata.com/forex_pairs?{query}")
                 for row in payload.get("data", []):
-                    raw = row.get("symbol", "")
-                    symbol = raw.replace("/", "").upper()
-                    if not symbol:
+                    raw = str(row.get("symbol", "")).strip().upper()
+                    symbol = raw.replace("/", "").replace("-", "")
+                    # Twelve Data's forex_pairs catalogue is authoritative. Keep
+                    # conventional six-letter currency/metals pairs only; malformed
+                    # catalogue rows must never become selectable analysis symbols.
+                    if len(symbol) != 6 or not symbol.isalpha():
                         continue
+                    base = row.get("currency_base")
+                    quote = row.get("currency_quote")
                     items.append({
                         "symbol": symbol, "display_symbol": raw, "market": "forex",
                         "provider": "TWELVE_DATA", "status": "listed",
-                        "base_asset": row.get("currency_base"),
-                        "quote_asset": row.get("currency_quote"),
+                        "base_asset": base,
+                        "quote_asset": quote,
                         "category": row.get("currency_group"),
                         "analysis_supported": True,
                         # Twelve Data's authenticated forex catalogue validates the pair;
@@ -138,52 +143,6 @@ def get_market_catalog(force_refresh: bool = False):
                     "analysis_supported": True, "paper_supported": False})
         if any(item["market"] in {"commodities", "indices"} for item in items):
             warnings.append("Gold and index prices use futures proxies (GC=F, YM=F, NQ=F), not exact broker CFD quotes.")
-
-        # When the optional read-only AMarkets bridge is online, merge its
-        # complete terminal inventory into the cloud LIVE catalogue. This does
-        # not change the active price provider or enable analysis for unknown symbols.
-        from . import mt5_feed
-        broker_catalog = mt5_feed.get_catalog()
-        if broker_catalog:
-            live_by_symbol = {item["symbol"].upper(): item for item in items}
-            for broker_item in broker_catalog:
-                broker_symbol = str(broker_item.get("symbol", "")).strip()
-                if not broker_symbol:
-                    continue
-                existing = live_by_symbol.get(broker_symbol.upper())
-                if existing is not None:
-                    existing["broker_catalog_source"] = "AMARKETS_MT5"
-                    existing["broker_symbol"] = str(
-                        broker_item.get("broker_symbol")
-                        or broker_item.get("display_symbol")
-                        or broker_symbol
-                    )
-                    existing["broker_trade_status"] = broker_item.get("trade_status", "unknown")
-                    existing["broker_visible"] = broker_item.get("visible") is True
-                    existing["broker_selected"] = broker_item.get("selected") is True
-                    existing["broker_custom"] = broker_item.get("custom") is True
-                    existing["broker_catalog_complete"] = broker_item.get("catalog_complete") is True
-                    existing["terminal_symbol_count"] = broker_item.get("terminal_symbol_count", -1)
-                    existing["returned_symbol_count"] = broker_item.get("returned_symbol_count", 0)
-                else:
-                    catalog_only = dict(broker_item)
-                    catalog_only.update({
-                        "provider": "AMARKETS_MT5_CATALOG_ONLY",
-                        "status": "broker_catalog_only",
-                        "broker_catalog_source": "AMARKETS_MT5",
-                        "broker_symbol": broker_symbol,
-                        "analysis_supported": False,
-                        "paper_supported": False,
-                    })
-                    items.append(catalog_only)
-            warnings.append(
-                "فهرست نمادهای ترمینال AMarkets به کاتالوگ LIVE افزوده شده است؛ "
-                "نمادهای فقط‌فهرست قیمت یا سیگنال مستقل ندارند و منبع قیمت هر نماد جداگانه مشخص است."
-            )
-            if not all(row.get("catalog_complete") is True for row in broker_catalog):
-                warnings.append(
-                    "کامل‌بودن فهرست بروکر تأیید نشده است؛ تعداد کل نمادها نامشخص است یا محدودیت دریافت وجود دارد."
-                )
 
         if not items:
             raise MarketDataUnavailable("No instrument catalogue is available from configured providers.")
