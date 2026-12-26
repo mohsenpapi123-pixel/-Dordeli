@@ -1,6 +1,8 @@
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 import hmac
+
+_AI_EXPLANATION_REQUESTS: dict[str, list[float]] = {}
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .market_data import get_candles, get_gold_spot_reference, SYMBOLS, data_mode, provider_for, provider_policy_for, market_for, MarketDataUnavailable, assess_data_age
@@ -31,9 +33,8 @@ def _is_public_analysis_request(request: Request) -> bool:
         "/api/v1/candles/",
         "/api/v1/signals/",
     )
-    # AI explanations can incur third-party API usage and remain authenticated.
-    if path.endswith("/explanation"):
-        return False
+    # The mobile app has no client-side secret. AI explanations are public read-only
+    # but separately rate-limited below; Groq credentials remain server-side.
     return path.startswith(public_prefixes)
 
 
@@ -43,6 +44,18 @@ async def require_api_token(request: Request, call_next):
     # Private MT5 account data and optional/expensive endpoints still require a Bearer token.
     if request.url.path == "/health" or request.method == "OPTIONS":
         return await call_next(request)
+    # The explanation endpoint must work in the installed app without shipping a
+    # private API token. Apply a small per-IP throttle before allowing this paid AI call.
+    if request.method == "GET" and request.url.path.endswith("/explanation"):
+        import time
+        now = time.monotonic()
+        client = getattr(request, "client", None)
+        client_host = getattr(client, "host", "unknown") if client else "unknown"
+        recent = [stamp for stamp in _AI_EXPLANATION_REQUESTS.get(client_host, []) if now - stamp < 60]
+        if len(recent) >= 10:
+            return JSONResponse(status_code=429, content={"detail": "AI explanation rate limit exceeded; retry in one minute."})
+        recent.append(now)
+        _AI_EXPLANATION_REQUESTS[client_host] = recent
     if _is_public_analysis_request(request):
         return await call_next(request)
     if settings.environment == "production" and not settings.api_token:
