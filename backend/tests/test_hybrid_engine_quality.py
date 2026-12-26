@@ -35,3 +35,31 @@ def test_signal_explains_eight_candle_momentum_contribution():
     assert any("eight-candle price momentum is positive" in reason.lower()
                for reason in signal.reasons)
     assert signal.directional_action in {"buy", "sell"}
+
+def _falling_candles(volume):
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    rows = []
+    for index in range(250):
+        close = 125.0 - index * 0.1
+        rows.append(Candle(
+            timestamp=start + timedelta(hours=index),
+            open=close + 0.05,
+            high=close + 0.1,
+            low=close - 0.1,
+            close=close,
+            volume=volume,
+        ))
+    return rows
+
+
+def test_directional_percentages_match_buy_or_sell_bias_and_sum_to_100():
+    bullish = analyze("EURUSD", "1h", _rising_candles(100.0))
+    bearish = analyze("EURUSD", "1h", _falling_candles(100.0))
+
+    assert bullish.directional_action == "buy"
+    assert bullish.probability_up_pct > bullish.probability_down_pct
+    assert bullish.probability_up_pct + bullish.probability_down_pct == 100
+
+    assert bearish.directional_action == "sell"
+    assert bearish.probability_down_pct > bearish.probability_up_pct
+    assert bearish.probability_up_pct + bearish.probability_down_pct == 100
