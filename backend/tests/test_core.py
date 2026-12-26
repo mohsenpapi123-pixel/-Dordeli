@@ -777,9 +777,11 @@ def test_directional_evaluation_excludes_flat_outcomes_and_scores_neutral_foreca
     from app.calibration import evaluate_directional_estimates
 
     candles = get_demo_candles("BTCUSDT", "1h", 202)
-    candles[199].close = 100.0
-    candles[200].close = 100.0  # Flat outcome: it must not be counted as a down move.
-    candles[201].close = 101.0
+    for index, close in ((199, 100.0), (200, 100.0), (201, 101.0)):
+        candles[index].open = close
+        candles[index].high = close + 0.1
+        candles[index].low = close - 0.1
+        candles[index].close = close
 
     def neutral_signal(symbol, timeframe, history):
         return SimpleNamespace(probability_up_pct=50)
@@ -803,6 +805,9 @@ def test_directional_evaluation_returns_empty_report_when_all_market_outcomes_ar
 
     candles = get_demo_candles("EURUSD", "1h", 205)
     for index in range(199, 205):
+        candles[index].open = 1.0
+        candles[index].high = 1.1
+        candles[index].low = 0.9
         candles[index].close = 1.0
 
     def neutral_signal(symbol, timeframe, history):
