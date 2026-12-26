@@ -212,6 +212,13 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
         else "mixed"
     )
     market_regime = "trending" if adx_value >= 20 else "ranging"
+    # Directional bias is a forecast, not an instruction to enter a position.
+    # Keep BUY/SELL available even when a quality or higher-timeframe gate later blocks entry.
+    directional_action = (
+        "buy" if bullish > bearish else
+        "sell" if bearish > bullish else
+        "sell" if trend_direction == "bearish" else "buy"
+    )
 
     if score < 55 or momentum > 78 or momentum < 22 or volatility <= 0:
         action = "hold"
@@ -232,7 +239,8 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
     rr = 1.0 if action != "hold" else None
     return Signal(
         symbol=symbol, market=market_for(symbol), timeframe=timeframe,
-        action=action, score=int(min(100, score)), entry=price,
+        action=action, directional_action=directional_action,
+        score=int(min(100, score)), entry=price,
         stop_loss=stop, take_profit_1=tp1, take_profit_2=tp2,
         reasons=reasons, risk_reward=rr, created_at=datetime.now(timezone.utc),
         probability_up_pct=probability_up, probability_down_pct=probability_down,
