@@ -31,7 +31,7 @@ def _fetch_json(url: str):
 def _fallback_items():
     return [
         {"symbol": symbol, "market": details[0], "provider": "SYNTHETIC_DEMO" if settings.market_data_mode == "demo" else ("BINANCE_PUBLIC" if details[0] == "crypto" else "YAHOO_FINANCE_FUTURES_PROXY" if details[0] in {"commodities", "indices"} else "TWELVE_DATA"),
-         "status": "configured", "analysis_supported": True, "paper_supported": details[0] in {"crypto", "forex"}}
+         "status": "configured", "analysis_supported": (details[0] != "forex" or bool(settings.twelve_data_api_key)), "paper_supported": details[0] in {"crypto", "forex"}}
         for symbol, details in SYMBOLS.items()
     ]
 
@@ -92,7 +92,9 @@ def get_market_catalog(force_refresh: bool = False):
                     "symbol": symbol, "market": "crypto", "provider": "BINANCE_PUBLIC",
                     "status": "TRADING", "base_asset": row.get("baseAsset"),
                     "quote_asset": row.get("quoteAsset"),
-                    "analysis_supported": symbol in SYMBOLS,
+                    "analysis_supported": True,
+                    # Listing on Binance Spot validates the instrument for market analysis;
+                    # paper sizing remains restricted to explicitly configured symbols.
                     "paper_supported": symbol in SYMBOLS,
                 })
         except MarketDataUnavailable as exc:
@@ -113,7 +115,9 @@ def get_market_catalog(force_refresh: bool = False):
                         "base_asset": row.get("currency_base"),
                         "quote_asset": row.get("currency_quote"),
                         "category": row.get("currency_group"),
-                        "analysis_supported": symbol in SYMBOLS,
+                        "analysis_supported": True,
+                        # Twelve Data's authenticated forex catalogue validates the pair;
+                        # candle availability is still checked on every provider request.
                         "paper_supported": symbol in SYMBOLS,
                     })
             except MarketDataUnavailable as exc:
