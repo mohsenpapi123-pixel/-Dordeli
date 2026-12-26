@@ -1,4 +1,5 @@
 name: Forex Live Data Smoke Test
+# Trigger a fresh feature-branch run after API secret configuration.
 
 on:
   workflow_dispatch:
