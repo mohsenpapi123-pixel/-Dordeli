@@ -34,7 +34,7 @@ jobs:
         run: |
           python - <<'PY'
           from app.market_data import get_candles, provider_for
-          from app.hybrid_engine import analyze
+          from app.hybrid_engine import analyze, higher_timeframe_for, apply_higher_timeframe_confirmation
 
           instruments = {
               "XAUUSD": "Gold / COMEX",
@@ -50,17 +50,27 @@ jobs:
                   if len(candles) < 200:
                       raise RuntimeError(f"Only {len(candles)} complete candles returned; EMA200 analysis requires at least 200")
                   signal = analyze(symbol, "1h", candles)
+                  higher_tf = higher_timeframe_for("1h")
+                  higher_candles = get_candles(symbol, higher_tf, 250)
+                  if len(higher_candles) < 200:
+                      raise RuntimeError(f"Only {len(higher_candles)} closed {higher_tf} candles; MTF EMA200 requires at least 200")
+                  higher_signal = analyze(symbol, higher_tf, higher_candles)
+                  confirmed = apply_higher_timeframe_confirmation(signal, higher_signal)
                   print({
                       "symbol": symbol,
                       "instrument": label,
                       "provider": provider_for(symbol),
-                      "closed_candles": len(candles),
-                      "action": signal.action,
-                      "score": signal.score,
-                      "probability_basis": signal.probability_basis,
-                      "demo_data": signal.demo_data,
+                      "closed_1h_candles": len(candles),
+                      "closed_4h_candles": len(higher_candles),
+                      "base_action": signal.action,
+                      "higher_timeframe_action": higher_signal.action,
+                      "final_action": confirmed.action,
+                      "score": confirmed.score,
+                      "timeframe_alignment": confirmed.timeframe_alignment,
+                      "probability_basis": confirmed.probability_basis,
+                      "demo_data": confirmed.demo_data,
                   })
-                  if signal.demo_data:
+                  if confirmed.demo_data:
                       raise RuntimeError("Synthetic demo candles were returned in live mode")
               except Exception as exc:
                   failures.append(f"{symbol}: {exc}")
