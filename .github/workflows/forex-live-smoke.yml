@@ -1,0 +1,78 @@
+name: Forex Live Data Smoke Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mtf-backtest-stage-8
+    paths:
+      - "backend/app/market_data.py"
+      - "backend/app/market_catalog.py"
+      - "backend/app/hybrid_engine.py"
+      - "backend/tests/**"
+      - ".github/workflows/forex-live-smoke.yml"
+
+jobs:
+  forex-live-smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      MARKET_DATA_MODE: live
+      TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/mtf-backtest-stage-8
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+      - name: Verify live Forex catalogue, candles and signal
+        run: |
+          if [ -z "$TWELVE_DATA_API_KEY" ]; then
+            echo "::notice::TWELVE_DATA_API_KEY GitHub secret is not configured; live provider test skipped. Mocked provider tests still run in Backend Test Suite."
+            exit 0
+          fi
+          python - <<'PY'
+          from app.market_catalog import get_market_catalog
+          from app.market_data import get_candles, provider_for
+          from app.hybrid_engine import analyze, higher_timeframe_for, apply_higher_timeframe_confirmation
+
+          catalogue = get_market_catalog(force_refresh=True)
+          forex = {
+              row["symbol"]: row for row in catalogue["items"]
+              if row.get("market") == "forex" and row.get("analysis_supported") is True
+          }
+          if not forex:
+              raise SystemExit("Twelve Data returned no analysis-enabled Forex pairs.")
+
+          pair = next((symbol for symbol in ("EURUSD", "GBPUSD", "USDJPY") if symbol in forex), None)
+          if pair is None:
+              pair = sorted(forex)[0]
+
+          base = get_candles(pair, "1h", 250)
+          if len(base) < 200:
+              raise SystemExit(f"{pair}: fewer than 200 closed 1h candles.")
+          signal = analyze(pair, "1h", base)
+
+          higher = get_candles(pair, "4h", 250)
+          if len(higher) < 200:
+              raise SystemExit(f"{pair}: fewer than 200 closed 4h candles.")
+          confirmed = apply_higher_timeframe_confirmation(signal, analyze(pair, "4h", higher))
+
+          print({
+              "pair": pair,
+              "provider": provider_for(pair),
+              "catalogue_forex_pairs": len(forex),
+              "closed_1h_candles": len(base),
+              "closed_4h_candles": len(higher),
+              "signal_action": confirmed.action,
+              "signal_score": confirmed.score,
+              "probability_basis": confirmed.probability_basis,
+          })
+          PY
