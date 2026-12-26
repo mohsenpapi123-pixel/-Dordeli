@@ -131,7 +131,7 @@ def get_market_catalog(force_refresh: bool = False):
             if details[0] == "forex" and symbol not in known:
                 items.append({"symbol": symbol, "market": "forex",
                     "provider": "TWELVE_DATA", "status": "configured",
-                    "analysis_supported": True, "paper_supported": True})
+                    "analysis_supported": bool(settings.twelve_data_api_key), "paper_supported": True})
             elif details[0] in {"commodities", "indices"} and symbol not in known:
                 items.append({"symbol": symbol, "market": details[0],
                     "provider": "YAHOO_FINANCE_FUTURES_PROXY", "status": "configured",
