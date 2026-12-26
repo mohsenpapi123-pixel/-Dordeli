@@ -9,6 +9,8 @@ on:
       - "backend/app/market_data.py"
       - "backend/app/market_catalog.py"
       - "backend/app/hybrid_engine.py"
+      - "backend/app/main.py"
+      - "backend/tests/test_market_status.py"
       - ".github/workflows/commodities-indices-live-smoke.yml"
 
 jobs:
@@ -30,6 +32,10 @@ jobs:
           python-version: "3.11"
       - name: Install backend dependencies
         run: pip install -r requirements.txt
+      - name: Run backend test suite
+        run: |
+          pip install pytest
+          pytest -q
       - name: Fetch live futures candles and generate signals
         run: |
           python - <<'PY'
