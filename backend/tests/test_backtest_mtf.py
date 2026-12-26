@@ -58,13 +58,14 @@ def test_multitimeframe_backtest_never_uses_an_unclosed_higher_bar(monkeypatch):
     )
     higher = _candles(500, start - timedelta(hours=1000), 240)
     seen_boundaries = []
+    current_base_signal_close = [None]
 
     def fake_analyze(symbol, timeframe, history):
         if timeframe == "1h":
+            current_base_signal_close[0] = history[-1].timestamp + timedelta(hours=1)
             return _signal("buy" if len(history) == 200 else "hold", timeframe)
-        signal_close = history[-1].timestamp + timedelta(hours=1)
         latest_higher_close = history[-1].timestamp + timedelta(hours=4)
-        seen_boundaries.append((latest_higher_close, signal_close))
+        seen_boundaries.append((latest_higher_close, current_base_signal_close[0]))
         return _signal("buy", timeframe)
 
     monkeypatch.setattr(backtest_module, "analyze", fake_analyze)
