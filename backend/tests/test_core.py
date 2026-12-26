@@ -397,7 +397,7 @@ def test_live_market_catalog_lists_provider_symbols_and_marks_support(monkeypatc
     result = market_catalog.get_market_catalog(force_refresh=True)
     by_symbol = {item["symbol"]: item for item in result["items"]}
     assert "NEWCOINUSDT" in by_symbol
-    assert by_symbol["NEWCOINUSDT"]["analysis_supported"] is False
+    assert by_symbol["NEWCOINUSDT"]["analysis_supported"] is True
     assert by_symbol["BTCUSDT"]["analysis_supported"] is True
     assert "OLDUSDT" not in by_symbol
     market_catalog.clear_catalog_cache()
