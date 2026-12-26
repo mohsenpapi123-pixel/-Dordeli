@@ -1,6 +1,7 @@
 name: Real Market Probability Smoke Test
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/probability-validation-stage-7
