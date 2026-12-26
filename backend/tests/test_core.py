@@ -376,6 +376,25 @@ def test_bot_deduplicates_same_qualifying_candle(monkeypatch):
 
 
 
+def test_market_for_requires_provider_verified_dynamic_live_symbol(monkeypatch):
+    from app import market_catalog, market_data
+    monkeypatch.setattr(settings, "market_data_mode", "live")
+    monkeypatch.setattr(market_catalog, "get_market_catalog", lambda: {
+        "items": [
+            {"symbol": "NEWCOINUSDT", "market": "crypto", "analysis_supported": True},
+            {"symbol": "FAKEUSDT", "market": "crypto", "analysis_supported": False},
+            {"symbol": "EURGBP", "market": "forex", "analysis_supported": True},
+        ]
+    })
+    assert market_data.market_for("newcoinusdt") == "crypto"
+    assert market_data.market_for("EURGBP") == "forex"
+    import pytest
+    with pytest.raises(ValueError, match="Unsupported or unverified"):
+        market_data.market_for("FAKEUSDT")
+    with pytest.raises(ValueError, match="Unsupported or unverified"):
+        market_data.market_for("NOTALISTED")
+
+
 def test_live_market_catalog_lists_provider_symbols_and_marks_support(monkeypatch):
     from app import market_catalog
     monkeypatch.setattr(settings, "market_data_mode", "live")
