@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/probability-validation-stage-7
+      - feature/mtf-backtest-stage-8
     paths:
       - "backend/**"
       - ".github/workflows/probability-live-smoke.yml"
