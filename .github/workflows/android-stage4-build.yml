@@ -1,9 +1,10 @@
-name: Android Stage 4 Build
+name: Android Build Validation
 
 on:
   push:
     branches:
       - feature/market-catalog-stage-4
+      - feature/chart-sync-stage-5
     paths:
       - "android/**"
       - ".github/workflows/android-stage4-build.yml"
