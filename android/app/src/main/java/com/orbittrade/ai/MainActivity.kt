@@ -252,10 +252,6 @@ private fun orbitMarketFlag(market: String, symbol: String, baseAsset: String, q
 @Composable
 fun OrbitApp() {
     var status by remember { mutableStateOf("در حال اتصال به سرور…") }
-    var apiBaseUrl by remember { mutableStateOf(Api.currentBaseUrl()) }
-    var apiToken by remember { mutableStateOf("") }
-    var apiTokenVisible by remember { mutableStateOf(false) }
-    var connectionStatus by remember { mutableStateOf("نشانی سرور را بررسی کنید.") }
     var selected by remember { mutableStateOf("XAUUSD") }
     var selectedTab by remember { mutableStateOf("signals") }
     val orbitDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -1057,66 +1053,15 @@ fun OrbitApp() {
                         shape = RoundedCornerShape(22.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("اتصال به سرور تحلیل", color = Mint, fontWeight = FontWeight.Bold)
-                            OutlinedTextField(value = apiBaseUrl, onValueChange = { apiBaseUrl = it },
-                                modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                label = { Text("نشانی سرور بک‌اند") },
-                                placeholder = { Text("https://orbit-trade-ai.onrender.com") })
-                            OutlinedTextField(value = apiToken, onValueChange = { apiToken = it },
-                                modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                label = { Text("کلید دسترسی سرور (در صورت فعال بودن)") },
-                                placeholder = { Text(if (Api.hasSavedApiToken()) "کلید قبلی امن ذخیره شده؛ برای تغییر، کلید جدید را وارد کنید" else "فقط خود کلید را وارد کنید؛ بدون Bearer") },
-                                visualTransformation = if (apiTokenVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                trailingIcon = {
-                                    TextButton(onClick = { apiTokenVisible = !apiTokenVisible }) {
-                                        Text(if (apiTokenVisible) "پنهان" else "نمایش")
-                                    }
-                                })
-                            Button(onClick = {
-                                scope.launch {
-                                    connectionStatus = "در حال آزمایش اتصال…"
-                                    val previousSettings = Api.connectionSnapshot()
-                                    try {
-                                        Api.configureBaseUrl(apiBaseUrl)
-                                        if (apiToken.isNotBlank()) Api.configureApiToken(apiToken)
-                                        val health = withContext(Dispatchers.IO) { Api.health() }
-                                        if (health.optString("status") != "ok") {
-                                            error("سرور پاسخ سلامت معتبر نداد.")
-                                        }
-                                        val activeMode = health.optString("market_data_mode").uppercase()
-                                        if (activeMode != "LIVE") {
-                                            error("این نسخه فقط به سرور ابری LIVE متصل می‌شود؛ حالت فعلی سرور: ${health.optString("market_data_mode", "نامشخص")}")
-                                        }
-                                        if (health.optBoolean("auth_required", false) && !Api.hasSavedApiToken()) {
-                                            error("این سرور کلید دسترسی می‌خواهد؛ کلید نمایش‌داده‌شده در پنجره راه‌انداز را وارد کنید.")
-                                        }
-                                        // /health is public; this protected request proves that the supplied token works.
-                                        val protectedCheck = withContext(Dispatchers.IO) { Api.markets() }
-                                        val catalogueCount = protectedCheck.optJSONArray("items")?.length() ?: 0
-                                        Api.persistConnectionSettings(context)
-                                        apiToken = ""
-                                        connectionStatus = "اتصال و احراز هویت موفق • ${activeMode} • ${catalogueCount} نماد"
-                                        refreshSignal()
-                                        refreshMarkets()
-                                    } catch (e: Exception) {
-                                        Api.restoreConnectionSnapshot(previousSettings)
-                                        apiBaseUrl = previousSettings.baseUrl
-                                        apiToken = ""
-                                        connectionStatus = "اتصال ناموفق؛ تنظیمات قبلی حفظ شد: ${e.message ?: "خطای ناشناخته"}"
-                                    }
-                                }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره و آزمایش اتصال") }
-                            Text(connectionStatus, color = if (connectionStatus.startsWith("اتصال و احراز هویت موفق")) Mint else Warning, fontSize = 11.sp)
-                            Text("اتصال برنامه به سرور فقط از طریق HTTPS انجام می‌شود؛ برای استفاده معمول نیازی به روشن‌بودن رایانه یا MetaTrader شخصی نیست.", color = TextMuted, fontSize = 10.sp)
-                            Text("کلید دسترسی به‌صورت رمزگذاری‌شده با Android Keystore ذخیره می‌شود؛ برای تغییر، کلید جدید را وارد کنید. برای سرور عمومی HTTPS و ORBIT_API_TOKEN الزامی است.", color = Warning, fontSize = 10.sp)
-                            Api.tokenLoadError()?.let { message ->
-                                Text(message, color = Color(0xFFFF8A8A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
+                            Text("اتصال خودکار به سرور", color = Mint, fontWeight = FontWeight.Bold)
+                            Text("برنامه به‌صورت خودکار و امن به سرور رسمی ORBIT متصل می‌شود. نیازی به واردکردن آدرس سرور، کلید API یا روشن‌بودن رایانه شخصی نیست.",
+                                color = TextMuted, fontSize = 11.sp)
+                            Text("کلیدهای سرویس‌های داده فقط روی سرور نگهداری می‌شوند و داخل APK قرار نمی‌گیرند.",
+                                color = AccentCyan, fontSize = 10.sp)
                         }
                     }
                 }
                 }
-                if (selectedTab == "settings") {
                     item { UpdateCard() }
                 }
                 if (selectedTab == "markets") {
