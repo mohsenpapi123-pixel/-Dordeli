@@ -1,0 +1,16 @@
+.gradle/
+.idea/
+local.properties
+**/build/
+**/.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+
+# Local persistent bot history database
+*.sqlite3
+*.db
+
+# Local ORBIT credentials and per-user runtime state
+.orbit_api_token

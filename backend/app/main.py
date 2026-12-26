@@ -1,0 +1,326 @@
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+import hmac
+from fastapi.middleware.cors import CORSMiddleware
+from .config import settings
+from .market_data import get_candles, get_gold_spot_reference, SYMBOLS, data_mode, provider_for, provider_policy_for, market_for, MarketDataUnavailable, assess_data_age
+from .market_catalog import get_market_catalog
+from .news import get_forex_news
+from .hybrid_engine import analyze
+from .backtest import run_backtest
+from .calibration import evaluate_directional_estimates
+from .ai_explanation import explain_signal
+from . import mt5_feed
+
+app = FastAPI(title=settings.app_name, version=settings.version,
+              description="Market analysis and signal generation only. No order execution.")
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_allowed_origins, allow_credentials=False,
+                   allow_methods=["GET", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+
+
+@app.middleware("http")
+async def require_api_token(request: Request, call_next):
+    # Health stays public for deployment probes; every market/data endpoint is protected
+    # whenever an operator configures ORBIT_API_TOKEN.
+    # Public operational endpoints and interactive API documentation.
+    # All market/data endpoints remain protected by the Bearer token.
+    public_paths = {"/health", "/docs", "/openapi.json", "/redoc"}
+    if request.url.path in public_paths or request.method == "OPTIONS":
+        return await call_next(request)
+    if settings.environment == "production" and not settings.api_token:
+        return JSONResponse(status_code=503, content={"detail": "API authentication is not configured"})
+    if settings.api_token:
+        supplied = request.headers.get("authorization", "")
+        expected = f"Bearer {settings.api_token}"
+        if not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+            return JSONResponse(status_code=401, content={"detail": "Authentication required"})
+    return await call_next(request)
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "ok", "app": settings.app_name, "version": settings.version,
+        "execution_mode": "SIGNALS_ONLY", "market_data_mode": data_mode().upper(),
+        "auth_required": bool(settings.api_token) or settings.environment == "production",
+        "providers": {
+            "crypto": "BINANCE_PUBLIC" if data_mode() == "live" else "UNAVAILABLE_IN_AMARKETS_MT5" if data_mode() == "amarkets_mt5" else "SYNTHETIC_DEMO",
+            "forex": "TWELVE_DATA" if data_mode() == "live" else "UNAVAILABLE_IN_AMARKETS_MT5" if data_mode() == "amarkets_mt5" else "SYNTHETIC_DEMO",
+            "commodities_indices": "AMARKETS_MT5" if data_mode() == "amarkets_mt5" else "YAHOO_FINANCE_FUTURES_PROXY" if data_mode() == "live" else "SYNTHETIC_DEMO",
+        },
+    }
+
+
+@app.get("/api/v1/markets")
+def markets(refresh: bool = False):
+    """Read-only instrument catalogue for market analysis and signals."""
+    try:
+        return get_market_catalog(force_refresh=refresh)
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/v1/news/forex")
+def forex_news(limit: int = Query(30, ge=1, le=100), refresh: bool = False, topic: str = "all"):
+    """Attributed Forex macro/news headlines from configured RSS feeds."""
+    try:
+        return get_forex_news(limit=limit, force_refresh=refresh, topic=topic)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/v1/market-status/{symbol}")
+def market_status(symbol: str, timeframe: str = "1h"):
+    """Return the exact feed identity and latest candle timestamp for the selected instrument."""
+    symbol = symbol.upper()
+    try:
+        history = get_candles(symbol, timeframe, 50)
+        provider = provider_for(symbol)
+        demo = data_mode() == "demo"
+        mt5_mode = data_mode() == "amarkets_mt5"
+        proxy = not demo and not mt5_mode and symbol in {"XAUUSD", "US30", "NAS100"}
+        provider_labels = {
+            "SYNTHETIC_DEMO": "داده ساختگی آزمایشی",
+            "BINANCE_PUBLIC": "Binance Spot",
+            "TWELVE_DATA": "Twelve Data",
+            "YAHOO_FINANCE_FUTURES_PROXY": "Yahoo Finance • قرارداد آتی",
+            "AMARKETS_MT5": "AMarkets • MetaTrader 5",
+        }
+        if demo:
+            note = "این قیمت ساختگی است و نباید مبنای معامله واقعی قرار بگیرد."
+        elif mt5_mode:
+            note = "قیمت و کندل از حساب AMarkets در MetaTrader 5 دریافت می‌شود؛ وضعیت تازگی به آخرین کندل بسته‌شده وابسته است."
+        elif proxy:
+            note = "قیمت قرارداد آتیِ جانشین است؛ با قیمت نقدی یا CFD بروکر الزاماً یکسان نیست."
+        else:
+            note = "قیمت ارائه‌شده متعلق به منبع داده معرفی‌شده است؛ ممکن است با نرخ بروکر تفاوت داشته باشد."
+        latest = history[-1]
+        mt5_quote = None
+        if mt5_mode:
+            try:
+                mt5_quote = mt5_feed.get_status(symbol)
+            except mt5_feed.MT5FeedUnavailable:
+                mt5_quote = None
+        age = assess_data_age(latest, timeframe, SYMBOLS[symbol][0])
+        provider_policy = provider_policy_for(symbol)
+        note = f"{note} {provider_policy['policy_note']}"
+        if mt5_mode and not mt5_quote:
+            note += " هشدار: قیمت لحظه‌ای تأیید نشده است؛ اتصال یا تیک تازه MT5 در دسترس نیست."
+        if mt5_quote:
+            if not mt5_quote["tick_fresh"]:
+                note += " هشدار: زمان آخرین تیک قدیمی یا با ساعت سرور ناسازگار است؛ قیمت لحظه‌ای تأیید نشده است."
+            if mt5_quote["clock_warning"]:
+                note += " هشدار: ساعت رایانه پل MT5 با ساعت بک‌اند بیش از ۳۰ ثانیه اختلاف دارد."
+            if mt5_quote["identity_changed"]:
+                note += " هویت سرور/حساب MT5 تغییر کرده؛ تاریخچه قبلی برای این اتصال استفاده نمی‌شود."
+        if demo:
+            freshness_status = "demo"
+            freshness_note = "داده آزمایشی است؛ وضعیت تازگی آن نشان‌دهنده قیمت زنده نیست."
+        elif age["freshness_status"] == "old":
+            freshness_status = "old"
+            freshness_note = "سن آخرین کندل از آستانه بررسی بیشتر است؛ ممکن است بازار بسته باشد یا منبع داده تأخیر داشته باشد."
+        else:
+            freshness_status = "recent"
+            freshness_note = "سن کندل در محدوده آستانه بررسی است؛ این وضعیت تضمین‌کننده قیمت لحظه‌ای نیست."
+        return {
+            "symbol": symbol,
+            "timeframe": timeframe,
+            "mode": data_mode().upper(),
+            "provider": provider,
+            "provider_policy": provider_policy,
+            "source_label": provider_labels.get(provider, provider),
+            "is_demo": demo,
+            "is_proxy": proxy,
+            "is_mt5": mt5_mode,
+            "last_price": latest.close,
+            "last_candle_at": latest.timestamp,
+            "last_bid": mt5_quote["bid"] if mt5_quote else None,
+            "last_ask": mt5_quote["ask"] if mt5_quote else None,
+            "last_tick_at": mt5_quote["tick_at"] if mt5_quote else None,
+            "last_tick_age_seconds": mt5_quote["tick_age_seconds"] if mt5_quote else None,
+            "broker_symbol": mt5_quote["broker_symbol"] if mt5_quote else None,
+            "mt5_server": mt5_quote["server"] if mt5_quote else None,
+            "mt5_identity_changed": mt5_quote["identity_changed"] if mt5_quote else False,
+            "mt5_clock_skew_seconds": mt5_quote["clock_skew_seconds"] if mt5_quote else None,
+            "mt5_clock_warning": mt5_quote["clock_warning"] if mt5_quote else False,
+            "mt5_tick_fresh": mt5_quote["tick_fresh"] if mt5_quote else False,
+            "data_age_seconds": age["data_age_seconds"],
+            "freshness_threshold_seconds": age["freshness_threshold_seconds"],
+            "freshness_status": freshness_status,
+            "freshness_note": freshness_note,
+            "data_note": note,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.post("/api/v1/mt5/ingest")
+def ingest_mt5_snapshot(payload: dict):
+    """Accept authenticated read-only MT5 account/market snapshots without changing the active cloud market provider."""
+    try:
+        return mt5_feed.ingest(payload)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/v1/mt5/account")
+def mt5_account():
+    """Return a protected, read-only snapshot of account equity and recent deal history."""
+    try:
+        return mt5_feed.get_account()
+    except mt5_feed.MT5FeedUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/v1/mt5/status/{symbol}")
+def mt5_status(symbol: str):
+    if data_mode() != "amarkets_mt5":
+        raise HTTPException(status_code=409, detail="AMarkets MT5 mode is not active.")
+    try:
+        return mt5_feed.get_status(symbol.upper())
+    except mt5_feed.MT5FeedUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/v1/reference-price/{symbol}")
+def reference_price(symbol: str):
+    """Return a delayed spot reference quote, separate from signal-engine candles."""
+    if symbol.upper() != "XAUUSD":
+        raise HTTPException(status_code=404, detail="No independent reference quote is configured for this symbol.")
+    try:
+        return get_gold_spot_reference()
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/v1/candles/{symbol}")
+def candles(symbol: str, timeframe: str = "1h", limit: int = Query(200, ge=50, le=500)):
+    try:
+        return get_candles(symbol.upper(), timeframe, limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/v1/signals/{symbol}")
+def signal(symbol: str, timeframe: str = "1h"):
+    """Return an explainable signal, refusing entries on demo or stale market data."""
+    try:
+        normalized_symbol = symbol.upper()
+        data = get_candles(normalized_symbol, timeframe, 250)
+        result = analyze(normalized_symbol, timeframe, data)
+        demo = data_mode() == "demo"
+        age = assess_data_age(data[-1], timeframe, market_for(normalized_symbol))
+        fresh = age["freshness_status"] == "recent"
+        eligible = not demo and fresh
+
+        result.demo_data = demo
+        result.signal_eligible = eligible
+        result.freshness_status = "demo" if demo else age["freshness_status"]
+        result.data_age_seconds = age["data_age_seconds"]
+        result.freshness_threshold_seconds = age["freshness_threshold_seconds"]
+
+        if demo:
+            result.action = "hold"
+            result.probability_up_pct = 50
+            result.probability_down_pct = 50
+            result.reasons.append(
+                "ورودی از داده ساختگی آزمایشی است؛ این خروجی فقط برای آزمایش رابط است و سیگنال قابل استفاده نیست."
+            )
+        elif not fresh:
+            result.action = "hold"
+            result.probability_up_pct = 50
+            result.probability_down_pct = 50
+            result.reasons.append(
+                "آخرین کندل از آستانه تازگی این بازار/بازه زمانی قدیمی‌تر است؛ تا دریافت داده تازه سیگنال صادر نمی‌شود."
+            )
+
+        if not eligible:
+            result.stop_loss = None
+            result.take_profit_1 = None
+            result.take_profit_2 = None
+            result.risk_reward = None
+        else:
+            result.reasons.append(
+                "درصدهای جهت‌گیری، امتیاز یک مجموعه اندیکاتورِ هنوز کالیبره‌نشده‌اند؛ احتمال سود یا تضمین نتیجه نیستند."
+            )
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/v1/signals/{symbol}/explanation")
+async def signal_explanation(symbol: str, timeframe: str = "1h"):
+    """Add an optional Groq explanation to a deterministic signal; never alter its values."""
+    result = signal(symbol, timeframe)
+    signal_data = result.model_dump(mode="json")
+    ai = await explain_signal(signal_data)
+    return {"signal": signal_data, "ai_explanation": ai}
+
+
+@app.get("/api/v1/backtest/{symbol}")
+def backtest(
+    symbol: str,
+    timeframe: str = "1h",
+    limit: int = Query(500, ge=220, le=500),
+    spread_bps: float = Query(2.0, ge=0, le=100),
+    slippage_bps: float = Query(1.0, ge=0, le=100),
+    commission_bps: float = Query(1.0, ge=0, le=100),
+    risk_pct: float = Query(0.5, ge=0.1, le=1.0),
+):
+    try:
+        if data_mode() == "demo":
+            raise HTTPException(
+                status_code=503,
+                detail="Backtesting is disabled for synthetic demo candles. Connect a real market-data provider before evaluating strategy performance.",
+            )
+        history = get_candles(symbol.upper(), timeframe, limit)
+        report = run_backtest(symbol.upper(), timeframe, history,
+            spread_bps=spread_bps, slippage_bps=slippage_bps,
+            commission_bps=commission_bps, risk_pct=risk_pct)
+        report["data_mode"] = data_mode().upper()
+        report["provider"] = provider_for(symbol.upper())
+        report["demo_data"] = False
+        return report
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+
+@app.get("/api/v1/calibration/{symbol}")
+def directional_calibration(
+    symbol: str,
+    timeframe: str = "1h",
+    limit: int = Query(500, ge=220, le=500),
+    horizon_bars: int = Query(1, ge=1, le=20),
+):
+    """Research-only walk-forward evaluation; never changes live signal estimates."""
+    try:
+        symbol = symbol.upper()
+        history = get_candles(symbol, timeframe, limit)
+        report = evaluate_directional_estimates(
+            symbol, timeframe, history, horizon_bars=horizon_bars
+        )
+        demo = data_mode() == "demo"
+        report["data_mode"] = data_mode().upper()
+        report["provider"] = provider_for(symbol)
+        report["demo_data"] = demo
+        if demo:
+            report["sample_status"] = "demo_data_not_valid_for_calibration"
+        report["calibration_eligible"] = (
+            not demo and report["sample_count"] >= 200
+        )
+        return report
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))

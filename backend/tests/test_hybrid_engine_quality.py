@@ -1,0 +1,36 @@
+from datetime import datetime, timedelta, timezone
+
+from app.hybrid_engine import analyze
+from app.models import Candle
+
+
+def _rising_candles(volume):
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    rows = []
+    for index in range(250):
+        close = 100.0 + index * 0.1
+        rows.append(Candle(
+            timestamp=start + timedelta(hours=index),
+            open=close - 0.05,
+            high=close + 0.1,
+            low=close - 0.1,
+            close=close,
+            volume=volume,
+        ))
+    return rows
+
+
+def test_zero_volume_does_not_receive_volume_confirmation_points():
+    without_volume = analyze("EURUSD", "1h", _rising_candles(0.0))
+    with_volume = analyze("EURUSD", "1h", _rising_candles(100.0))
+
+    assert with_volume.score - without_volume.score == 10
+    assert any("volume is zero" in reason.lower() for reason in without_volume.reasons)
+    assert any("volume confirms" in reason.lower() for reason in with_volume.reasons)
+
+
+def test_signal_explains_eight_candle_momentum_contribution():
+    signal = analyze("EURUSD", "1h", _rising_candles(100.0))
+
+    assert any("eight-candle price momentum is positive" in reason.lower()
+               for reason in signal.reasons)

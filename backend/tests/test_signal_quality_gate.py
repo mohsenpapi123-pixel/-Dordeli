@@ -1,0 +1,57 @@
+from app import main
+from app.market_data import get_demo_candles
+
+
+def _freshness(status="recent"):
+    return {
+        "freshness_status": status,
+        "data_age_seconds": 120,
+        "freshness_threshold_seconds": 1800,
+    }
+
+
+def test_demo_mode_never_returns_actionable_signal(monkeypatch):
+    monkeypatch.setattr(main, "data_mode", lambda: "demo")
+    monkeypatch.setattr(main, "get_candles", lambda *args: get_demo_candles("BTCUSDT", "1h", 250))
+    monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness())
+
+    result = main.signal("BTCUSDT", "1h")
+
+    assert result.action == "hold"
+    assert result.signal_eligible is False
+    assert result.freshness_status == "demo"
+    assert result.probability_up_pct == 50
+    assert result.probability_down_pct == 50
+    assert result.stop_loss is None
+    assert result.take_profit_1 is None
+    assert result.take_profit_2 is None
+
+
+def test_stale_live_data_never_returns_actionable_signal(monkeypatch):
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(main, "get_candles", lambda *args: get_demo_candles("BTCUSDT", "1h", 250))
+    monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness("old"))
+
+    result = main.signal("BTCUSDT", "1h")
+
+    assert result.action == "hold"
+    assert result.signal_eligible is False
+    assert result.freshness_status == "old"
+    assert result.probability_up_pct == 50
+    assert result.probability_down_pct == 50
+    assert result.stop_loss is None
+    assert result.risk_reward is None
+
+
+def test_fresh_live_data_is_marked_eligible_but_probability_is_disclosed_as_uncalibrated(monkeypatch):
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(main, "get_candles", lambda *args: get_demo_candles("BTCUSDT", "1h", 250))
+    monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness("recent"))
+
+    result = main.signal("BTCUSDT", "1h")
+
+    assert result.signal_eligible is True
+    assert result.freshness_status == "recent"
+    assert result.probability_basis == "indicator_ensemble_uncalibrated"
+    assert result.probability_up_pct + result.probability_down_pct == 100
+    assert any("کالیبره‌نشده" in reason for reason in result.reasons)
