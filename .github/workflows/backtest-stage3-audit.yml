@@ -45,3 +45,4 @@ jobs:
         working-directory: backend
         run: |
           python -m pytest -q tests
+          # Dynamic provider catalogue and candle routing are covered by the test suite.
