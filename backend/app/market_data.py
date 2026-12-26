@@ -438,9 +438,10 @@ def clear_reference_price_cache() -> None:
         _REFERENCE_PRICE_CACHE = None
 
 def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Candle]:
-    symbol = symbol.upper()
-    if symbol not in SYMBOLS:
-        raise ValueError(f"Unsupported symbol: {symbol}")
+    symbol = symbol.strip().upper()
+    # Resolve against the provider catalogue so newly listed live instruments
+    # do not require a code change or a static SYMBOLS entry.
+    market_for(symbol)
     if timeframe not in TIMEFRAME_MINUTES:
         raise ValueError(f"Unsupported timeframe: {timeframe}")
     if not 50 <= limit <= 500:
