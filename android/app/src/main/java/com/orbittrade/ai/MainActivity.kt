@@ -4600,7 +4600,12 @@ private fun CandleChart(
                             else -> "TP2"
                         }
                         val tagPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                            this.color = color.toArgb()
+                            this.color = when (field) {
+                                "entry" -> android.graphics.Color.rgb(23, 105, 170)
+                                "stop_loss" -> android.graphics.Color.rgb(217, 72, 95)
+                                "take_profit_1" -> android.graphics.Color.rgb(22, 132, 91)
+                                else -> android.graphics.Color.rgb(13, 148, 136)
+                            }
                             textSize = 22f
                             textAlign = android.graphics.Paint.Align.LEFT
                             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
