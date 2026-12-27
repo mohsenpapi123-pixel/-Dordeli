@@ -249,7 +249,11 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
             total_exit_value = position["realized_exit_value"] + exit_price * position["quantity"]
             total_quantity = position["initial_quantity"]
             average_exit = total_exit_value / total_quantity if total_quantity else exit_price
-            exit_reasons = position["exit_reasons"] + [reason]
+            final_reason = (
+                "target_2" if reason in {"target", "target_gap"} and position["tp1_done"]
+                else reason
+            )
+            exit_reasons = position["exit_reasons"] + [final_reason]
             trades.append(Trade("long" if side == 1 else "short",
                 position["time"], bar.timestamp.isoformat(), position["entry"],
                 average_exit, total_quantity, total_pnl, "+".join(exit_reasons), position["score"],
