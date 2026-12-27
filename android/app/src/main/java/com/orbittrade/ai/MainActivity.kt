@@ -4179,27 +4179,38 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     val breakoutBuffer = patternAtr * 0.12
 
     if (recentHighs.size == 3 && recentLows.size == 3 && patternAtr > 0.0) {
-        val h0 = recentHighs.first()
-        val h2 = recentHighs.last()
-        val l0 = recentLows.first()
-        val l2 = recentLows.last()
+        val h0 = recentHighs[0]
+        val h1 = recentHighs[1]
+        val h2 = recentHighs[2]
+        val l0 = recentLows[0]
+        val l1 = recentLows[1]
+        val l2 = recentLows[2]
+        val orderedSwings = h0.index < h1.index && h1.index < h2.index &&
+            l0.index < l1.index && l1.index < l2.index &&
+            listOf(h1.index - h0.index, h2.index - h1.index, l1.index - l0.index, l2.index - l1.index).all { it >= 2 }
         val highDelta = h2.price - h0.price
         val lowDelta = l2.price - l0.price
-        val highFlat = kotlin.math.abs(highDelta) <= patternAtr * 0.35
-        val lowFlat = kotlin.math.abs(lowDelta) <= patternAtr * 0.35
-        val descendingHighs = highDelta < -patternAtr * 0.35
-        val ascendingLows = lowDelta > patternAtr * 0.35
-        val upperAtLast = h2.price + (highDelta / (h2.index - h0.index).coerceAtLeast(1)) * (candles.lastIndex - h2.index)
-        val lowerAtLast = l2.price + (lowDelta / (l2.index - l0.index).coerceAtLeast(1)) * (candles.lastIndex - l2.index)
-        val converging = upperAtLast > lowerAtLast &&
-            (upperAtLast - lowerAtLast) < (h0.price - l0.price) * 0.82
+        val highFlat = kotlin.math.abs(highDelta) <= patternAtr * 0.30
+        val lowFlat = kotlin.math.abs(lowDelta) <= patternAtr * 0.30
+        val descendingHighs = highDelta < -patternAtr * 0.35 &&
+            h1.price <= h0.price + patternAtr * 0.20 && h2.price <= h1.price + patternAtr * 0.20
+        val ascendingLows = lowDelta > patternAtr * 0.35 &&
+            l1.price >= l0.price - patternAtr * 0.20 && l2.price >= l1.price - patternAtr * 0.20
+        val upperSlope = highDelta / (h2.index - h0.index).coerceAtLeast(1)
+        val lowerSlope = lowDelta / (l2.index - l0.index).coerceAtLeast(1)
+        val upperAtLast = h2.price + upperSlope * (candles.lastIndex - h2.index)
+        val lowerAtLast = l2.price + lowerSlope * (candles.lastIndex - l2.index)
+        val initialWidth = h0.price - l0.price
+        val currentWidth = upperAtLast - lowerAtLast
+        val converging = initialWidth > patternAtr * 1.5 && currentWidth > 0.0 &&
+            currentWidth < initialWidth * 0.82 && upperSlope < lowerSlope
         val patternName = when {
             descendingHighs && ascendingLows && converging -> "مثلث متقارن"
-            highFlat && ascendingLows -> "مثلث صعودی"
-            lowFlat && descendingHighs -> "مثلث نزولی"
+            highFlat && ascendingLows && lowerSlope > 0.0 -> "مثلث صعودی"
+            lowFlat && descendingHighs && upperSlope < 0.0 -> "مثلث نزولی"
             else -> ""
         }
-        if (patternName.isNotBlank() && h0.index < h2.index && l0.index < l2.index) {
+        if (patternName.isNotBlank() && orderedSwings) {
             val upperSlope = (h2.price - h0.price) / (h2.index - h0.index).coerceAtLeast(1)
             val lowerSlope = (l2.price - l0.price) / (l2.index - l0.index).coerceAtLeast(1)
             val upperNow = h2.price + upperSlope * (candles.lastIndex - h2.index)
@@ -4259,13 +4270,19 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
                 val bearishPole = poleMove <= -patternAtr * 2.2 && poleEfficiency >= 0.55
                 val descendingChannel = flagHighEnd < flagHighStart && flagLowEnd < flagLowStart
                 val ascendingChannel = flagHighEnd > flagHighStart && flagLowEnd > flagLowStart
-                val compactFlag = poleSize > 0.0 && flagRange <= poleSize * 0.65
+                val compactFlag = poleSize >= patternAtr * 2.0 && flagRange <= poleSize * 0.60
                 val retracement = if (poleSize > 0.0) {
                     if (bullishPole) (poleHigh - flag.minOf { it.optDouble("low") }) / poleSize
                     else (flag.maxOf { it.optDouble("high") } - poleLow) / poleSize
                 } else 1.0
-                val bullishFlag = bullishPole && descendingChannel && compactFlag && retracement in 0.0..0.75
-                val bearishFlag = bearishPole && ascendingChannel && compactFlag && retracement in 0.0..0.75
+                val highChannelWidth = flagHighs.maxOf { it.price } - flagHighStart
+                val lowChannelWidth = flagLowStart - flagLows.minOf { it.price }
+                val channelCoherent = kotlin.math.abs(highChannelWidth - lowChannelWidth) <=
+                    maxOf(patternAtr * 1.25, poleSize * 0.30)
+                val bullishFlag = bullishPole && descendingChannel && compactFlag &&
+                    channelCoherent && retracement in 0.0..0.60
+                val bearishFlag = bearishPole && ascendingChannel && compactFlag &&
+                    channelCoherent && retracement in 0.0..0.60
                 if (bullishFlag || bearishFlag) {
                     val upperSlope = (flagHighEnd - flagHighStart) / (flagLength - 1).coerceAtLeast(1)
                     val lowerSlope = (flagLowEnd - flagLowStart) / (flagLength - 1).coerceAtLeast(1)
