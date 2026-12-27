@@ -415,6 +415,8 @@ fun OrbitApp() {
             aiExplanation = null
             aiExplanationStatus = ""
             chartCandles = emptyList()
+            liquidityByTimeframe = emptyMap()
+            liquidityBusy = false
             chartLevels = emptyList()
             chartTrendLines = emptyList()
             pendingTrendPoint = null
