@@ -2973,6 +2973,7 @@ fun OrbitApp() {
                                             TextButton(onClick = { chartLevels = emptyList(); chartTrendLines = emptyList(); pendingTrendPoint = null }) { Text("پاک‌کردن همه") }
                                         }
                                     }
+                                }
                             }
                         }
                     }
