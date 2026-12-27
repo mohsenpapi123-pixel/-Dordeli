@@ -498,7 +498,7 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
     if settings.market_data_mode != "live":
         raise MarketDataUnavailable("MARKET_DATA_MODE must be 'demo', 'live' or 'amarkets_mt5'.")
     provider_id = adapter_for(symbol).provider_id
-    provider_limit = 5000 if provider_id in {"BINANCE_PUBLIC", "TWELVE_DATA"} else 500
+    provider_limit = 5000 if provider_id in {"BINANCE_PUBLIC", "TWELVE_DATA", "YAHOO_FINANCE_FUTURES_PROXY"} else 500
     if not 50 <= limit <= provider_limit:
         raise ValueError(f"{provider_id} history limit must be between 50 and {provider_limit} candles.")
 
