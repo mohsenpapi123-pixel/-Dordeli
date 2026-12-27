@@ -19,6 +19,7 @@ STRATEGIES = (
     "bollinger_rsi_reentry",
     "donchian_atr_breakout",
     "orbit_structure_retest",
+    "orbit_trend_reclaim",
 )
 
 
@@ -185,6 +186,41 @@ def _strategy_signal(strategy, symbol, timeframe, history):
                 risk = structure_stop - price
                 if 0.60 * volatility <= risk <= 2.0 * volatility:
                     side, score = -1, 76
+    elif strategy == "orbit_trend_reclaim":
+        # ORBIT Trend-Reclaim (OTR): enter a controlled pullback recovery
+        # inside an established 50/200 EMA trend. Unlike OSR, it does not
+        # require a rare channel-break/retest sequence.
+        if len(history) >= 210:
+            fast, medium, slow = ema(closes, 20), ema(closes, 50), ema(closes, 200)
+            previous_fast = ema(closes[:-1], 20)
+            strength, plus_di, minus_di = adx(highs, lows, closes)
+            momentum = rsi(closes)
+            recent_low = min(lows[-6:-1])
+            recent_high = max(highs[-6:-1])
+            bullish = (
+                medium > slow and price > medium and strength >= 16
+                and plus_di > minus_di and 47 <= momentum <= 68
+                and recent_low <= fast + 0.35 * volatility
+                and closes[-2] <= previous_fast and price > fast
+                and price > closes[-2]
+            )
+            bearish = (
+                medium < slow and price < medium and strength >= 16
+                and minus_di > plus_di and 32 <= momentum <= 53
+                and recent_high >= fast - 0.35 * volatility
+                and closes[-2] >= previous_fast and price < fast
+                and price < closes[-2]
+            )
+            if bullish:
+                structure_stop = min(lows[-8:]) - 0.15 * volatility
+                risk = price - structure_stop
+                if 0.50 * volatility <= risk <= 2.50 * volatility:
+                    side, score = 1, 74
+            elif bearish:
+                structure_stop = max(highs[-8:]) + 0.15 * volatility
+                risk = structure_stop - price
+                if 0.50 * volatility <= risk <= 2.50 * volatility:
+                    side, score = -1, 74
     elif strategy == "baseline_ensemble":
         from .hybrid_engine import analyze
         return analyze(symbol, timeframe, history)
@@ -195,10 +231,10 @@ def _strategy_signal(strategy, symbol, timeframe, history):
         return SimpleNamespace(action="hold", entry=price, stop_loss=None, score=0)
     stop_distance = max(volatility * 1.5, price * 0.001)
     stop = price - side * stop_distance
-    if strategy == "orbit_structure_retest":
+    if strategy in {"orbit_structure_retest", "orbit_trend_reclaim"}:
         stop = structure_stop
         stop_distance = abs(price - stop)
-    tp1_multiple, tp2_multiple = (1.5, 2.5) if strategy in {"trend_pullback", "ema_macd_pullback", "donchian_atr_breakout", "orbit_structure_retest"} else (1.0, 2.0)
+    tp1_multiple, tp2_multiple = (1.5, 2.5) if strategy in {"trend_pullback", "ema_macd_pullback", "donchian_atr_breakout", "orbit_structure_retest", "orbit_trend_reclaim"} else (1.0, 2.0)
     tp1 = price + side * stop_distance * tp1_multiple
     tp2 = price + side * stop_distance * tp2_multiple
     return SimpleNamespace(
