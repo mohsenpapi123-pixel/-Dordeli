@@ -157,7 +157,25 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
             and fold["profit_factor"] not in (None, "infinite")
             and fold["profit_factor"] > 1.0
         ]
-        if sum(f["total_trades"] for f in folds) >= 30 and len(positive_folds) >= 2 and len(folds) >= 2:
+        training = item["training_sample"]
+        holdout = item["out_of_sample"]
+        # A candidate must survive the training period AND the untouched holdout,
+        # then repeat positive results in at least two later chronological folds.
+        # This rejects strategies whose apparent edge exists only in one market regime.
+        train_ok = (
+            training["total_trades"] >= 30
+            and training["expectancy_per_trade"] > 0
+            and training["profit_factor"] not in (None, "infinite")
+            and training["profit_factor"] > 1.0
+        )
+        holdout_ok = (
+            holdout["total_trades"] >= 30
+            and holdout["expectancy_per_trade"] > 0
+            and holdout["profit_factor"] not in (None, "infinite")
+            and holdout["profit_factor"] > 1.0
+        )
+        if (train_ok and holdout_ok and sum(f["total_trades"] for f in folds) >= 30
+                and len(positive_folds) >= 2 and len(folds) >= 2):
             item["positive_walk_forward_folds"] = len(positive_folds)
             eligible.append(item)
     eligible.sort(
@@ -183,7 +201,7 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
         },
         "strategies": results,
         "candidate_winner": eligible[0]["strategy"] if eligible else None,
-        "winner_rule": "At least 30 walk-forward trades and at least two chronological folds with 10+ trades, positive expectancy and profit factor above 1 after costs.",
+        "winner_rule": "At least 30 trades with positive expectancy and profit factor above 1 in both training and untouched holdout, plus at least 30 walk-forward trades and two chronological folds with 10+ trades, positive expectancy and profit factor above 1 after costs.",
         "research_only": True,
         "live_engine_changed": False,
     }
