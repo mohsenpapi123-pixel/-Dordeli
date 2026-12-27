@@ -34,7 +34,7 @@ async def explain_signal(signal: dict) -> dict:
     payload = {
         "model": settings.groq_model,
         "temperature": 0.2,
-        "max_completion_tokens": 220,
+        "max_completion_tokens": 700,
         "messages": [
             {
                 "role": "system",
