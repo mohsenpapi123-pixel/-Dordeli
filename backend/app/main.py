@@ -254,6 +254,7 @@ def signal(symbol: str, timeframe: str = "1h"):
         research_strategy = {
             ("BTCUSDT", "1d"): "ema_trend",
             ("ETHUSDT", "1d"): "ema_trend",
+            ("ETHUSDT", "4h"): "ema_trend",
             ("EURUSD", "1d"): "donchian_atr_breakout",
         }.get((normalized_symbol, timeframe))
         if research_strategy and data_mode() == "live":
