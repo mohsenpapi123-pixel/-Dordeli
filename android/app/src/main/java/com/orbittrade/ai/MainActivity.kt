@@ -272,6 +272,8 @@ fun OrbitApp() {
     var trendLoadedSymbol by remember { mutableStateOf("") }
     var chartTimeframe by remember { mutableStateOf("1h") }
     var chartCandles by remember { mutableStateOf(listOf<JSONObject>()) }
+    var liquidityByTimeframe by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var liquidityBusy by remember { mutableStateOf(false) }
     var chartLevels by remember { mutableStateOf(listOf<Double>()) }
     var chartTrendLines by remember { mutableStateOf(listOf<ChartTrendLine>()) }
     var pendingTrendPoint by remember { mutableStateOf<Pair<Int, Double>?>(null) }
@@ -525,6 +527,25 @@ fun OrbitApp() {
                         chartCandles = candles
                         chartStatus = if (candles.isEmpty()) "داده نمودار موجود نیست" else
                             "آخرین کندل: ${candles.last().optString("timestamp")}"
+                    }
+                    if (requestId == signalRequestId) {
+                        liquidityBusy = true
+                        liquidityByTimeframe = emptyMap()
+                    }
+                    try {
+                        val liquidityFrames = listOf("1m", "5m", "15m", "1h", "4h", "1d")
+                        val liquidityResults = withContext(Dispatchers.IO) {
+                            liquidityFrames.associateWith { timeframe ->
+                                runCatching {
+                                    val raw = Api.candles(requestedSymbol, timeframe, 100)
+                                    val frameCandles = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
+                                    detectChartStructure(frameCandles).liquidityZones
+                                }.getOrDefault(emptyList())
+                            }
+                        }
+                        if (requestId == signalRequestId) liquidityByTimeframe = liquidityResults
+                    } finally {
+                        if (requestId == signalRequestId) liquidityBusy = false
                     }
                 } catch (chartError: Exception) {
                     if (requestId == signalRequestId) {
@@ -3150,9 +3171,21 @@ fun OrbitApp() {
                                         Text("نقدینگی، ساختار بازار و FVG", color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                                         Text("محاسبه‌شده از کندل‌های همین نماد و تایم‌فریم؛ نواحی احتمالی‌اند و تضمین برگشت قیمت نیستند.", color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
                                         val smart = remember(chartCandles) { detectChartStructure(chartCandles) }
-                                        Text("نقدینگی احتمالی", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                        if (smart.liquidityZones.isEmpty()) Text("استخر نقدینگی هم‌سطح معتبر پیدا نشد.", color = TextMuted, fontSize = 10.sp)
-                                        else smart.liquidityZones.forEach { Text("• $it", color = TextMain, fontSize = 10.sp, lineHeight = 16.sp) }
+                                        Text("نواحی نقدینگی در تمام تایم‌فریم‌ها", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        Text("از پیوت‌های سقف و کف در کندل‌های هر بازه محاسبه می‌شود؛ این‌ها استخرهای احتمالی‌اند، نه داده مستقیم سفارش‌های معلق.", color = TextMuted, fontSize = 9.sp, lineHeight = 15.sp)
+                                        if (liquidityBusy) {
+                                            Text("در حال دریافت و محاسبه نواحی شش تایم‌فریم…", color = TextMuted, fontSize = 10.sp)
+                                        } else {
+                                            listOf("1m", "5m", "15m", "1h", "4h", "1d").forEach { timeframe ->
+                                                val zones = liquidityByTimeframe[timeframe].orEmpty()
+                                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF10243D)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text(timeframe.uppercase(), color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                                                    if (zones.isEmpty()) Text("داده کافی نیست یا استخر هم‌سطح معتبر پیدا نشد.", color = TextMuted, fontSize = 9.sp)
+                                                    else zones.forEach { Text("• $it", color = TextMain, fontSize = 9.sp, lineHeight = 14.sp) }
+                                                }
+                                            }
+                                            if (liquidityByTimeframe.isEmpty()) Text("اطلاعات نواحی نقدینگی هنوز دریافت نشده است.", color = Warning, fontSize = 10.sp)
+                                        }
                                         HorizontalDivider(color = BorderBlue)
                                         Text("شکست و تغییر ساختار (BOS / CHOCH)", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                         val structureLabels = smart.labels.filter { it.contains("BOS") || it.contains("CHOCH") || it.contains("جمع‌آوری نقدینگی") }
