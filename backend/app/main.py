@@ -274,9 +274,20 @@ def signal(symbol: str, timeframe: str = "1h"):
                     "سیگنال داده است؛ این انتخاب فقط برای همین ترکیب فعال است و هنوز تأیید مستقل نهایی ندارد."
                 )
             else:
+                # On an explicitly selected research pair, do not leak a
+                # baseline-engine entry through when the selected strategy has
+                # no setup. A no-trade decision is part of the strategy.
+                result.action = "hold"
+                result.directional_action = None
+                result.entry = data[-1].close
+                result.stop_loss = None
+                result.take_profit_1 = None
+                result.take_profit_2 = None
+                result.risk_reward = None
+                result.score = 0
                 result.reasons.append(
-                    f"استراتژی پژوهشی {research_strategy} در این کندل ورود تأیید نکرد؛ "
-                    "خروجی پایهٔ موتور حفظ شده و این سیگنال به نام استراتژی پژوهشی ثبت نمی‌شود."
+                    f"استراتژی پژوهشی {research_strategy} در این کندل ورود را تأیید نکرد؛ "
+                    "برای جلوگیری از سیگنال متناقض، ورود پایه نیز در این ترکیب غیرفعال شد."
                 )
         demo = data_mode() == "demo"
         age = assess_data_age(data[-1], timeframe, market_for(normalized_symbol))
