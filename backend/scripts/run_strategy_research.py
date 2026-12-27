@@ -76,6 +76,62 @@ def save_checkpoint():
     output_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def evaluate_cost_stress(stress):
+    """Apply the same predeclared candidate gates at each stressed cost level."""
+    verdicts = {}
+    for multiplier, pair in stress.items():
+        candidate = pair["candidate"]
+        baseline = pair["baseline"]
+        train = candidate["training_sample"]
+        holdout = candidate["out_of_sample"]
+        base_holdout = baseline["out_of_sample"]
+        folds = candidate["walk_forward_folds"]
+
+        def profitable(sample):
+            pf = sample.get("profit_factor")
+            return (
+                sample.get("total_trades", 0) >= 30
+                and sample.get("expectancy_per_trade", 0) > 0
+                and isinstance(pf, (int, float))
+                and pf > 1.0
+            )
+
+        positive_folds = [
+            fold for fold in folds
+            if fold.get("total_trades", 0) >= 10
+            and fold.get("expectancy_per_trade", 0) > 0
+            and isinstance(fold.get("profit_factor"), (int, float))
+            and fold["profit_factor"] > 1.0
+        ]
+        wf_trades = sum(fold.get("total_trades", 0) for fold in folds)
+        base_pf = base_holdout.get("profit_factor")
+        beats_baseline = (
+            holdout.get("return_pct", float("-inf")) > base_holdout.get("return_pct", float("inf"))
+            and isinstance(holdout.get("profit_factor"), (int, float))
+            and isinstance(base_pf, (int, float))
+            and holdout["profit_factor"] > base_pf
+            and holdout.get("max_drawdown_pct", float("inf"))
+                <= base_holdout.get("max_drawdown_pct", float("-inf"))
+        )
+        checks = {
+            "training_pass": profitable(train),
+            "holdout_pass": profitable(holdout),
+            "walk_forward_trade_count_pass": wf_trades >= 30,
+            "walk_forward_fold_count_pass": len(positive_folds) >= 2,
+            "beats_baseline_pass": beats_baseline,
+        }
+        verdicts[multiplier] = {
+            "passed": all(checks.values()),
+            "checks": checks,
+            "positive_walk_forward_folds": len(positive_folds),
+            "walk_forward_trades": wf_trades,
+        }
+    return {
+        "passed_all_cost_levels": bool(verdicts) and all(v["passed"] for v in verdicts.values()),
+        "levels": verdicts,
+    }
+
+
 for symbol, timeframe in CASES:
     try:
         provider = provider_for(symbol)
@@ -134,6 +190,7 @@ for symbol, timeframe in CASES:
                     },
                 }
             report["cost_stress_tests"] = stress
+            report["cost_stress_eligibility"] = evaluate_cost_stress(stress)
 
         results.append(report)
         print(json.dumps({
