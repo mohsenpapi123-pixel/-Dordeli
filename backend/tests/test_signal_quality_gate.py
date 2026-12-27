@@ -186,3 +186,33 @@ def test_provisional_research_strategy_does_not_run_on_unvalidated_pairs(monkeyp
 
     assert result.action in {"buy", "sell", "hold"}
     assert not any("استراتژی پژوهشی موقت" in reason for reason in result.reasons)
+
+
+def test_research_pair_blocks_baseline_entry_when_selected_strategy_has_no_setup(monkeypatch):
+    from types import SimpleNamespace
+    from app import main
+    from app.market_data import get_demo_candles
+
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(
+        main, "get_candles",
+        lambda symbol, timeframe, limit: get_demo_candles(symbol, timeframe, limit),
+    )
+    monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness("recent"))
+    monkeypatch.setattr(
+        main, "_strategy_signal",
+        lambda *args: SimpleNamespace(
+            action="hold", entry=123.0, stop_loss=None,
+            take_profit_1=None, take_profit_2=None, score=0,
+        ),
+    )
+
+    result = main.signal("BTCUSDT", "1d")
+
+    assert result.action == "hold"
+    assert result.stop_loss is None
+    assert result.take_profit_1 is None
+    assert result.take_profit_2 is None
+    assert result.risk_reward is None
+    assert result.score == 0
+    assert any("ورود پایه نیز در این ترکیب غیرفعال شد" in reason for reason in result.reasons)
