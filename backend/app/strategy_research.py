@@ -80,7 +80,7 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
     if len(candles) < 500:
         raise ValueError("Strategy research requires at least 500 real candles.")
     split = int(len(candles) * train_fraction)
-    if split < 250 or len(candles) - split < 220:
+    if split < 250 or len(candles) - split < 200:
         raise ValueError("Not enough candles for a 200-bar warm-up and holdout evaluation.")
 
     results = []
