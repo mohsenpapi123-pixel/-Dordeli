@@ -2594,6 +2594,7 @@ fun OrbitApp() {
                                     structureMarkers = liveChartStructure.structureMarkers,
                                                 fibonacciLevels = liveChartStructure.fibonacciLevels
                                 )
+                                MultiTimeframeAlignmentPanel(if (trendLoadedSymbol == selected) trendData else null)
                                 signal?.let { analysis ->
                                     Text("نقشه تحلیل روی نمودار", color = Mint, fontWeight = FontWeight.Bold)
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2777,6 +2778,7 @@ fun OrbitApp() {
                                             }
                                         }
                                     )
+                                    MultiTimeframeAlignmentPanel(if (trendLoadedSymbol == selected) trendData else null)
                                     if (technicalStructure.labels.isNotEmpty() || technicalStructure.liquidityZones.isNotEmpty()) {
                                         Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text("تشخیص خودکار ساختار و الگوها", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -3782,6 +3784,61 @@ private fun EquityCurveChart(values: List<Double>) {
             drawCircle(lineColor.copy(alpha = 0.20f), 8f, point)
             drawCircle(Color.White, 4f, point)
         }
+    }
+}
+
+@Composable
+private fun MultiTimeframeAlignmentPanel(trendData: JSONObject?) {
+    val items = trendData?.optJSONArray("items") ?: return
+    val available = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+        .filter { it.optString("status") == "available" && it.optString("direction") in setOf("bullish", "bearish", "ranging") }
+    if (available.isEmpty()) {
+        Text("همگرایی چندتایم‌فریمی: داده معتبر کافی نیست", color = Warning, fontSize = 10.sp)
+        return
+    }
+    val bullish = available.count { it.optString("direction") == "bullish" }
+    val bearish = available.count { it.optString("direction") == "bearish" }
+    val ranging = available.count { it.optString("direction") == "ranging" }
+    val directional = bullish + bearish
+    val consensus = when {
+        directional == 0 -> "بازار رنج"
+        bullish > bearish -> "تمایل صعودی"
+        bearish > bullish -> "تمایل نزولی"
+        else -> "بدون اجماع"
+    }
+    val consensusColor = when {
+        bullish > bearish -> Mint
+        bearish > bullish -> Color(0xFFFF7185)
+        else -> Warning
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF10243D)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("همگرایی تایم‌فریم‌ها", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text(consensus, color = consensusColor, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+        }
+        Text("صعودی $bullish  •  نزولی $bearish  •  رنج $ranging  •  معتبر ${available.size} از ${items.length()}",
+            color = TextMuted, fontSize = 9.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            available.forEach { item ->
+                val direction = item.optString("direction")
+                val color = when (direction) {
+                    "bullish" -> Mint
+                    "bearish" -> Color(0xFFFF7185)
+                    else -> Warning
+                }
+                Text(
+                    "${item.optString("label", item.optString("timeframe"))}: ${item.optString("direction_fa", direction)}",
+                    Modifier.weight(1f).clip(RoundedCornerShape(7.dp)).background(Color(0xFF183452)).padding(horizontal = 5.dp, vertical = 6.dp),
+                    color = color, fontSize = 8.sp, maxLines = 2
+                )
+            }
+        }
+        Text("منبع: ${trendData.optString("provider", "نامشخص")} • فقط تایم‌فریم‌های دارای داده معتبر",
+            color = TextMuted, fontSize = 8.sp)
     }
 }
 
