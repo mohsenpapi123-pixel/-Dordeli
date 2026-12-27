@@ -266,6 +266,10 @@ fun OrbitApp() {
     var aiExplanationStatus by remember { mutableStateOf("") }
     var signalRequestId by remember { mutableIntStateOf(0) }
     var loadedAnalysisKey by remember { mutableStateOf("") }
+    var trendData by remember { mutableStateOf<JSONObject?>(null) }
+    var trendBusy by remember { mutableStateOf(false) }
+    var trendError by remember { mutableStateOf<String?>(null) }
+    var trendLoadedSymbol by remember { mutableStateOf("") }
     var chartTimeframe by remember { mutableStateOf("1h") }
     var chartCandles by remember { mutableStateOf(listOf<JSONObject>()) }
     var chartLevels by remember { mutableStateOf(listOf<Double>()) }
@@ -421,6 +425,24 @@ fun OrbitApp() {
             chartStatus = "در حال دریافت نمودار $requestedSymbol…"
         }
         signalBusy = true
+        if (trendLoadedSymbol != requestedSymbol || trendData == null) {
+            trendData = null
+            trendError = null
+            trendBusy = true
+            scope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) { Api.trends(requestedSymbol) }
+                    if (requestId == signalRequestId) {
+                        trendData = result
+                        trendLoadedSymbol = requestedSymbol
+                    }
+                } catch (e: Exception) {
+                    if (requestId == signalRequestId) trendError = e.message ?: "دریافت اطلاعات روند ناموفق بود."
+                } finally {
+                    if (requestId == signalRequestId) trendBusy = false
+                }
+            }
+        }
         scope.launch {
             error = null
             try {
@@ -854,6 +876,62 @@ fun OrbitApp() {
                                         Text("حد ضرر: ${if (detail.isNull("stop_loss")) "تعیین نشده" else detail.optString("stop_loss")} • هدف ۱: ${if (detail.isNull("take_profit_1")) "تعیین نشده" else detail.optString("take_profit_1")}", color = TextMain, fontSize = 11.sp)
                                         Text("هدف ۲: ${if (detail.isNull("take_profit_2")) "تعیین نشده" else detail.optString("take_profit_2")}", color = TextMain, fontSize = 11.sp)
                                         Text("مبنای درصدها: برآورد اندیکاتوری و کالیبره‌نشده؛ تضمین احتمال موفقیت نیست.", color = Warning, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                                    shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("اطلاعات روند", color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                            Text(if (trendBusy) "در حال بررسی…" else "چندتایم‌فریمی", color = TextMuted, fontSize = 9.sp)
+                                        }
+                                        Text("جهت روند هر بازه از کندل‌های بسته‌شده و EMA20/EMA50، شیب EMA20 و ADX محاسبه می‌شود.", color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                        val trendItems = trendData?.optJSONArray("items")
+                                        if (trendItems != null && trendItems.length() > 0) {
+                                            for (index in 0 until trendItems.length()) {
+                                                val trend = trendItems.optJSONObject(index) ?: continue
+                                                val trendDirection = trend.optString("direction")
+                                                val trendColor = when (trendDirection) {
+                                                    "bullish" -> Mint
+                                                    "bearish" -> Color(0xFFFF7185)
+                                                    "ranging" -> Warning
+                                                    else -> TextMuted
+                                                }
+                                                Row(
+                                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                                        .background(Color(0xFF10243D)).padding(horizontal = 11.dp, vertical = 10.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(trend.optString("label", trend.optString("timeframe")), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(trend.optString("direction_fa", "نامشخص"), color = trendColor, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                                        if (trend.optString("status") == "available") {
+                                                            Text("ADX ${trend.optString("adx", "—")}", color = TextMuted, fontSize = 9.sp)
+                                                        } else {
+                                                            Text(trend.optString("error", "داده کافی نیست"), color = Warning, fontSize = 8.sp, maxLines = 2)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Text("منبع: ${trendData?.optString("provider", "نامشخص")} • فقط داده‌های بسته‌شده", color = TextMuted, fontSize = 9.sp)
+                                        } else if (trendBusy) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                CircularProgressIndicator(color = AccentCyan, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                                Text("در حال محاسبه روند تایم‌فریم‌ها…", color = TextMuted, fontSize = 10.sp)
+                                            }
+                                        } else {
+                                            Text(trendError ?: "اطلاعات روند هنوز دریافت نشده است.", color = Warning, fontSize = 10.sp)
+                                        }
+                                        OutlinedButton(onClick = {
+                                            trendData = null
+                                            trendLoadedSymbol = ""
+                                            refreshSignal()
+                                        }, modifier = Modifier.fillMaxWidth(), enabled = !trendBusy) {
+                                            Text("به‌روزرسانی اطلاعات روند")
+                                        }
                                     }
                                 }
                             }
