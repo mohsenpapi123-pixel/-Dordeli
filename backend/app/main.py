@@ -10,6 +10,7 @@ from .market_catalog import get_market_catalog
 from .news import get_forex_news
 from .hybrid_engine import analyze, higher_timeframe_for, apply_higher_timeframe_confirmation
 from .backtest import run_backtest
+from .strategy_research import compare_strategies
 from .calibration import evaluate_directional_estimates
 from .ai_explanation import explain_signal
 from . import mt5_feed
@@ -385,6 +386,42 @@ def backtest(
     except MarketDataUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
+
+
+@app.get("/api/v1/strategy-research/{symbol}")
+def strategy_research(
+    symbol: str,
+    timeframe: str = "1h",
+    limit: int = Query(1000, ge=500, le=5000),
+    spread_bps: float = Query(2.0, ge=0, le=100),
+    slippage_bps: float = Query(1.0, ge=0, le=100),
+    commission_bps: float = Query(1.0, ge=0, le=100),
+    risk_pct: float = Query(0.5, ge=0.1, le=1.0),
+    train_fraction: float = Query(0.6, ge=0.5, le=0.8),
+):
+    """Research-only comparison; does not alter production signal generation."""
+    try:
+        if data_mode() == "demo":
+            raise HTTPException(
+                status_code=503,
+                detail="Strategy research is disabled for synthetic demo candles.",
+            )
+        normalized_symbol = symbol.upper()
+        history = get_candles(normalized_symbol, timeframe, limit)
+        report = compare_strategies(
+            normalized_symbol, timeframe, history,
+            spread_bps=spread_bps, slippage_bps=slippage_bps,
+            commission_bps=commission_bps, risk_pct=risk_pct,
+            train_fraction=train_fraction,
+        )
+        report["data_mode"] = data_mode().upper()
+        report["provider"] = provider_for(normalized_symbol)
+        report["demo_data"] = False
+        return report
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @app.get("/api/v1/calibration/{symbol}")
