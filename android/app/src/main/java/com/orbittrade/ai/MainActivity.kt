@@ -3120,6 +3120,32 @@ fun OrbitApp() {
                                     }
                                 }
                                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text("حمایت‌ها و مقاومت‌های نزدیک", color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                        Text("سطوح از پیوت‌های تأییدشده در حداکثر ۶۰ کندل اخیر همین تایم‌فریم استخراج شده‌اند.", color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                        val sr = remember(chartCandles) { detectChartStructure(chartCandles) }
+                                        if (chartCandles.size >= 12) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF123C35)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                    Text("نزدیک‌ترین حمایت", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                                    Text(sr.support?.let { "%.5f".format(java.util.Locale.US, it) } ?: "پیدا نشد", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                                    Text("زیر قیمت فعلی", color = TextMuted, fontSize = 9.sp)
+                                                }
+                                                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF482632)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                    Text("نزدیک‌ترین مقاومت", color = Color(0xFFFF8290), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                                    Text(sr.resistance?.let { "%.5f".format(java.util.Locale.US, it) } ?: "پیدا نشد", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                                    Text("بالای قیمت فعلی", color = TextMuted, fontSize = 9.sp)
+                                                }
+                                            }
+                                            if (sr.support == null && sr.resistance == null) {
+                                                Text("در کندل‌های دریافت‌شده سطح معتبر کافی پیدا نشد؛ سطحی حدس زده نمی‌شود.", color = Warning, fontSize = 10.sp)
+                                            }
+                                        } else {
+                                            Text("برای محاسبه حمایت و مقاومت، حداقل ۱۲ کندل معتبر لازم است. وضعیت: $chartStatus", color = Warning, fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text("مبنای تحلیل و دلایل سیگنال", color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                                         Text("ترکیب شاخص‌ها و داده‌های بازار که موتور تحلیل برای ارزیابی نماد به کار می‌گیرد:", color = TextMuted, fontSize = 11.sp, lineHeight = 17.sp)
@@ -3667,7 +3693,7 @@ private fun EquityCurveChart(values: List<Double>) {
     }
 }
 
-private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList())
+private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null)
 
 private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (candles.size < 12) return ChartStructure()
@@ -3812,7 +3838,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
         }
         labels.add("$pressureLabel در ۱۰ کندل اخیر (تخمین از بدنه کندل؛ نه حجم واقعی سفارش‌ها).")
     }
-    return ChartStructure(levels.distinct(), lines, labels)
+    return ChartStructure(levels.distinct(), lines, labels, support?.price, resistance?.price)
 }
 private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
 
