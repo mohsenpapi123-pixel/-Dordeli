@@ -2862,6 +2862,38 @@ fun OrbitApp() {
                         }
                     }
                     item {
+                        val patternStructure = remember(chartCandles) { detectChartStructure(chartCandles) }
+                        val patternLabels = patternStructure.labels.filter { label ->
+                            listOf("سقف دوقلو", "کف دوقلو", "مثلث", "پرچم صعودی", "پرچم نزولی")
+                                .any { label.contains(it) }
+                        }
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("الگوهای نموداری", color = Mint, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("تشخیص از روی سقف‌ها، کف‌ها و کندل‌های دریافت‌شده • نماد $selected • تایم‌فریم $chartTimeframe",
+                                    color = TextMuted, fontSize = 10.sp)
+                                when {
+                                    chartCandles.size < 12 -> {
+                                        Text("برای تشخیص الگو حداقل ۱۲ کندل معتبر لازم است. تعداد فعلی: ${chartCandles.size}",
+                                            color = Warning, fontSize = 11.sp)
+                                    }
+                                    patternLabels.isEmpty() -> {
+                                        Text("در ۶۰ کندل اخیر الگوی قابل‌تشخیص از نوع سقف/کف دوقلو، مثلث یا پرچم پیدا نشد.",
+                                            color = TextMuted, fontSize = 11.sp)
+                                    }
+                                    else -> patternLabels.forEach { label ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text("◆", color = AccentCyan, fontSize = 11.sp)
+                                            Text(label, color = TextMain, fontSize = 11.sp, lineHeight = 17.sp)
+                                        }
+                                    }
+                                }
+                                Text("وضعیت الگوها احتمالی است؛ تا شکست سطح کلیدی و بسته‌شدن کندل در جهت شکست، تأییدشده محسوب نمی‌شوند.",
+                                    color = Warning, fontSize = 10.sp, lineHeight = 15.sp)
+                            }
+                        }
+                    }
+                    item {
                         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
                             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("ابزارها و اندیکاتورها", color = Mint, fontWeight = FontWeight.Bold)
