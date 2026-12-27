@@ -1019,7 +1019,8 @@ fun OrbitApp() {
                                                 liquidityLevels = detailChartStructure.liquidityPrices,
                                                 zones = detailChartStructure.fairValueGapZones + detailChartStructure.supplyDemandZones,
                                                 supportLevel = detailChartStructure.support,
-                                                resistanceLevel = detailChartStructure.resistance
+                                                resistanceLevel = detailChartStructure.resistance,
+                                                structureMarkers = detailChartStructure.structureMarkers
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
@@ -2587,7 +2588,8 @@ fun OrbitApp() {
                                     liquidityLevels = liveChartStructure.liquidityPrices,
                                     zones = liveChartStructure.fairValueGapZones + liveChartStructure.supplyDemandZones,
                                     supportLevel = liveChartStructure.support,
-                                    resistanceLevel = liveChartStructure.resistance
+                                    resistanceLevel = liveChartStructure.resistance,
+                                    structureMarkers = liveChartStructure.structureMarkers
                                 )
                                 signal?.let { analysis ->
                                     Text("نقشه تحلیل روی نمودار", color = Mint, fontWeight = FontWeight.Bold)
@@ -2761,6 +2763,7 @@ fun OrbitApp() {
                                         zones = technicalStructure.fairValueGapZones + technicalStructure.supplyDemandZones,
                                         supportLevel = technicalStructure.support,
                                         resistanceLevel = technicalStructure.resistance,
+                                        structureMarkers = technicalStructure.structureMarkers,
                                         onAddTrendPoint = { index, price ->
                                             val first = pendingTrendPoint
                                             if (first == null) pendingTrendPoint = index to price
@@ -3139,7 +3142,8 @@ fun OrbitApp() {
                                                 liquidityLevels = chartStructure.liquidityPrices,
                                                 zones = chartStructure.fairValueGapZones + chartStructure.supplyDemandZones,
                                                 supportLevel = chartStructure.support,
-                                                resistanceLevel = chartStructure.resistance
+                                                resistanceLevel = chartStructure.resistance,
+                                                structureMarkers = chartStructure.structureMarkers
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text("● ورود", color = Color(0xFF42BFFF), fontSize = 9.sp)
@@ -3786,7 +3790,9 @@ private data class ChartZone(
     val label: String
 )
 
-private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList(), val fairValueGapZones: List<ChartZone> = emptyList(), val supplyDemandZones: List<ChartZone> = emptyList())
+private data class ChartStructureMarker(val startIndex: Int, val endIndex: Int, val price: Double, val bullish: Boolean, val label: String)
+
+private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList(), val fairValueGapZones: List<ChartZone> = emptyList(), val supplyDemandZones: List<ChartZone> = emptyList(), val structureMarkers: List<ChartStructureMarker> = emptyList())
 
 private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (candles.size < 12) return ChartStructure()
@@ -3903,12 +3909,17 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     }
     val lastSwingHigh = highs.lastOrNull()
     val lastSwingLow = lows.lastOrNull()
+    val structureMarkers = mutableListOf<ChartStructureMarker>()
     if (lastSwingHigh != null && lastClose > lastSwingHigh.price) {
-        val label = if (previousBias == "bearish") "تغییر کاراکتر (CHOCH) صعودی" else "شکست ساختار (BOS) صعودی"
+        val isChoch = previousBias == "bearish"
+        val label = if (isChoch) "تغییر کاراکتر (CHOCH) صعودی" else "شکست ساختار (BOS) صعودی"
         labels.add("$label: بسته‌شدن قیمت بالای آخرین سقف تأییدشده.")
+        structureMarkers.add(ChartStructureMarker(lastSwingHigh.index, candles.lastIndex, lastSwingHigh.price, true, if (isChoch) "CHOCH ↑" else "BOS ↑"))
     } else if (lastSwingLow != null && lastClose < lastSwingLow.price) {
-        val label = if (previousBias == "bullish") "تغییر کاراکتر (CHOCH) نزولی" else "شکست ساختار (BOS) نزولی"
+        val isChoch = previousBias == "bullish"
+        val label = if (isChoch) "تغییر کاراکتر (CHOCH) نزولی" else "شکست ساختار (BOS) نزولی"
         labels.add("$label: بسته‌شدن قیمت پایین آخرین کف تأییدشده.")
+        structureMarkers.add(ChartStructureMarker(lastSwingLow.index, candles.lastIndex, lastSwingLow.price, false, if (isChoch) "CHOCH ↓" else "BOS ↓"))
     }
 
     // Liquidity sweep is reported only when price trades beyond a confirmed
@@ -4064,7 +4075,8 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     return ChartStructure(levels.distinct(), lines, labels, support?.price, resistance?.price,
         liquidityZones.distinct().takeLast(4), fairValueGaps.takeLast(3), marketPressure, liquidityPrices.distinct().takeLast(6),
         fairValueGapZones = fairValueGapZones.takeLast(3),
-        supplyDemandZones = supplyDemandZones.distinctBy { "${it.startIndex}:${it.bullish}" }.takeLast(3))
+        supplyDemandZones = supplyDemandZones.distinctBy { "${it.startIndex}:${it.bullish}" }.takeLast(3),
+        structureMarkers = structureMarkers)
 }
 private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
 
@@ -4082,6 +4094,7 @@ private fun CandleChart(
     zones: List<ChartZone> = emptyList(),
     supportLevel: Double? = null,
     resistanceLevel: Double? = null,
+    structureMarkers: List<ChartStructureMarker> = emptyList(),
     onAddTrendPoint: (Int, Double) -> Unit = { _, _ -> }
 ) {
     val lows = candles.map { it.optDouble("low") }
@@ -4140,6 +4153,19 @@ private fun CandleChart(
         fun y(price: Double): Float {
             val normalized = ((price - minPrice) / range).coerceIn(0.0, 1.0)
             return (size.height.toDouble() * (1.0 - normalized)).toFloat()
+        }
+
+        // Draw confirmed BOS/CHOCH levels from the broken swing to the confirming candle.
+        structureMarkers.forEach { marker ->
+            if (marker.startIndex in candles.indices && marker.endIndex in candles.indices && marker.price.isFinite()) {
+                val markerColor = Color(0xFF55A7FF)
+                val startX = step * (marker.startIndex + 0.5f)
+                val endX = step * (marker.endIndex + 0.5f)
+                val markerY = y(marker.price)
+                drawLine(markerColor.copy(alpha = 0.82f), Offset(startX, markerY), Offset(endX, markerY), strokeWidth = 2.2f)
+                drawCircle(markerColor, radius = 4.5f, center = Offset(endX, markerY))
+                drawLine(markerColor.copy(alpha = 0.55f), Offset(endX, markerY), Offset(endX, if (marker.bullish) markerY - 18f else markerY + 18f), strokeWidth = 1.4f)
+            }
         }
 
         // Draw unfilled three-candle FVG zones behind price bars.
