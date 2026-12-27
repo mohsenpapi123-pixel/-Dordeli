@@ -83,11 +83,12 @@ def test_ethusdt_4h_research_no_entry_blocks_baseline_fallback(monkeypatch):
         take_profit_2=None,
         score=0,
     )
-    main, calls = _wire_live_signal(monkeypatch, candidate)
+    main, calls, candle_requests = _wire_live_signal(monkeypatch, candidate)
 
     result = main.signal("ETHUSDT", "4h")
 
     assert calls == [("ema_trend", "ETHUSDT", "4h")]
+    assert candle_requests == [("ETHUSDT", "4h", 1000)]
     assert result.action == "hold"
     assert result.directional_action is None
     assert result.stop_loss is None
