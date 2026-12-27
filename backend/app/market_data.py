@@ -353,7 +353,14 @@ def _twelve_data_candles(symbol: str, timeframe: str, limit: int) -> list[Candle
         raise MarketDataUnavailable(message)
     candles = []
     for row in payload["values"]:
-        stamp = datetime.strptime(row["datetime"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+        # Twelve Data daily candles may use date-only values (YYYY-MM-DD),
+        # while intraday candles include a time component. fromisoformat handles
+        # both; naive provider timestamps are explicitly interpreted as UTC.
+        stamp = datetime.fromisoformat(row["datetime"].replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        else:
+            stamp = stamp.astimezone(timezone.utc)
         candles.append(Candle(
             timestamp=stamp, open=float(row["open"]), high=float(row["high"]),
             low=float(row["low"]), close=float(row["close"]),
