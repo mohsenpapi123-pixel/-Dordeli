@@ -392,7 +392,7 @@ def backtest(
 def strategy_research(
     symbol: str,
     timeframe: str = "1h",
-    limit: int = Query(1000, ge=500, le=5000),
+    limit: int | None = Query(None, ge=500, le=5000),
     spread_bps: float = Query(2.0, ge=0, le=100),
     slippage_bps: float = Query(1.0, ge=0, le=100),
     commission_bps: float = Query(1.0, ge=0, le=100),
@@ -407,7 +407,11 @@ def strategy_research(
                 detail="Strategy research is disabled for synthetic demo candles.",
             )
         normalized_symbol = symbol.upper()
-        history = get_candles(normalized_symbol, timeframe, limit)
+        provider = provider_for(normalized_symbol)
+        effective_limit = limit if limit is not None else (
+            500 if provider == "YAHOO_FINANCE_FUTURES_PROXY" else 5000
+        )
+        history = get_candles(normalized_symbol, timeframe, effective_limit)
         report = compare_strategies(
             normalized_symbol, timeframe, history,
             spread_bps=spread_bps, slippage_bps=slippage_bps,
@@ -415,7 +419,7 @@ def strategy_research(
             train_fraction=train_fraction,
         )
         report["data_mode"] = data_mode().upper()
-        report["provider"] = provider_for(normalized_symbol)
+        report["provider"] = provider
         report["demo_data"] = False
         return report
     except ValueError as exc:
