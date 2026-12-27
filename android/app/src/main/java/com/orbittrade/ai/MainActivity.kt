@@ -4168,62 +4168,120 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
             labels.add("کف دوقلو ${if (confirmed) "تأییدشده" else if (invalidated) "باطل‌شده" else "احتمالی"} نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ خط گردن ${"%.5f".format(java.util.Locale.US, neckline)}. $status")
         }
     }
-    if (recentHighs.size == 3 && recentLows.size == 3) {
-        val descendingHighs = recentHighs[0].price > recentHighs[1].price && recentHighs[1].price > recentHighs[2].price
-        val ascendingLows = recentLows[0].price < recentLows[1].price && recentLows[1].price < recentLows[2].price
-        val firstWidth = recentHighs.first().price - recentLows.first().price
-        val lastWidth = recentHighs.last().price - recentLows.last().price
-        if (descendingHighs && ascendingLows && firstWidth > 0.0 && lastWidth > 0.0 && lastWidth < firstWidth * 0.8) {
-            lines.add(ChartTrendLine(recentHighs.first().index, recentHighs.first().price, recentHighs.last().index, recentHighs.last().price))
-            lines.add(ChartTrendLine(recentLows.first().index, recentLows.first().price, recentLows.last().index, recentLows.last().price))
-            labels.add("الگوی مثلث متقارن احتمالی: سقف‌ها پایین‌تر و کف‌ها بالاتر آمده‌اند؛ شکست هنوز تأیید نشده است.")
-        } else if (closeEnough(recentHighs[0].price, recentHighs[2].price) && ascendingLows) {
-            lines.add(ChartTrendLine(recentHighs.first().index, recentHighs.first().price, recentHighs.last().index, recentHighs.last().price))
-            lines.add(ChartTrendLine(recentLows.first().index, recentLows.first().price, recentLows.last().index, recentLows.last().price))
-            levels.add((recentHighs[0].price + recentHighs[2].price) / 2.0)
-            labels.add("مثلث صعودی احتمالی: مقاومت تقریباً افقی و کف‌ها بالاتر؛ شکست صعودی هنوز تأیید نشده است.")
-        } else if (closeEnough(recentLows[0].price, recentLows[2].price) && descendingHighs) {
-            lines.add(ChartTrendLine(recentHighs.first().index, recentHighs.first().price, recentHighs.last().index, recentHighs.last().price))
-            lines.add(ChartTrendLine(recentLows.first().index, recentLows.first().price, recentLows.last().index, recentLows.last().price))
-            levels.add((recentLows[0].price + recentLows[2].price) / 2.0)
-            labels.add("مثلث نزولی احتمالی: حمایت تقریباً افقی و سقف‌ها پایین‌تر؛ شکست نزولی هنوز تأیید نشده است.")
+    // Pattern confirmation uses candle closes beyond projected boundaries with an ATR buffer.
+    val patternMarkers = mutableListOf<ChartStructureMarker>()
+    val recentRanges = candles.takeLast(20).mapNotNull { bar ->
+        val h = bar.optDouble("high", Double.NaN)
+        val l = bar.optDouble("low", Double.NaN)
+        (h - l).takeIf { h.isFinite() && l.isFinite() && it > 0.0 }
+    }
+    val patternAtr = recentRanges.takeLast(14).average().takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+    val breakoutBuffer = patternAtr * 0.12
+
+    if (recentHighs.size == 3 && recentLows.size == 3 && patternAtr > 0.0) {
+        val h0 = recentHighs.first()
+        val h2 = recentHighs.last()
+        val l0 = recentLows.first()
+        val l2 = recentLows.last()
+        val highDelta = h2.price - h0.price
+        val lowDelta = l2.price - l0.price
+        val highFlat = kotlin.math.abs(highDelta) <= patternAtr * 0.35
+        val lowFlat = kotlin.math.abs(lowDelta) <= patternAtr * 0.35
+        val descendingHighs = highDelta < -patternAtr * 0.35
+        val ascendingLows = lowDelta > patternAtr * 0.35
+        val upperAtLast = h2.price + (highDelta / (h2.index - h0.index).coerceAtLeast(1)) * (candles.lastIndex - h2.index)
+        val lowerAtLast = l2.price + (lowDelta / (l2.index - l0.index).coerceAtLeast(1)) * (candles.lastIndex - l2.index)
+        val converging = upperAtLast > lowerAtLast &&
+            (upperAtLast - lowerAtLast) < (h0.price - l0.price) * 0.82
+        val patternName = when {
+            descendingHighs && ascendingLows && converging -> "مثلث متقارن"
+            highFlat && ascendingLows -> "مثلث صعودی"
+            lowFlat && descendingHighs -> "مثلث نزولی"
+            else -> ""
+        }
+        if (patternName.isNotBlank() && h0.index < h2.index && l0.index < l2.index) {
+            val upperSlope = (h2.price - h0.price) / (h2.index - h0.index).coerceAtLeast(1)
+            val lowerSlope = (l2.price - l0.price) / (l2.index - l0.index).coerceAtLeast(1)
+            val upperNow = h2.price + upperSlope * (candles.lastIndex - h2.index)
+            val lowerNow = l2.price + lowerSlope * (candles.lastIndex - l2.index)
+            val upperInvalid = lastClose < lowerNow - breakoutBuffer
+            val lowerInvalid = lastClose > upperNow + breakoutBuffer
+            val bullishBreak = lastClose > upperNow + breakoutBuffer
+            val bearishBreak = lastClose < lowerNow - breakoutBuffer
+            val invalidated = upperInvalid || lowerInvalid
+            if (!invalidated) {
+                lines.add(ChartTrendLine(h0.index, h0.price, h2.index, h2.price))
+                lines.add(ChartTrendLine(l0.index, l0.price, l2.index, l2.price))
+                val status = when {
+                    bullishBreak -> "شکست صعودی تأییدشده با بسته‌شدن کندل بالای مرز و حاشیه ATR."
+                    bearishBreak -> "شکست نزولی تأییدشده با بسته‌شدن کندل زیر مرز و حاشیه ATR."
+                    else -> "در حال تشکیل؛ هنوز بسته‌شدن معتبر بیرون مرز رخ نداده است."
+                }
+                labels.add("$patternName ${if (bullishBreak || bearishBreak) "تأییدشده" else "احتمالی"}؛ $status")
+                if (bullishBreak) patternMarkers.add(ChartStructureMarker(h2.index, candles.lastIndex, upperNow, true, "BREAK ↑"))
+                if (bearishBreak) patternMarkers.add(ChartStructureMarker(l2.index, candles.lastIndex, lowerNow, false, "BREAK ↓"))
+            }
         }
     }
 
-    // Flag candidates: a strong preceding impulse followed by a compact,
-    // counter-trend parallel consolidation. These are provisional until breakout.
-    if (candles.size >= 24) {
+    // Flag: require a directional pole with meaningful displacement and a
+    // compact counter-trend channel; confirmation is a close outside its projection.
+    if (candles.size >= 28 && patternAtr > 0.0) {
         val end = candles.lastIndex
-        val consolidationStart = (end - 7).coerceAtLeast(8)
-        val impulseStart = (consolidationStart - 9).coerceAtLeast(0)
-        val impulseBars = candles.subList(impulseStart, consolidationStart)
-        val flagBars = candles.subList(consolidationStart, end + 1)
-        val impulseOpen = impulseBars.first().optDouble("open", Double.NaN)
-        val impulseClose = impulseBars.last().optDouble("close", Double.NaN)
-        val impulseHigh = impulseBars.maxOfOrNull { it.optDouble("high", Double.NaN) } ?: Double.NaN
-        val impulseLow = impulseBars.minOfOrNull { it.optDouble("low", Double.NaN) } ?: Double.NaN
-        val flagHighs = flagBars.mapIndexed { idx, bar -> Pivot(consolidationStart + idx, bar.optDouble("high", Double.NaN)) }
-        val flagLows = flagBars.mapIndexed { idx, bar -> Pivot(consolidationStart + idx, bar.optDouble("low", Double.NaN)) }
-        val flagHighStart = flagHighs.first().price
-        val flagHighEnd = flagHighs.last().price
-        val flagLowStart = flagLows.first().price
-        val flagLowEnd = flagLows.last().price
-        val impulseSize = kotlin.math.abs(impulseClose - impulseOpen)
-        val flagRange = (flagBars.maxOfOrNull { it.optDouble("high", Double.NaN) } ?: Double.NaN) -
-            (flagBars.minOfOrNull { it.optDouble("low", Double.NaN) } ?: Double.NaN)
-        val compact = impulseSize.isFinite() && flagRange.isFinite() && impulseSize > 0.0 && flagRange <= impulseSize * 0.75
-        val bullishImpulse = impulseClose > impulseOpen && impulseHigh.isFinite() && impulseLow.isFinite()
-        val bearishImpulse = impulseClose < impulseOpen && impulseHigh.isFinite() && impulseLow.isFinite()
-        val descendingChannel = flagHighEnd < flagHighStart && flagLowEnd < flagLowStart
-        val ascendingChannel = flagHighEnd > flagHighStart && flagLowEnd > flagLowStart
-        if (compact && bullishImpulse && descendingChannel) {
-            lines.add(ChartTrendLine(flagHighs.first().index, flagHighStart, flagHighs.last().index, flagHighEnd))
-            lines.add(ChartTrendLine(flagLows.first().index, flagLowStart, flagLows.last().index, flagLowEnd))
-            labels.add("پرچم صعودی احتمالی: حرکت شارپ صعودی و اصلاح فشرده؛ شکست سقف کانال هنوز باید با بسته‌شدن کندل تأیید شود.")
-        } else if (compact && bearishImpulse && ascendingChannel) {
-            lines.add(ChartTrendLine(flagHighs.first().index, flagHighStart, flagHighs.last().index, flagHighEnd))
-            lines.add(ChartTrendLine(flagLows.first().index, flagLowStart, flagLows.last().index, flagLowEnd))
-            labels.add("پرچم نزولی احتمالی: حرکت شارپ نزولی و اصلاح فشرده؛ شکست کف کانال هنوز باید با بسته‌شدن کندل تأیید شود.")
+        val flagLength = 6
+        val flagStart = end - flagLength + 1
+        val poleStart = (flagStart - 8).coerceAtLeast(0)
+        if (flagStart - poleStart >= 6) {
+            val pole = candles.subList(poleStart, flagStart)
+            val flag = candles.subList(flagStart, end + 1)
+            val poleOpen = pole.first().optDouble("open", Double.NaN)
+            val poleClose = pole.last().optDouble("close", Double.NaN)
+            val poleHigh = pole.maxOfOrNull { it.optDouble("high", Double.NaN) } ?: Double.NaN
+            val poleLow = pole.minOfOrNull { it.optDouble("low", Double.NaN) } ?: Double.NaN
+            val poleMove = poleClose - poleOpen
+            val poleRangeSum = pole.sumOf {
+                val hi = it.optDouble("high", Double.NaN)
+                val lo = it.optDouble("low", Double.NaN)
+                if (hi.isFinite() && lo.isFinite()) (hi - lo).coerceAtLeast(0.0) else 0.0
+            }
+            val poleEfficiency = if (poleRangeSum > 0.0) kotlin.math.abs(poleMove) / poleRangeSum else 0.0
+            val flagHighs = flag.mapIndexed { idx, bar -> Pivot(flagStart + idx, bar.optDouble("high", Double.NaN)) }
+            val flagLows = flag.mapIndexed { idx, bar -> Pivot(flagStart + idx, bar.optDouble("low", Double.NaN)) }
+            val validFlagPrices = flagHighs.all { it.price.isFinite() } && flagLows.all { it.price.isFinite() }
+            if (validFlagPrices && poleMove.isFinite() && poleHigh.isFinite() && poleLow.isFinite()) {
+                val flagHighStart = flagHighs.first().price
+                val flagHighEnd = flagHighs.last().price
+                val flagLowStart = flagLows.first().price
+                val flagLowEnd = flagLows.last().price
+                val flagRange = flag.maxOf { it.optDouble("high") } - flag.minOf { it.optDouble("low") }
+                val poleSize = poleHigh - poleLow
+                val bullishPole = poleMove >= patternAtr * 2.2 && poleEfficiency >= 0.55
+                val bearishPole = poleMove <= -patternAtr * 2.2 && poleEfficiency >= 0.55
+                val descendingChannel = flagHighEnd < flagHighStart && flagLowEnd < flagLowStart
+                val ascendingChannel = flagHighEnd > flagHighStart && flagLowEnd > flagLowStart
+                val compactFlag = poleSize > 0.0 && flagRange <= poleSize * 0.65
+                val retracement = if (poleSize > 0.0) {
+                    if (bullishPole) (poleHigh - flag.minOf { it.optDouble("low") }) / poleSize
+                    else (flag.maxOf { it.optDouble("high") } - poleLow) / poleSize
+                } else 1.0
+                val bullishFlag = bullishPole && descendingChannel && compactFlag && retracement in 0.0..0.75
+                val bearishFlag = bearishPole && ascendingChannel && compactFlag && retracement in 0.0..0.75
+                if (bullishFlag || bearishFlag) {
+                    val upperSlope = (flagHighEnd - flagHighStart) / (flagLength - 1).coerceAtLeast(1)
+                    val lowerSlope = (flagLowEnd - flagLowStart) / (flagLength - 1).coerceAtLeast(1)
+                    val upperNow = flagHighEnd + upperSlope
+                    val lowerNow = flagLowEnd + lowerSlope
+                    val invalidated = if (bullishFlag) lastClose < lowerNow - breakoutBuffer else lastClose > upperNow + breakoutBuffer
+                    if (!invalidated) {
+                        lines.add(ChartTrendLine(flagHighs.first().index, flagHighStart, flagHighs.last().index, flagHighEnd))
+                        lines.add(ChartTrendLine(flagLows.first().index, flagLowStart, flagLows.last().index, flagLowEnd))
+                        val confirmed = if (bullishFlag) lastClose > upperNow + breakoutBuffer else lastClose < lowerNow - breakoutBuffer
+                        val direction = if (bullishFlag) "صعودی" else "نزولی"
+                        labels.add("پرچم $direction ${if (confirmed) "تأییدشده" else "احتمالی"}؛ ${if (confirmed) "شکست کانال با بسته‌شدن کندل و حاشیه ATR تأیید شد." else "اصلاح کانالی پس از موج شارپ؛ شکست هنوز تأیید نشده است."}")
+                        if (confirmed) patternMarkers.add(ChartStructureMarker(flagStart, end, if (bullishFlag) upperNow else lowerNow, bullishFlag, if (bullishFlag) "FLAG ↑" else "FLAG ↓"))
+                    }
+                }
+            }
         }
     }
 
@@ -4253,7 +4311,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
             }
         }
     }
-    val structureMarkers = mutableListOf<ChartStructureMarker>()
+    val structureMarkers = patternMarkers.toMutableList()
     if (lastSwingHigh != null && lastClose > lastSwingHigh.price) {
         val isChoch = previousBias == "bearish"
         val label = if (isChoch) "تغییر کاراکتر (CHOCH) صعودی" else "شکست ساختار (BOS) صعودی"
