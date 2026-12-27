@@ -135,7 +135,18 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
             # the next open changes actual risk; it must not shift the stop
             # and target along with the fill price.
             stop = float(signal.stop_loss)
-            target = float(signal.entry) + side * distance
+            fallback_target = float(signal.entry) + side * distance
+            raw_tp1 = getattr(signal, "take_profit_1", None)
+            raw_tp2 = getattr(signal, "take_profit_2", None)
+            # Use the signal engine's actual staged targets when both are valid.
+            # Custom test/evaluator signals without TP fields retain the legacy 1R target.
+            valid_staged_targets = (
+                raw_tp1 is not None and raw_tp2 is not None
+                and side * (float(raw_tp1) - stop) > 0
+                and side * (float(raw_tp2) - float(raw_tp1)) > 0
+            )
+            target = float(raw_tp1) if valid_staged_targets else fallback_target
+            target_2 = float(raw_tp2) if valid_staged_targets else None
             if side * (entry - stop) <= 0:
                 continue
             # Size against the estimated all-in loss at the stop, not price
@@ -153,8 +164,8 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
             if qty <= 0:
                 continue
             position = {"side": side, "entry": entry, "stop": stop,
-                        "target": target, "quantity": qty,
-                        "time": next_bar.timestamp.isoformat(),
+                        "target": target, "target_2": target_2, "tp1_done": False,
+                        "quantity": qty, "time": next_bar.timestamp.isoformat(),
                         "score": int(signal.score), "risk_amount": risk_per_unit * qty}
             continue
 
@@ -202,6 +213,30 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
             peak = max(peak, favorable_equity)
 
         if exit_price is not None:
+            # TP1 realizes half the position; the remainder is managed toward TP2.
+            # Stop-first handling above remains conservative when both levels touch.
+            if reason in {"target", "target_gap"} and position["target_2"] is not None and not position["tp1_done"]:
+                partial_qty = position["quantity"] * 0.5
+                entry_notional = position["entry"] * partial_qty
+                exit_notional = exit_price * partial_qty
+                gross = side * (exit_price - position["entry"]) * partial_qty
+                pnl = gross - (entry_notional + exit_notional) * commission
+                partial_risk = position["risk_amount"] * 0.5
+                equity += pnl
+                trades.append(Trade("long" if side == 1 else "short",
+                    position["time"], bar.timestamp.isoformat(), position["entry"],
+                    exit_price, partial_qty, pnl, "target_1", position["score"],
+                    partial_risk, pnl / partial_risk if partial_risk else 0.0))
+                equity_curve.append({"timestamp": bar.timestamp.isoformat(),
+                                     "equity": round(equity, 4), "pnl": round(pnl, 4)})
+                position["quantity"] -= partial_qty
+                position["risk_amount"] -= partial_risk
+                position["target"] = position["target_2"]
+                position["tp1_done"] = True
+                peak = max(peak, equity)
+                max_dd = max(max_dd, (peak - equity) / peak * 100.0 if peak else 0.0)
+                continue
+
             entry_notional = position["entry"] * position["quantity"]
             exit_notional = exit_price * position["quantity"]
             gross = side * (exit_price - position["entry"]) * position["quantity"]
@@ -263,6 +298,7 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
         ] if higher_timeframe is not None else []) + [
             "Spread and slippage worsen entry and exit fills; commission applies both ways.",
             "If stop and target are both touched in one candle, stop is assumed first.",
+            "When valid TP1 and TP2 are supplied, 50% exits at TP1 and the remaining 50% exits at TP2; otherwise the legacy 1R target is used.",
             "An open position closes at the final available candle close.",
             "Equity is in quote currency; FX conversion, swaps, financing and market impact are not modeled.",
             "Maximum drawdown includes conservative intrabar mark-to-market using candle low for longs and high for shorts, with estimated exit costs.",
