@@ -43,7 +43,7 @@ def save():
         "research_only": True,
         "live_engine_changed": False,
         "candidates": ["orbit_structure_retest", "orbit_trend_reclaim"],
-        "method": "baseline_vs_predeclared_OSR_with_chronological_holdout",
+        "method": "baseline_vs_predeclared_OSR_and_OTR_with_chronological_holdout_and_per_candidate_cost_stress",
         "base_costs_bps": {"spread": 2.0, "slippage_per_side": 1.0, "commission_per_side": 1.0},
         "completed_cases": len(results) + len(failures),
         "total_cases": len(CASES),
@@ -68,24 +68,33 @@ for symbol, timeframe in CASES:
             "last_candle": candles[-1].timestamp.isoformat(),
             **summarize(base),
         }
-        if base["candidate_winner"] == "orbit_structure_retest":
-            stress_results = {}
-            for multiplier in (1.5, 2.0):
-                stressed = compare_strategies(
-                    symbol, timeframe, candles,
-                    spread_bps=2.0 * multiplier,
-                    slippage_bps=1.0 * multiplier,
-                    commission_bps=1.0 * multiplier,
-                    risk_pct=0.5, train_fraction=0.6, strategies=STRATEGIES,
-                )
-                stress_results[f"{multiplier}x"] = summarize(stressed)
-            item["cost_stress"] = stress_results
-            item["passed_both_cost_stresses"] = all(
-                stress_results[level]["candidate_winner"] == "orbit_structure_retest"
-                for level in ("1.5x", "2.0x")
+        # Stress-test each proposed strategy independently. Do not gate this
+        # on the base-cost winner: otherwise candidates that fail base costs
+        # never receive stress diagnostics.
+        stress_results = {name: {} for name in STRATEGIES if name != "baseline_ensemble"}
+        for multiplier in (1.5, 2.0):
+            stressed = compare_strategies(
+                symbol, timeframe, candles,
+                spread_bps=2.0 * multiplier,
+                slippage_bps=1.0 * multiplier,
+                commission_bps=1.0 * multiplier,
+                risk_pct=0.5, train_fraction=0.6, strategies=STRATEGIES,
             )
-        else:
-            item["passed_both_cost_stresses"] = False
+            stressed_summary = summarize(stressed)
+            for name in stress_results:
+                candidate = stressed_summary["strategies"][name]
+                stress_results[name][f"{multiplier}x"] = {
+                    "candidate_winner": stressed_summary["candidate_winner"],
+                    "training_sample": candidate["training_sample"],
+                    "out_of_sample": candidate["out_of_sample"],
+                    "walk_forward_folds": candidate["walk_forward_folds"],
+                    "passed_strict_selection": stressed_summary["candidate_winner"] == name,
+                }
+        item["cost_stress"] = stress_results
+        item["passed_both_cost_stresses"] = {
+            name: all(stress_results[name][level]["passed_strict_selection"] for level in ("1.5x", "2.0x"))
+            for name in stress_results
+        }
         results.append(item)
         print(json.dumps({
             "symbol": symbol, "timeframe": timeframe,
