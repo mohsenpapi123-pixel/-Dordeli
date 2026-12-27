@@ -25,14 +25,14 @@ def test_zero_volume_does_not_receive_volume_confirmation_points():
     with_volume = analyze("EURUSD", "1h", _rising_candles(100.0))
 
     assert with_volume.score - without_volume.score == 10
-    assert any("volume is zero" in reason.lower() for reason in without_volume.reasons)
-    assert any("volume confirms" in reason.lower() for reason in with_volume.reasons)
+    assert any("حجم کندل آخر یا میانگین حجم صفر است" in reason for reason in without_volume.reasons)
+    assert any("حجم معاملات جهت غالب را تأیید می‌کند" in reason for reason in with_volume.reasons)
 
 
 def test_signal_explains_eight_candle_momentum_contribution():
     signal = analyze("EURUSD", "1h", _rising_candles(100.0))
 
-    assert any("eight-candle price momentum is positive" in reason.lower()
+    assert any("مومنتوم قیمت در ۸ کندل اخیر مثبت است" in reason
                for reason in signal.reasons)
     assert signal.directional_action in {"buy", "sell"}
 
