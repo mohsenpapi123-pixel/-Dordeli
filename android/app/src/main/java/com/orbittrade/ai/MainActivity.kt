@@ -3928,10 +3928,12 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (lastSwingHigh != null && lastBar.optDouble("high", Double.NaN) > lastSwingHigh.price &&
         lastClose < lastSwingHigh.price) {
         labels.add("جمع‌آوری نقدینگی بالای سقف اخیر: نفوذ به بالای سقف و بسته‌شدن دوباره زیر آن.")
+        structureMarkers.add(ChartStructureMarker(lastSwingHigh.index, candles.lastIndex, lastSwingHigh.price, false, "SWEEP ↓"))
     }
     if (lastSwingLow != null && lastBar.optDouble("low", Double.NaN) < lastSwingLow.price &&
         lastClose > lastSwingLow.price) {
         labels.add("جمع‌آوری نقدینگی زیر کف اخیر: نفوذ به زیر کف و بسته‌شدن دوباره بالای آن.")
+        structureMarkers.add(ChartStructureMarker(lastSwingLow.index, candles.lastIndex, lastSwingLow.price, true, "SWEEP ↑"))
     }
 
     // ATR-like true-range comparison gives a data-derived volatility regime.
@@ -4158,7 +4160,7 @@ private fun CandleChart(
         // Draw confirmed BOS/CHOCH levels from the broken swing to the confirming candle.
         structureMarkers.forEach { marker ->
             if (marker.startIndex in candles.indices && marker.endIndex in candles.indices && marker.price.isFinite()) {
-                val markerColor = Color(0xFF55A7FF)
+                val markerColor = if (marker.label.startsWith("SWEEP")) Color(0xFFB58CFF) else Color(0xFF55A7FF)
                 val startX = step * (marker.startIndex + 0.5f)
                 val endX = step * (marker.endIndex + 0.5f)
                 val markerY = y(marker.price)
