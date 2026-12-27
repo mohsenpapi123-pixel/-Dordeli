@@ -3146,6 +3146,28 @@ fun OrbitApp() {
                                     }
                                 }
                                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("نقدینگی، ساختار بازار و FVG", color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                        Text("محاسبه‌شده از کندل‌های همین نماد و تایم‌فریم؛ نواحی احتمالی‌اند و تضمین برگشت قیمت نیستند.", color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                        val smart = remember(chartCandles) { detectChartStructure(chartCandles) }
+                                        Text("نقدینگی احتمالی", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        if (smart.liquidityZones.isEmpty()) Text("استخر نقدینگی هم‌سطح معتبر پیدا نشد.", color = TextMuted, fontSize = 10.sp)
+                                        else smart.liquidityZones.forEach { Text("• $it", color = TextMain, fontSize = 10.sp, lineHeight = 16.sp) }
+                                        HorizontalDivider(color = BorderBlue)
+                                        Text("شکست و تغییر ساختار (BOS / CHOCH)", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        val structureLabels = smart.labels.filter { it.contains("BOS") || it.contains("CHOCH") || it.contains("جمع‌آوری نقدینگی") }
+                                        if (structureLabels.isEmpty()) Text("در آخرین کندل بسته‌شده شکست یا تغییر ساختار تأییدشده‌ای دیده نشد.", color = TextMuted, fontSize = 10.sp)
+                                        else structureLabels.forEach { Text("• $it", color = TextMain, fontSize = 10.sp, lineHeight = 16.sp) }
+                                        HorizontalDivider(color = BorderBlue)
+                                        Text("عدم تعادل قیمت (FVG)", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        if (smart.fairValueGaps.isEmpty()) Text("FVG باز و تشخیص‌داده‌شده‌ای در کندل‌های اخیر وجود ندارد.", color = TextMuted, fontSize = 10.sp)
+                                        else smart.fairValueGaps.forEach { Text("• $it", color = TextMain, fontSize = 10.sp, lineHeight = 16.sp) }
+                                        HorizontalDivider(color = BorderBlue)
+                                        Text("قدرت نسبی کندلی", color = Mint, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        Text(smart.marketPressure, color = TextMain, fontSize = 10.sp, lineHeight = 16.sp)
+                                    }
+                                }
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text("مبنای تحلیل و دلایل سیگنال", color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                                         Text("ترکیب شاخص‌ها و داده‌های بازار که موتور تحلیل برای ارزیابی نماد به کار می‌گیرد:", color = TextMuted, fontSize = 11.sp, lineHeight = 17.sp)
@@ -3693,7 +3715,7 @@ private fun EquityCurveChart(values: List<Double>) {
     }
 }
 
-private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null)
+private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست")
 
 private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (candles.size < 12) return ChartStructure()
@@ -3838,7 +3860,57 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
         }
         labels.add("$pressureLabel در ۱۰ کندل اخیر (تخمین از بدنه کندل؛ نه حجم واقعی سفارش‌ها).")
     }
-    return ChartStructure(levels.distinct(), lines, labels, support?.price, resistance?.price)
+    // Equal/near-equal confirmed swing points are possible liquidity pools.
+    // They are estimates from candle highs/lows, not an order-book heatmap.
+    val liquidityZones = mutableListOf<String>()
+    fun addLiquidityCluster(points: List<Pivot>, title: String) {
+        val recent = points.takeLast(12)
+        for (i in recent.indices) {
+            val cluster = recent.filter { point ->
+                kotlin.math.abs(point.price - recent[i].price) / recent[i].price.coerceAtLeast(1e-12) <= 0.001
+            }
+            if (cluster.size >= 2) {
+                val price = cluster.map { it.price }.average()
+                val text = "$title حدود ${"%.5f".format(java.util.Locale.US, price)} • ${cluster.size} برخورد"
+                if (text !in liquidityZones) liquidityZones.add(text)
+            }
+        }
+    }
+    addLiquidityCluster(highs, "نقدینگی احتمالی بالای سقف‌ها")
+    addLiquidityCluster(lows, "نقدینگی احتمالی زیر کف‌ها")
+
+    // Three-candle Fair Value Gaps; show only the most recent unfilled zones.
+    val fairValueGaps = mutableListOf<String>()
+    val gapStart = (candles.size - 60).coerceAtLeast(2)
+    for (i in gapStart until candles.size) {
+        val first = candles[i - 2]
+        val third = candles[i]
+        val firstHigh = first.optDouble("high", Double.NaN)
+        val firstLow = first.optDouble("low", Double.NaN)
+        val thirdHigh = third.optDouble("high", Double.NaN)
+        val thirdLow = third.optDouble("low", Double.NaN)
+        if (!firstHigh.isFinite() || !firstLow.isFinite() || !thirdHigh.isFinite() || !thirdLow.isFinite()) continue
+        val bullishGap = thirdLow > firstHigh
+        val bearishGap = thirdHigh < firstLow
+        if (!bullishGap && !bearishGap) continue
+        val lower = if (bullishGap) firstHigh else thirdHigh
+        val upper = if (bullishGap) thirdLow else firstLow
+        val mitigated = if (bullishGap) candles.drop(i + 1).any { it.optDouble("low", Double.NaN) <= lower }
+                        else candles.drop(i + 1).any { it.optDouble("high", Double.NaN) >= upper }
+        if (!mitigated) {
+            val direction = if (bullishGap) "FVG صعودی" else "FVG نزولی"
+            fairValueGaps.add("$direction: ${"%.5f".format(java.util.Locale.US, lower)} تا ${"%.5f".format(java.util.Locale.US, upper)} • هنوز کامل پر نشده")
+        }
+    }
+
+    val marketPressure = if (pressureBars.size == 10) {
+        val buyerPct = (((pressure / 10.0) + 1.0) * 50.0).coerceIn(0.0, 100.0)
+        val sellerPct = 100.0 - buyerPct
+        "فشار کندلی خریدار ${"%.0f".format(java.util.Locale.US, buyerPct)}٪ • فروشنده ${"%.0f".format(java.util.Locale.US, sellerPct)}٪ (برآورد از ۱۰ کندل؛ نه حجم سفارش واقعی)"
+    } else "برای برآورد فشار خریدار/فروشنده، ۱۰ کندل معتبر لازم است"
+
+    return ChartStructure(levels.distinct(), lines, labels, support?.price, resistance?.price,
+        liquidityZones.distinct().takeLast(4), fairValueGaps.takeLast(3), marketPressure)
 }
 private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
 
