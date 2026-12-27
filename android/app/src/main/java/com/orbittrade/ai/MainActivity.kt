@@ -2973,7 +2973,6 @@ fun OrbitApp() {
                                             TextButton(onClick = { chartLevels = emptyList(); chartTrendLines = emptyList(); pendingTrendPoint = null }) { Text("پاک‌کردن همه") }
                                         }
                                     }
-                                } else Text("در انتظار دریافت کندل‌های نماد انتخاب‌شده…", color = Warning, fontSize = 11.sp)
                             }
                         }
                     }
