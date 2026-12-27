@@ -890,6 +890,52 @@ fun OrbitApp() {
                                 }
                             }
                             item {
+                                val detailChartStructure = remember(chartCandles) { detectChartStructure(chartCandles) }
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                                    shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp),
+                                        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("نمودار قیمت و نشانه‌های تحلیل", color = AccentCyan,
+                                            fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                        Text("سطوح حمایت و مقاومت، خطوط روند و محدوده‌های ورود و خروج روی کندل‌ها نمایش داده می‌شوند.",
+                                            color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                        if (chartCandles.isNotEmpty()) {
+                                            CandleChart(
+                                                candles = chartCandles,
+                                                levels = detailChartStructure.levels,
+                                                signal = detail,
+                                                interactionMode = "inspect",
+                                                selectedCandleIndex = null,
+                                                onAddLevel = {},
+                                                onSelectCandle = {},
+                                                trendLines = detailChartStructure.trendLines
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                                verticalAlignment = Alignment.CenterVertically) {
+                                                Text("● ورود", color = Color(0xFF42BFFF), fontSize = 9.sp)
+                                                Text("● حد ضرر", color = Color(0xFFD9485F), fontSize = 9.sp)
+                                                Text("● اهداف", color = Color(0xFF20A477), fontSize = 9.sp)
+                                                Text("● حمایت/مقاومت", color = Warning, fontSize = 9.sp)
+                                            }
+                                            detailChartStructure.labels.forEach { label ->
+                                                Text("• $label", color = TextMain, fontSize = 10.sp, lineHeight = 15.sp)
+                                            }
+                                            if (detailChartStructure.labels.isEmpty()) {
+                                                Text("در داده‌های فعلی الگوی واضح و معتبری شناسایی نشد.",
+                                                    color = TextMuted, fontSize = 10.sp)
+                                            }
+                                        } else {
+                                            Text("کندل‌های نمودار هنوز دریافت نشده‌اند: $chartStatus",
+                                                color = Warning, fontSize = 11.sp)
+                                            OutlinedButton(onClick = { refreshSignal() },
+                                                modifier = Modifier.fillMaxWidth(), enabled = !signalBusy) {
+                                                Text("تلاش دوباره برای دریافت نمودار")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item {
                                 OutlinedButton(onClick = { refreshSignal() }, modifier = Modifier.fillMaxWidth(), enabled = !signalBusy) {
                                     Text(if (signalBusy) "در حال به‌روزرسانی…" else "به‌روزرسانی تحلیل")
                                 }
