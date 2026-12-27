@@ -94,6 +94,47 @@ for symbol, timeframe in CASES:
         report["provider"] = provider
         report["first_candle"] = candles[0].timestamp.isoformat()
         report["last_candle"] = candles[-1].timestamp.isoformat()
+
+        # Cost-sensitivity checks for every apparent replacement candidate.
+        # These use the same fixed rules and candles; no parameter retuning.
+        winner = report.get("candidate_winner")
+        if winner and winner != "baseline_ensemble":
+            stress = {}
+            for multiplier in (1.5, 2.0):
+                stressed = compare_strategies(
+                    symbol,
+                    timeframe,
+                    candles,
+                    spread_bps=2.0 * multiplier,
+                    slippage_bps=1.0 * multiplier,
+                    commission_bps=1.0 * multiplier,
+                    risk_pct=0.5,
+                    train_fraction=0.6,
+                )
+                selected = next(
+                    item for item in stressed["strategies"]
+                    if item["strategy"] == winner
+                )
+                baseline = next(
+                    item for item in stressed["strategies"]
+                    if item["strategy"] == "baseline_ensemble"
+                )
+                stress[str(multiplier) + "x"] = {
+                    "costs_bps": stressed["costs_bps"],
+                    "candidate": {
+                        "strategy": winner,
+                        "training_sample": selected["training_sample"],
+                        "out_of_sample": selected["out_of_sample"],
+                        "walk_forward_folds": selected["walk_forward_folds"],
+                    },
+                    "baseline": {
+                        "training_sample": baseline["training_sample"],
+                        "out_of_sample": baseline["out_of_sample"],
+                        "walk_forward_folds": baseline["walk_forward_folds"],
+                    },
+                }
+            report["cost_stress_tests"] = stress
+
         results.append(report)
         print(json.dumps({
             "symbol": symbol,
