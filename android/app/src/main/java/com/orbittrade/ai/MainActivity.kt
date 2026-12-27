@@ -1016,7 +1016,8 @@ fun OrbitApp() {
                                                 onAddLevel = {},
                                                 onSelectCandle = {},
                                                 trendLines = detailChartStructure.trendLines,
-                                                liquidityLevels = detailChartStructure.liquidityPrices
+                                                liquidityLevels = detailChartStructure.liquidityPrices,
+                                                zones = detailChartStructure.fairValueGapZones
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
@@ -2749,6 +2750,7 @@ fun OrbitApp() {
                                         onSelectCandle = { selectedCandleIndex = it },
                                         trendLines = chartTrendLines + technicalStructure.trendLines,
                                         liquidityLevels = technicalStructure.liquidityPrices,
+                                        zones = technicalStructure.fairValueGapZones,
                                         onAddTrendPoint = { index, price ->
                                             val first = pendingTrendPoint
                                             if (first == null) pendingTrendPoint = index to price
@@ -3124,7 +3126,8 @@ fun OrbitApp() {
                                                 onAddLevel = {},
                                                 onSelectCandle = {},
                                                 trendLines = chartStructure.trendLines,
-                                                liquidityLevels = chartStructure.liquidityPrices
+                                                liquidityLevels = chartStructure.liquidityPrices,
+                                                zones = chartStructure.fairValueGapZones
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text("● ورود", color = Color(0xFF42BFFF), fontSize = 9.sp)
@@ -3762,7 +3765,16 @@ private fun EquityCurveChart(values: List<Double>) {
     }
 }
 
-private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList())
+private data class ChartZone(
+    val startIndex: Int,
+    val endIndex: Int,
+    val lowerPrice: Double,
+    val upperPrice: Double,
+    val bullish: Boolean,
+    val label: String
+)
+
+private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList(), val fairValueGapZones: List<ChartZone> = emptyList())
 
 private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (candles.size < 12) return ChartStructure()
@@ -3968,6 +3980,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
 
     // Three-candle Fair Value Gaps; show only the most recent unfilled zones.
     val fairValueGaps = mutableListOf<String>()
+    val fairValueGapZones = mutableListOf<ChartZone>()
     val gapStart = (candles.size - 60).coerceAtLeast(2)
     for (i in gapStart until candles.size) {
         val first = candles[i - 2]
@@ -3987,6 +4000,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
         if (!mitigated) {
             val direction = if (bullishGap) "FVG صعودی" else "FVG نزولی"
             fairValueGaps.add("$direction: ${"%.5f".format(java.util.Locale.US, lower)} تا ${"%.5f".format(java.util.Locale.US, upper)} • هنوز کامل پر نشده")
+            fairValueGapZones.add(ChartZone(i, candles.lastIndex, lower, upper, bullishGap, direction))
         }
     }
 
@@ -3997,7 +4011,8 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     } else "برای برآورد فشار خریدار/فروشنده، ۱۰ کندل معتبر لازم است"
 
     return ChartStructure(levels.distinct(), lines, labels, support?.price, resistance?.price,
-        liquidityZones.distinct().takeLast(4), fairValueGaps.takeLast(3), marketPressure, liquidityPrices.distinct().takeLast(6))
+        liquidityZones.distinct().takeLast(4), fairValueGaps.takeLast(3), marketPressure, liquidityPrices.distinct().takeLast(6),
+        fairValueGapZones = fairValueGapZones.takeLast(3))
 }
 private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
 
@@ -4012,6 +4027,7 @@ private fun CandleChart(
     onSelectCandle: (Int) -> Unit,
     trendLines: List<ChartTrendLine> = emptyList(),
     liquidityLevels: List<Double> = emptyList(),
+    zones: List<ChartZone> = emptyList(),
     onAddTrendPoint: (Int, Double) -> Unit = { _, _ -> }
 ) {
     val lows = candles.map { it.optDouble("low") }
@@ -4024,7 +4040,8 @@ private fun CandleChart(
     } ?: emptyList()
     // Include manually drawn trend-line anchors in the visible price scale.
     val trendLinePrices = trendLines.flatMap { listOf(it.startPrice, it.endPrice) }
-    val allPrices = lows + highs + levels + signalPrices + trendLinePrices + liquidityLevels
+    val zonePrices = zones.flatMap { listOf(it.lowerPrice, it.upperPrice) }
+    val allPrices = lows + highs + levels + signalPrices + trendLinePrices + liquidityLevels + zonePrices
     val minPrice = (allPrices.minOrNull() ?: 0.0)
     val maxPrice = (allPrices.maxOrNull() ?: 1.0)
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
@@ -4068,6 +4085,26 @@ private fun CandleChart(
         fun y(price: Double): Float {
             val normalized = ((price - minPrice) / range).coerceIn(0.0, 1.0)
             return (size.height.toDouble() * (1.0 - normalized)).toFloat()
+        }
+
+        // Draw unfilled three-candle FVG zones behind price bars.
+        zones.forEach { zone ->
+            if (zone.startIndex in candles.indices && zone.endIndex in candles.indices &&
+                zone.lowerPrice.isFinite() && zone.upperPrice.isFinite() &&
+                zone.upperPrice > zone.lowerPrice) {
+                val left = step * zone.startIndex.coerceIn(0, candles.lastIndex)
+                val right = step * (zone.endIndex.coerceIn(0, candles.lastIndex) + 1)
+                val top = y(zone.upperPrice)
+                val bottom = y(zone.lowerPrice)
+                val zoneColor = if (zone.bullish) Color(0xFF25C995) else Color(0xFFFF647C)
+                drawRect(
+                    color = zoneColor.copy(alpha = 0.16f),
+                    topLeft = Offset(left, minOf(top, bottom)),
+                    size = Size((right - left).coerceAtLeast(1f), kotlin.math.abs(bottom - top).coerceAtLeast(1f))
+                )
+                drawLine(zoneColor.copy(alpha = 0.72f), Offset(left, top), Offset(right, top), 1.2f)
+                drawLine(zoneColor.copy(alpha = 0.72f), Offset(left, bottom), Offset(right, bottom), 1.2f)
+            }
         }
 
         candles.forEachIndexed { index, candle ->
