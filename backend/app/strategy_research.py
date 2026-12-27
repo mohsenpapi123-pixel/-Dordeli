@@ -248,17 +248,41 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
                 and len(positive_folds) >= 2 and len(folds) >= 2):
             item["positive_walk_forward_folds"] = len(positive_folds)
             eligible.append(item)
-    eligible.sort(
+    # A strategy is not "better" merely because it passes absolute thresholds.
+    # Require it to beat the existing production baseline on untouched holdout
+    # return and profit factor, without increasing holdout drawdown.
+    baseline = next(item for item in results if item["strategy"] == "baseline_ensemble")
+    baseline_holdout = baseline["out_of_sample"]
+    superior_alternatives = []
+    for item in eligible:
+        if item["strategy"] == "baseline_ensemble":
+            continue
+        holdout = item["out_of_sample"]
+        beats_baseline = (
+            holdout["return_pct"] > baseline_holdout["return_pct"]
+            and holdout["profit_factor"] not in (None, "infinite")
+            and baseline_holdout["profit_factor"] not in (None, "infinite")
+            and holdout["profit_factor"] > baseline_holdout["profit_factor"]
+            and holdout["max_drawdown_pct"] <= baseline_holdout["max_drawdown_pct"]
+        )
+        item["beats_baseline_out_of_sample"] = beats_baseline
+        if beats_baseline:
+            superior_alternatives.append(item)
+
+    superior_alternatives.sort(
         key=lambda item: (
+            item["out_of_sample"]["return_pct"],
+            item["out_of_sample"]["profit_factor"],
+            -item["out_of_sample"]["max_drawdown_pct"],
             item["positive_walk_forward_folds"],
-            sum(
-                f["profit_factor"] for f in item["walk_forward_folds"]
-                if f["profit_factor"] not in (None, "infinite")
-            ) / max(1, len(item["walk_forward_folds"])),
-            sum(f["expectancy_per_trade"] for f in item["walk_forward_folds"])
-            / max(1, len(item["walk_forward_folds"])),
-            -max(f["max_drawdown_pct"] for f in item["walk_forward_folds"]),
         ), reverse=True
+    )
+    baseline_eligible = any(
+        item["strategy"] == "baseline_ensemble" for item in eligible
+    )
+    selected_winner = (
+        superior_alternatives[0]["strategy"] if superior_alternatives
+        else ("baseline_ensemble" if baseline_eligible else None)
     )
     return {
         "symbol": symbol, "timeframe": timeframe,
@@ -270,8 +294,10 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
             "commission_per_side": commission_bps,
         },
         "strategies": results,
-        "candidate_winner": eligible[0]["strategy"] if eligible else None,
-        "winner_rule": "At least 30 trades with positive expectancy and profit factor above 1 in both training and untouched holdout, plus at least 30 walk-forward trades and two chronological folds with 10+ trades, positive expectancy and profit factor above 1 after costs.",
+        "candidate_winner": selected_winner,
+        "baseline_strategy": "baseline_ensemble",
+        "superior_alternatives": [item["strategy"] for item in superior_alternatives],
+        "winner_rule": "At least 30 trades with positive expectancy and profit factor above 1 in both training and untouched holdout, plus at least 30 walk-forward trades and two chronological folds with 10+ trades, positive expectancy and profit factor above 1 after costs. A replacement must also beat baseline holdout return and profit factor without increasing holdout drawdown.",
         "research_only": True,
         "live_engine_changed": False,
     }
