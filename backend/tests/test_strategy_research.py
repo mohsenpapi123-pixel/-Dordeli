@@ -36,6 +36,8 @@ def test_research_compares_predeclared_strategies_and_keeps_live_engine_unchange
         "spread": 2, "slippage_per_side": 1, "commission_per_side": 1
     }
     assert result["candidate_winner"] is None or result["candidate_winner"] in STRATEGIES
+    assert result["baseline_strategy"] == "baseline_ensemble"
+    assert result["candidate_winner"] is None or result["candidate_winner"] == "baseline_ensemble" or result["candidate_winner"] in result["superior_alternatives"]
 
 
 def test_research_refuses_short_history():
