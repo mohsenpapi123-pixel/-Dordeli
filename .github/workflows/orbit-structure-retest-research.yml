@@ -1,0 +1,48 @@
+name: ORBIT Structure-Retest Live Validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mtf-backtest-stage-8
+    paths:
+      - "backend/app/strategy_research.py"
+      - "backend/scripts/run_orbit_structure_retest_research.py"
+      - "backend/app/backtest.py"
+      - "backend/app/market_data.py"
+      - ".github/workflows/orbit-structure-retest-research.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-osr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      MARKET_DATA_MODE: live
+      TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/mtf-backtest-stage-8
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+      - name: Validate OSR against baseline on live historical data
+        run: python scripts/run_orbit_structure_retest_research.py
+      - name: Upload OSR research report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-structure-retest-live-validation
+          path: backend/orbit-structure-retest-research.json
+          if-no-files-found: warn
+          retention-days: 30
