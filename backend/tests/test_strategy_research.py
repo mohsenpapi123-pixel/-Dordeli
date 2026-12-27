@@ -42,3 +42,14 @@ def test_research_refuses_short_history():
     import pytest
     with pytest.raises(ValueError, match="500 real candles"):
         compare_strategies("EURUSD", "1h", candles(499))
+
+
+
+def test_candidate_requires_repeatable_walk_forward_results():
+    result = compare_strategies("EURUSD", "1h", candles(1220))
+    assert all("walk_forward_folds" in item for item in result["strategies"])
+    assert all(len(item["walk_forward_folds"]) == 2 for item in result["strategies"])
+    if result["candidate_winner"] is not None:
+        winner = next(x for x in result["strategies"] if x["strategy"] == result["candidate_winner"])
+        assert winner["positive_walk_forward_folds"] >= 2
+        assert sum(x["total_trades"] for x in winner["walk_forward_folds"]) >= 30
