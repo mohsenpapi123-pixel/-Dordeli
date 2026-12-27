@@ -1017,7 +1017,7 @@ fun OrbitApp() {
                                                 onSelectCandle = {},
                                                 trendLines = detailChartStructure.trendLines,
                                                 liquidityLevels = detailChartStructure.liquidityPrices,
-                                                zones = detailChartStructure.fairValueGapZones,
+                                                zones = detailChartStructure.fairValueGapZones + detailChartStructure.supplyDemandZones,
                                                 supportLevel = detailChartStructure.support,
                                                 resistanceLevel = detailChartStructure.resistance
                                             )
@@ -2574,14 +2574,20 @@ fun OrbitApp() {
                                     color = TextMuted, fontSize = 10.sp)
                             } else {
                             if (chartCandles.isNotEmpty()) {
+                                val liveChartStructure = remember(chartCandles) { detectChartStructure(chartCandles) }
                                 CandleChart(
                                     candles = chartCandles,
-                                    levels = chartLevels,
+                                    levels = (chartLevels + liveChartStructure.levels).distinct(),
                                     signal = signal,
                                     interactionMode = chartInteractionMode,
                                     selectedCandleIndex = selectedCandleIndex,
                                     onAddLevel = { level -> chartLevels = chartLevels + level },
-                                    onSelectCandle = { index -> selectedCandleIndex = index }
+                                    onSelectCandle = { index -> selectedCandleIndex = index },
+                                    trendLines = liveChartStructure.trendLines,
+                                    liquidityLevels = liveChartStructure.liquidityPrices,
+                                    zones = liveChartStructure.fairValueGapZones + liveChartStructure.supplyDemandZones,
+                                    supportLevel = liveChartStructure.support,
+                                    resistanceLevel = liveChartStructure.resistance
                                 )
                                 signal?.let { analysis ->
                                     Text("نقشه تحلیل روی نمودار", color = Mint, fontWeight = FontWeight.Bold)
@@ -2752,7 +2758,7 @@ fun OrbitApp() {
                                         onSelectCandle = { selectedCandleIndex = it },
                                         trendLines = chartTrendLines + technicalStructure.trendLines,
                                         liquidityLevels = technicalStructure.liquidityPrices,
-                                        zones = technicalStructure.fairValueGapZones,
+                                        zones = technicalStructure.fairValueGapZones + technicalStructure.supplyDemandZones,
                                         supportLevel = technicalStructure.support,
                                         resistanceLevel = technicalStructure.resistance,
                                         onAddTrendPoint = { index, price ->
@@ -3131,7 +3137,7 @@ fun OrbitApp() {
                                                 onSelectCandle = {},
                                                 trendLines = chartStructure.trendLines,
                                                 liquidityLevels = chartStructure.liquidityPrices,
-                                                zones = chartStructure.fairValueGapZones,
+                                                zones = chartStructure.fairValueGapZones + chartStructure.supplyDemandZones,
                                                 supportLevel = chartStructure.support,
                                                 resistanceLevel = chartStructure.resistance
                                             )
@@ -3780,7 +3786,7 @@ private data class ChartZone(
     val label: String
 )
 
-private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList(), val fairValueGapZones: List<ChartZone> = emptyList())
+private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList(), val fairValueGapZones: List<ChartZone> = emptyList(), supplyDemandZones: List<ChartZone> = emptyList())
 
 private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (candles.size < 12) return ChartStructure()
@@ -3979,6 +3985,50 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     addLiquidityCluster(highs, "نقدینگی احتمالی بالای سقف‌ها")
     addLiquidityCluster(lows, "نقدینگی احتمالی زیر کف‌ها")
 
+    // Supply/demand candidates: compact 1–3 candle base followed by a
+    // strong displacement candle. Zones remain active until a later close
+    // invalidates the far edge; this is candle-derived, not order-book data.
+    val supplyDemandZones = mutableListOf<ChartZone>()
+    val recentStart = (candles.size - 60).coerceAtLeast(13)
+    for (impulseIndex in recentStart until candles.size) {
+        val impulse = candles[impulseIndex]
+        val open = impulse.optDouble("open", Double.NaN)
+        val close = impulse.optDouble("close", Double.NaN)
+        val high = impulse.optDouble("high", Double.NaN)
+        val low = impulse.optDouble("low", Double.NaN)
+        val impulseRange = high - low
+        val body = kotlin.math.abs(close - open)
+        if (!open.isFinite() || !close.isFinite() || !high.isFinite() || !low.isFinite() ||
+            impulseRange <= 0.0 || body <= 0.0) continue
+        val priorBodies = candles.subList((impulseIndex - 12).coerceAtLeast(0), impulseIndex)
+            .map { kotlin.math.abs(it.optDouble("close", Double.NaN) - it.optDouble("open", Double.NaN)) }
+            .filter { it.isFinite() && it > 0.0 }
+        if (priorBodies.size < 8 || body < priorBodies.average() * 1.25) continue
+        val bullishImpulse = close > open && (high - close) / impulseRange <= 0.25
+        val bearishImpulse = close < open && (close - low) / impulseRange <= 0.25
+        if (!bullishImpulse && !bearishImpulse) continue
+        for (baseCount in 1..3) {
+            val baseStart = impulseIndex - baseCount
+            if (baseStart < 0) continue
+            val base = candles.subList(baseStart, impulseIndex)
+            val baseHigh = base.maxOfOrNull { it.optDouble("high", Double.NaN) } ?: Double.NaN
+            val baseLow = base.minOfOrNull { it.optDouble("low", Double.NaN) } ?: Double.NaN
+            val baseRange = baseHigh - baseLow
+            if (!baseRange.isFinite() || baseRange <= 0.0 || baseRange > impulseRange * 0.85) continue
+            val lower = baseLow
+            val upper = baseHigh
+            val later = candles.drop(impulseIndex + 1)
+            val invalidated = if (bullishImpulse) later.any { it.optDouble("close", Double.NaN) < lower }
+                              else later.any { it.optDouble("close", Double.NaN) > upper }
+            val stillRelevant = if (bullishImpulse) lastClose > upper else lastClose < lower
+            if (!invalidated && stillRelevant) {
+                val label = if (bullishImpulse) "تقاضا" else "عرضه"
+                supplyDemandZones.add(ChartZone(baseStart, candles.lastIndex, lower, upper, bullishImpulse, label))
+                break
+            }
+        }
+    }
+
     // Three-candle Fair Value Gaps; show only the most recent unfilled zones.
     val fairValueGaps = mutableListOf<String>()
     val fairValueGapZones = mutableListOf<ChartZone>()
@@ -4013,7 +4063,8 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
 
     return ChartStructure(levels.distinct(), lines, labels, support?.price, resistance?.price,
         liquidityZones.distinct().takeLast(4), fairValueGaps.takeLast(3), marketPressure, liquidityPrices.distinct().takeLast(6),
-        fairValueGapZones = fairValueGapZones.takeLast(3))
+        fairValueGapZones = fairValueGapZones.takeLast(3),
+        supplyDemandZones = supplyDemandZones.distinctBy { "${it.startIndex}:${it.bullish}" }.takeLast(3))
 }
 private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
 
