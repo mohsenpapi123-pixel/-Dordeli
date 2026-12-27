@@ -3,7 +3,10 @@
 This is research-only: it does not change or call the production signal endpoint.
 """
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.market_data import get_candles, provider_for, MarketDataUnavailable
 from app.strategy_research import compare_strategies
