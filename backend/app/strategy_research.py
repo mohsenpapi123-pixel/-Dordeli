@@ -162,9 +162,14 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
             eligible.append(item)
     eligible.sort(
         key=lambda item: (
-            item["out_of_sample"]["profit_factor"],
-            item["out_of_sample"]["expectancy_per_trade"],
-            -item["out_of_sample"]["max_drawdown_pct"],
+            item["positive_walk_forward_folds"],
+            sum(
+                f["profit_factor"] for f in item["walk_forward_folds"]
+                if f["profit_factor"] not in (None, "infinite")
+            ) / max(1, len(item["walk_forward_folds"])),
+            sum(f["expectancy_per_trade"] for f in item["walk_forward_folds"])
+            / max(1, len(item["walk_forward_folds"])),
+            -max(f["max_drawdown_pct"] for f in item["walk_forward_folds"]),
         ), reverse=True
     )
     return {
