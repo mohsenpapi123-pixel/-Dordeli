@@ -2910,7 +2910,17 @@ fun OrbitApp() {
                                                     color = TextMuted, fontSize = 10.sp)
                                             }
                                         } else {
-                                            Text("کندل‌های نمودار هنوز دریافت نشده‌اند: $chartStatus", color = Warning, fontSize = 11.sp)
+                                            Text("نمودار هنوز بارگذاری نشده است.", color = Warning, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("وضعیت دریافت: $chartStatus", color = TextMuted, fontSize = 10.sp)
+                                            Button(
+                                                onClick = {
+                                                    chartStatus = "در حال تلاش مجدد برای دریافت کندل‌ها…"
+                                                    refreshSignal()
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text("بارگذاری دوباره نمودار")
+                                            }
                                         }
                                     }
                                 }
