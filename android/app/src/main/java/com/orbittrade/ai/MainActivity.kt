@@ -2523,7 +2523,7 @@ fun OrbitApp() {
                                         FilterChip(selected = chartInteractionMode == "trendline", onClick = { chartInteractionMode = "trendline"; pendingTrendPoint = null }, label = { Text("خط روند") })
                                     }
                                     CandleChart(
-                                        candles = chartCandles, levels = chartLevels, signal = null,
+                                        candles = chartCandles, levels = chartLevels, signal = signal,
                                         interactionMode = chartInteractionMode, selectedCandleIndex = selectedCandleIndex,
                                         onAddLevel = { chartLevels = chartLevels + it },
                                         onSelectCandle = { selectedCandleIndex = it },
