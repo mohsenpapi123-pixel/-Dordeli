@@ -36,11 +36,16 @@ def test_groq_explains_facts_without_changing_signal(monkeypatch):
             assert url == "https://api.groq.com/openai/v1/chat/completions"
             assert headers["Authorization"] == "Bearer test-secret"
             assert "'probability_up_pct': 63" in json["messages"][1]["content"]
+            assert "'stop_loss': 1.08" in json["messages"][1]["content"]
+            assert "'take_profit_1': 1.12" in json["messages"][1]["content"]
+            system_prompt = json["messages"][0]["content"]
+            assert "entire explanation in natural Persian" in system_prompt
             return FakeResponse()
 
     monkeypatch.setattr(ai_explanation.httpx, "AsyncClient", FakeClient)
     result = asyncio.run(ai_explanation.explain_signal({
         "action": "buy", "probability_up_pct": 63, "probability_down_pct": 37,
+        "entry": 1.10, "stop_loss": 1.08, "take_profit_1": 1.12,
         "signal_eligible": True, "freshness_status": "recent",
     }))
     assert result["status"] == "available"
