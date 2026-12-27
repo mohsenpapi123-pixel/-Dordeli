@@ -280,3 +280,34 @@ def test_signal_evaluator_never_receives_the_next_or_future_candle():
     assert observed_origins[0] == candles[199].timestamp
     assert observed_origins[-1] == candles[-2].timestamp
 
+
+
+def test_backtest_scales_out_half_at_tp1_and_closes_remainder_at_tp2():
+    def mutate(index, row):
+        if index == 201:
+            row.update(open=100.0, high=101.2, low=99.8, close=101.0)
+        elif index == 202:
+            row.update(open=101.0, high=102.2, low=100.8, close=102.0)
+
+    calls = {"count": 0}
+
+    def staged_signal(symbol, timeframe, history):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return SimpleNamespace(
+                action="buy", entry=100.0, stop_loss=99.0,
+                take_profit_1=101.0, take_profit_2=102.0, score=80,
+            )
+        return SimpleNamespace(action="hold", entry=100.0, stop_loss=None, score=0)
+
+    result = run_backtest(
+        "EURUSD", "1m", make_candles(mutate=mutate),
+        spread_bps=0, slippage_bps=0, commission_bps=0,
+        signal_fn=staged_signal,
+    )
+
+    assert result["total_trades"] == 2
+    assert [trade["exit_reason"] for trade in result["trades"]] == ["target_1", "target"]
+    assert [trade["quantity"] for trade in result["trades"]] == pytest.approx([25.0, 25.0])
+    assert [trade["exit"] for trade in result["trades"]] == [101.0, 102.0]
+    assert result["net_pnl"] == pytest.approx(75.0)
