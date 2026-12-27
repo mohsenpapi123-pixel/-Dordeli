@@ -13,14 +13,12 @@ from app.strategy_research import compare_strategies
 
 MARKET_DATA_MODE = "live"
 CASES = [
-    ("BTCUSDT", "1h"),
-    ("BTCUSDT", "4h"),
-    ("EURUSD", "1h"),
-    ("EURUSD", "4h"),
-    ("XAUUSD", "1h"),
-    ("USOIL", "1h"),
-    ("US30", "1h"),
-    ("NAS100", "1h"),
+    ("BTCUSDT", "5m"),
+    ("EURUSD", "5m"),
+    ("XAUUSD", "5m"),
+    ("USOIL", "5m"),
+    ("US30", "5m"),
+    ("NAS100", "5m"),
 ]
 
 results = []
@@ -28,7 +26,7 @@ failures = []
 for symbol, timeframe in CASES:
     try:
         provider = provider_for(symbol)
-        limit = 500 if provider == "YAHOO_FINANCE_FUTURES_PROXY" else 5000
+        limit = 5000
         candles = get_candles(symbol, timeframe, limit)
         report = compare_strategies(
             symbol,
