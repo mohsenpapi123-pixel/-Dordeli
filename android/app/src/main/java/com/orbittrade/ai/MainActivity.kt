@@ -4428,6 +4428,7 @@ private fun CandleChart(
     val maxPrice = (allPrices.maxOrNull() ?: 1.0)
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
 
+    val axisGutterPx = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     Canvas(
         modifier = Modifier.fillMaxWidth().height(330.dp)
             .clip(RoundedCornerShape(14.dp))
@@ -4436,7 +4437,7 @@ private fun CandleChart(
                 detectTapGestures { tap ->
                     val priceFraction = (tap.y / size.height.toFloat()).coerceIn(0f, 1f).toDouble()
                     val tappedPrice = maxPrice - priceFraction * range
-                    val candleFraction = (tap.x / size.width.toFloat()).coerceIn(0f, 0.9999f)
+                    val candleFraction = (tap.x / (size.width.toFloat() - axisGutterPx).coerceAtLeast(size.width.toFloat() * 0.72f)).coerceIn(0f, 0.9999f)
                     val candleIndex = (candleFraction * candles.size).toInt().coerceIn(0, candles.lastIndex)
                     when (interactionMode) {
                         "draw" -> onAddLevel(tappedPrice)
@@ -4446,14 +4447,15 @@ private fun CandleChart(
                 }
             }
     ) {
-        val step = size.width / candles.size.coerceAtLeast(1)
+        val plotWidth = (size.width - axisGutterPx).coerceAtLeast(size.width * 0.72f)
+        val step = plotWidth / candles.size.coerceAtLeast(1)
         val bodyWidth = (step * 0.58f).coerceAtLeast(2f)
         repeat(5) { index ->
             val yGrid = size.height * index / 4f
-            drawLine(Color(0xFF214268), Offset(0f, yGrid), Offset(size.width, yGrid), 1f)
+            drawLine(Color(0xFF214268), Offset(0f, yGrid), Offset(plotWidth, yGrid), 1f)
         }
         repeat(7) { index ->
-            val xGrid = size.width * index / 6f
+            val xGrid = plotWidth * index / 6f
             drawLine(Color(0xFF1C3C60), Offset(xGrid, 0f), Offset(xGrid, size.height), 1f)
         }
         selectedCandleIndex?.takeIf { it in candles.indices }?.let { index ->
@@ -4467,6 +4469,18 @@ private fun CandleChart(
         fun y(price: Double): Float {
             val normalized = ((price - minPrice) / range).coerceIn(0.0, 1.0)
             return (size.height.toDouble() * (1.0 - normalized)).toFloat()
+        }
+        val axisPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(190, 211, 231)
+            textSize = 23f
+            textAlign = android.graphics.Paint.Align.LEFT
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL)
+        }
+        repeat(5) { index ->
+            val price = maxPrice - range * index / 4.0
+            val label = String.format(java.util.Locale.US, "%.5f", price).trimEnd('0').trimEnd('.')
+            val baseline = (size.height * index / 4f + 8f).coerceIn(16f, size.height - 3f)
+            drawContext.canvas.nativeCanvas.drawText(label, plotWidth + 5f, baseline, axisPaint)
         }
 
         // Auto Fibonacci retracements from the latest confirmed swing leg.
@@ -4539,21 +4553,21 @@ private fun CandleChart(
         }
         levels.forEach { level ->
             val lineY = y(level)
-            drawLine(Warning, Offset(0f, lineY), Offset(size.width, lineY),
+            drawLine(Warning, Offset(0f, lineY), Offset(plotWidth, lineY),
                 strokeWidth = 2f)
         }
         supportLevel?.takeIf { it.isFinite() && it > 0.0 }?.let { level ->
             val lineY = y(level)
-            drawLine(Color(0xFF35D6B0), Offset(0f, lineY), Offset(size.width, lineY), strokeWidth = 2.4f)
+            drawLine(Color(0xFF35D6B0), Offset(0f, lineY), Offset(plotWidth, lineY), strokeWidth = 2.4f)
         }
         resistanceLevel?.takeIf { it.isFinite() && it > 0.0 }?.let { level ->
             val lineY = y(level)
-            drawLine(Color(0xFFFF9A62), Offset(0f, lineY), Offset(size.width, lineY), strokeWidth = 2.4f)
+            drawLine(Color(0xFFFF9A62), Offset(0f, lineY), Offset(plotWidth, lineY), strokeWidth = 2.4f)
         }
         // Liquidity is inferred from repeated confirmed swing pivots, not live order-book data.
         liquidityLevels.forEach { level ->
             val lineY = y(level)
-            drawLine(Color(0xFFB58CFF), Offset(0f, lineY), Offset(size.width, lineY),
+            drawLine(Color(0xFFB58CFF), Offset(0f, lineY), Offset(plotWidth, lineY),
                 strokeWidth = 1.8f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(9f, 6f)))
         }
         trendLines.forEach { line ->
@@ -4577,7 +4591,7 @@ private fun CandleChart(
                     val price = analysis.optDouble(field)
                     if (price.isFinite() && price > 0.0) {
                         val lineY = y(price)
-                        drawLine(color, Offset(0f, lineY), Offset(size.width, lineY),
+                        drawLine(color, Offset(0f, lineY), Offset(plotWidth, lineY),
                             strokeWidth = width)
                     }
                 }
@@ -4588,7 +4602,7 @@ private fun CandleChart(
             val closeY = y(candles[index].optDouble("close"))
             drawLine(Color(0xFF8BDFFF), Offset(candleX, 0f), Offset(candleX, size.height),
                 strokeWidth = 1.4f)
-            drawLine(Color(0xFF8BDFFF), Offset(0f, closeY), Offset(size.width, closeY),
+            drawLine(Color(0xFF8BDFFF), Offset(0f, closeY), Offset(plotWidth, closeY),
                 strokeWidth = 1.2f)
             drawCircle(Color(0xFF8BDFFF), radius = 4.5f, center = Offset(candleX, closeY))
             drawCircle(Color(0xFF8BDFFF).copy(alpha = 0.22f), radius = 9f, center = Offset(candleX, closeY))
