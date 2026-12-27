@@ -315,6 +315,22 @@ fun OrbitApp() {
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+
+    var watchlistSymbols by remember {
+        mutableStateOf(context.getSharedPreferences("orbit_watchlist", android.content.Context.MODE_PRIVATE)
+            .getStringSet("symbols", emptySet()).orEmpty().toSet())
+    }
+    var watchlistQuotes by remember { mutableStateOf<Map<String, JSONObject>>(emptyMap()) }
+    var watchlistStatus by remember { mutableStateOf("برای دریافت قیمت‌ها در حال اتصال…") }
+
+    fun persistWatchlist(next: Set<String>) {
+        watchlistSymbols = next
+        context.getSharedPreferences("orbit_watchlist", android.content.Context.MODE_PRIVATE)
+            .edit().putStringSet("symbols", next.toSet()).apply()
+    }
+    fun toggleWatchlist(symbol: String) {
+        persistWatchlist(if (symbol in watchlistSymbols) watchlistSymbols - symbol else watchlistSymbols + symbol)
+    }
     val filteredMarkets = marketItems.filter { instrument ->
         val query = marketSearch.trim().lowercase()
         val marketMatches = marketFilter == "ALL" ||
@@ -643,6 +659,32 @@ fun OrbitApp() {
         refreshMarkets()
     }
 
+    LaunchedEffect(selectedTab, watchlistSymbols) {
+        if (selectedTab == "watchlist") {
+            if (watchlistSymbols.isEmpty()) {
+                watchlistStatus = "هنوز نمادی به واچ‌لیست اضافه نکرده‌ای."
+            }
+            while (true) {
+                val symbols = watchlistSymbols.toList()
+                if (symbols.isNotEmpty()) {
+                    watchlistStatus = "در حال به‌روزرسانی قیمت‌ها…"
+                    val quotes = withContext(Dispatchers.IO) {
+                        symbols.associateWith { symbol ->
+                            runCatching { Api.marketStatus(symbol, "1m") }.getOrNull()
+                        }
+                    }
+                    watchlistQuotes = quotes.filterValues { it != null }.mapValues { it.value!! }
+                    watchlistStatus = if (watchlistQuotes.isEmpty()) {
+                        "قیمت زنده فعلاً دریافت نشد؛ منبع داده را بررسی کن."
+                    } else {
+                        "آخرین دریافت قیمت‌ها • به‌روزرسانی خودکار هر ۱۵ ثانیه"
+                    }
+                }
+                delay(15_000)
+            }
+        }
+    }
+
     LaunchedEffect(selectedTab) {
         if (selectedTab == "accounts" || selectedTab == "signals") {
             while (true) {
@@ -687,6 +729,7 @@ fun OrbitApp() {
         "signals" -> "خانه و تحلیل بازار"
         "analysis_detail" -> "تحلیل نماد $selected"
         "markets" -> "بازارهای جهانی"
+        "watchlist" -> "واچ‌لیست قیمت زنده"
         "technical" -> "تحلیل تکنیکال"
         "reports" -> "گزارش‌های معاملاتی"
         "accounts" -> "حساب‌های من"
@@ -1815,11 +1858,84 @@ fun OrbitApp() {
                             fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 4.dp)
                         )
+                        TextButton(onClick = { toggleWatchlist(instrumentSymbol) }) {
+                            Text(if (instrumentSymbol in watchlistSymbols) "★ حذف از واچ‌لیست" else "☆ افزودن به واچ‌لیست",
+                                color = if (instrumentSymbol in watchlistSymbols) AccentCyan else Mint,
+                                fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     }
                 }
                 }
 
+                if (selectedTab == "watchlist") {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1D34)),
+                            shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("LIVE WATCHLIST", color = AccentCyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("واچ‌لیست من", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("قیمت آخرین دریافت‌شده از منبع بازار • فقط مشاهده، بدون اجرای معامله",
+                                    color = Color(0xFFB8D7F5), fontSize = 10.sp)
+                                Text(watchlistStatus, color = TextMuted, fontSize = 10.sp)
+                                Text("به‌روزرسانی خودکار هر ۱۵ ثانیه هنگام باز بودن این صفحه",
+                                    color = AccentCyan, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    if (watchlistSymbols.isEmpty()) {
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("واچ‌لیست خالی است", color = TextMain, fontWeight = FontWeight.Bold)
+                                    Text("از بخش «بازارها» کنار هر نماد، افزودن به واچ‌لیست را بزن.",
+                                        color = TextMuted, fontSize = 11.sp)
+                                    Button(onClick = { selectedTab = "markets"; refreshMarkets() }) { Text("رفتن به بازارها") }
+                                }
+                            }
+                        }
+                    } else {
+                        items(watchlistSymbols.toList().sorted(), key = { it }) { symbol ->
+                            val quote = watchlistQuotes[symbol]
+                            val price = quote?.optDouble("last_price", Double.NaN) ?: Double.NaN
+                            val fresh = quote?.optString("freshness_status").orEmpty()
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                                shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth().padding(13.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(symbol, color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                        Text(quote?.optString("source_label")?.takeIf { it.isNotBlank() }
+                                            ?: "در انتظار دریافت منبع قیمت", color = TextMuted, fontSize = 9.sp)
+                                        Text(when (fresh) {
+                                            "recent" -> "داده نسبتاً تازه"
+                                            "old" -> "قیمت قدیمی؛ زنده محسوب نمی‌شود"
+                                            "demo" -> "داده آزمایشی؛ قیمت زنده نیست"
+                                            else -> "قیمت هنوز دریافت نشده"
+                                        }, color = when (fresh) {
+                                            "recent" -> Mint
+                                            "old", "demo" -> Warning
+                                            else -> TextMuted
+                                        }, fontSize = 9.sp)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(if (price.isFinite() && price > 0.0)
+                                            "%.5f".format(java.util.Locale.US, price) else "—",
+                                            color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                        TextButton(onClick = {
+                                            selected = symbol
+                                            selectedTab = "analysis_detail"
+                                            refreshSignal()
+                                        }) { Text("تحلیل") }
+                                        TextButton(onClick = { toggleWatchlist(symbol) }) {
+                                            Text("حذف", color = Warning, fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (selectedTab == "more") {
                     item {
                         Card(
@@ -3539,6 +3655,7 @@ fun OrbitApp() {
                 val destinations = listOf(
                     "signals" to ("خانه" to "⌂"),
                     "markets" to ("بازارها" to "◫"),
+                    "watchlist" to ("واچ‌لیست" to "☆"),
                     "reports" to ("گزارش‌ها" to "▤"),
                     "more" to ("بیشتر" to "⋯")
                 )
