@@ -122,7 +122,11 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
             # a new one because there is no subsequent candle for a realistic fill.
             if index >= len(candles) - 1:
                 continue
-            signal = evaluator(symbol, timeframe, candles[:index + 1])
+            # A rolling 1,000-bar context preserves ample warm-up for EMA200
+            # while avoiding quadratic list-copy and indicator work on long histories.
+            # The simulator still evaluates every bar in chronological order.
+            history_start = max(0, index + 1 - 1000)
+            signal = evaluator(symbol, timeframe, candles[history_start:index + 1])
             if signal.action not in ("buy", "sell") or signal.stop_loss is None:
                 continue
             side = 1 if signal.action == "buy" else -1
