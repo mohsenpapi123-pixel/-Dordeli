@@ -4487,7 +4487,7 @@ private fun CandleChart(
         fibonacciLevels.forEach { fib ->
             if (fib.startIndex in candles.indices && fib.endIndex in candles.indices && fib.price.isFinite()) {
                 val fy = y(fib.price)
-                drawLine(Color(0xFFFFD166).copy(alpha = 0.72f), Offset(0f, fy), Offset(size.width, fy), strokeWidth = 1.2f)
+                drawLine(Color(0xFFFFD166).copy(alpha = 0.72f), Offset(0f, fy), Offset(plotWidth, fy), strokeWidth = 1.2f)
                 val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     color = android.graphics.Color.rgb(255, 209, 102)
                     textSize = 25f
@@ -4497,7 +4497,7 @@ private fun CandleChart(
                 val priceLabel = String.format(java.util.Locale.US, "%.5f", fib.price).trimEnd('0').trimEnd('.')
                 drawContext.canvas.nativeCanvas.drawText(
                     "${(fib.ratio * 100).toInt()}%  $priceLabel",
-                    size.width - 8f,
+                    plotWidth - 8f,
                     (fy - 5f).coerceAtLeast(18f),
                     labelPaint
                 )
@@ -4593,6 +4593,20 @@ private fun CandleChart(
                         val lineY = y(price)
                         drawLine(color, Offset(0f, lineY), Offset(plotWidth, lineY),
                             strokeWidth = width)
+                        val shortLabel = when (field) {
+                            "entry" -> "E"
+                            "stop_loss" -> "SL"
+                            "take_profit_1" -> "TP1"
+                            else -> "TP2"
+                        }
+                        val tagPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            this.color = color.toArgb()
+                            textSize = 22f
+                            textAlign = android.graphics.Paint.Align.LEFT
+                            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                        }
+                        val labelY = lineY.coerceIn(18f, size.height - 4f)
+                        drawContext.canvas.nativeCanvas.drawText(shortLabel, plotWidth + 5f, labelY, tagPaint)
                     }
                 }
             }
