@@ -1445,6 +1445,47 @@ fun OrbitApp() {
                         }
                     }
                 }
+                if (selectedTab == "signals" && signal != null) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel),
+                            shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("اطلاعات روند", color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                    Text(if (trendBusy) "در حال محاسبه…" else "زنده", color = TextMuted, fontSize = 9.sp)
+                                }
+                                val items = trendData?.optJSONArray("items")
+                                if (items != null) {
+                                    for (index in 0 until items.length()) {
+                                        val item = items.optJSONObject(index) ?: continue
+                                        val direction = item.optString("direction")
+                                        val color = when (direction) {
+                                            "bullish" -> Mint
+                                            "bearish" -> Color(0xFFFF7185)
+                                            "ranging" -> Warning
+                                            else -> TextMuted
+                                        }
+                                        Row(Modifier.fillMaxWidth().background(Color(0xFF10243D), RoundedCornerShape(9.dp)).padding(10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text(item.optString("label", item.optString("timeframe")), color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(item.optString("direction_fa", "نامشخص"), color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Text("تشخیص با EMA20/50، شیب میانگین و ADX؛ فقط کندل‌های بسته‌شده.", color = TextMuted, fontSize = 9.sp)
+                                } else {
+                                    Text(if (trendBusy) "در حال دریافت روند تایم‌فریم‌ها…" else trendError ?: "اطلاعات روند در دسترس نیست.", color = if (trendBusy) TextMuted else Warning, fontSize = 10.sp)
+                                }
+                                OutlinedButton(onClick = {
+                                    trendData = null
+                                    trendLoadedSymbol = ""
+                                    refreshSignal()
+                                }, modifier = Modifier.fillMaxWidth(), enabled = !trendBusy) {
+                                    Text("به‌روزرسانی اطلاعات روند")
+                                }
+                            }
+                        }
+                    }
+                }
                 if (selectedTab == "settings") {
                 item {
                     Card(
