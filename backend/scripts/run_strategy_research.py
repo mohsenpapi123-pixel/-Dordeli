@@ -105,10 +105,12 @@ for symbol, timeframe in CASES:
                 item["strategy"]: item["out_of_sample"]
                 for item in report["strategies"]
             },
-        }, ensure_ascii=False))
+        }, ensure_ascii=False), flush=True)
+        save_checkpoint()
     except Exception as exc:
         failures.append({"symbol": symbol, "timeframe": timeframe, "error": str(exc)})
-        print(json.dumps(failures[-1], ensure_ascii=False), flush=True)\n        save_checkpoint()
+        print(json.dumps(failures[-1], ensure_ascii=False), flush=True)
+        save_checkpoint()
 
 payload = {
     "research_only": True,
