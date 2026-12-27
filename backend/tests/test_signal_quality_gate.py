@@ -144,7 +144,7 @@ def test_provisional_research_strategy_overrides_only_its_validated_market_timef
     monkeypatch.setattr(main, "data_mode", lambda: "live")
     monkeypatch.setattr(
         main, "get_candles",
-        lambda symbol, timeframe, limit: get_demo_candles(symbol, timeframe, limit),
+        lambda symbol, timeframe, limit: get_demo_candles(symbol, timeframe, min(limit, 500)),
     )
     monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness("recent"))
     monkeypatch.setattr(
@@ -196,7 +196,7 @@ def test_research_pair_blocks_baseline_entry_when_selected_strategy_has_no_setup
     monkeypatch.setattr(main, "data_mode", lambda: "live")
     monkeypatch.setattr(
         main, "get_candles",
-        lambda symbol, timeframe, limit: get_demo_candles(symbol, timeframe, limit),
+        lambda symbol, timeframe, limit: get_demo_candles(symbol, timeframe, min(limit, 500)),
     )
     monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness("recent"))
     monkeypatch.setattr(
