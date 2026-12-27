@@ -76,7 +76,7 @@ def test_binance_history_rejects_limits_above_safe_page_cap():
 
 def test_twelve_data_history_requests_up_to_5000_rows(monkeypatch):
     from urllib.parse import urlparse, parse_qs
-    from datetime import datetime, timezone
+    from datetime import datetime, timedelta, timezone
     from app import market_data
 
     monkeypatch.setattr(settings, "market_data_mode", "live")
@@ -87,7 +87,7 @@ def test_twelve_data_history_requests_up_to_5000_rows(monkeypatch):
     def fake_get_json(url):
         captured.update(parse_qs(urlparse(url).query))
         return {"values": [
-            {"datetime": f"2026-01-{(i % 28) + 1:02d} 00:00:00",
+            {"datetime": (datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(hours=i)).strftime("%Y-%m-%d %H:%M:%S"),
              "open": "1.1", "high": "1.2", "low": "1.0", "close": "1.15", "volume": "10"}
             for i in range(5000)
         ]}
@@ -96,4 +96,4 @@ def test_twelve_data_history_requests_up_to_5000_rows(monkeypatch):
     rows = market_data.get_candles("EURUSD", "1h", 5000)
 
     assert captured["outputsize"] == ["5000"]
-    assert len(rows) <= 5000
+    assert len(rows) == 5000
