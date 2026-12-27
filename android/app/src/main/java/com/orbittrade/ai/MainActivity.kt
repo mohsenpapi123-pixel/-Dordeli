@@ -460,7 +460,7 @@ fun OrbitApp() {
                             } else {
                                 "در حال حاضر ورود معتبر تأیید نشده؛ از این خروجی به‌عنوان دستور معامله استفاده نکن."
                             }
-                            val localSummary = "$directionFa. امتیاز تحلیل \${result.optInt("score", 0)} از ۱۰۰ در بازه \${requestedTimeframe.uppercase()}. $entryState دلایل اصلی: $reasonSummary"
+                            val localSummary = "$directionFa. امتیاز تحلیل ${result.optInt("score", 0)} از ۱۰۰ در بازه ${requestedTimeframe.uppercase()}. $entryState دلایل اصلی: $reasonSummary"
                             aiExplanation = groqText ?: localSummary
                             aiExplanationStatus = when (ai?.optString("status")) {
                                 "available" -> ""
