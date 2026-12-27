@@ -909,13 +909,19 @@ fun OrbitApp() {
                                                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                         Text(trend.optString("direction_fa", "نامشخص"), color = trendColor, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                                                         if (trend.optString("status") == "available") {
-                                                            Text("ADX ${trend.optString("adx", "—")}", color = TextMuted, fontSize = 9.sp)
+                                                            Text("ADX ${trend.optString("adx", "—")} • +DI ${trend.optString("plus_di", "—")} • -DI ${trend.optString("minus_di", "—")}", color = TextMuted, fontSize = 9.sp)
+                                                            Text("EMA20 ${trend.optString("ema20", "—")} • EMA50 ${trend.optString("ema50", "—")}", color = TextMuted, fontSize = 8.sp)
+                                                            Text("کندل: ${trend.optString("latest_candle", "—")}", color = TextMuted, fontSize = 8.sp, maxLines = 1)
                                                         } else {
                                                             Text(trend.optString("error", "داده کافی نیست"), color = Warning, fontSize = 8.sp, maxLines = 2)
                                                         }
                                                     }
                                                 }
                                             }
+                                            val bullishFrames = (0 until trendItems.length()).count { trendItems.optJSONObject(it)?.optString("direction") == "bullish" }
+                                            val bearishFrames = (0 until trendItems.length()).count { trendItems.optJSONObject(it)?.optString("direction") == "bearish" }
+                                            val rangingFrames = (0 until trendItems.length()).count { trendItems.optJSONObject(it)?.optString("direction") == "ranging" }
+                                            Text("هم‌جهتی تایم‌فریم‌ها: صعودی $bullishFrames • نزولی $bearishFrames • رنج $rangingFrames", color = AccentCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                             Text("منبع: ${trendData?.optString("provider", "نامشخص")} • فقط داده‌های بسته‌شده", color = TextMuted, fontSize = 9.sp)
                                         } else if (trendBusy) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
