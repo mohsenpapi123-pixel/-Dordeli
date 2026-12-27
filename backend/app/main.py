@@ -230,7 +230,7 @@ def reference_price(symbol: str):
 
 
 @app.get("/api/v1/candles/{symbol}")
-def candles(symbol: str, timeframe: str = "1h", limit: int = Query(200, ge=50, le=500)):
+def candles(symbol: str, timeframe: str = "1h", limit: int = Query(200, ge=50, le=5000)):
     try:
         return get_candles(symbol.upper(), timeframe, limit)
     except ValueError as exc:
@@ -344,7 +344,7 @@ async def signal_explanation(symbol: str, timeframe: str = "1h"):
 def backtest(
     symbol: str,
     timeframe: str = "1h",
-    limit: int = Query(500, ge=220, le=500),
+    limit: int = Query(500, ge=220, le=5000),
     spread_bps: float = Query(2.0, ge=0, le=100),
     slippage_bps: float = Query(1.0, ge=0, le=100),
     commission_bps: float = Query(1.0, ge=0, le=100),
