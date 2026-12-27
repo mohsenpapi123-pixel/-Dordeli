@@ -102,9 +102,41 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
             commission_bps=commission_bps, risk_pct=risk_pct,
             signal_fn=holdout_signal,
         )
+        holdout_length = len(candles) - split
+        fold_count = 3 if holdout_length >= 660 else (2 if holdout_length >= 440 else 1)
+        fold_size = holdout_length // fold_count
+        folds = []
+        if fold_size >= 220:
+            for fold_index in range(fold_count):
+                fold_start_index = split + fold_index * fold_size
+                fold_end_index = split + (fold_index + 1) * fold_size if fold_index < fold_count - 1 else len(candles)
+                fold_start_time = candles[fold_start_index].timestamp
+                fold_history_start = max(0, fold_start_index - 200)
+
+                def fold_signal(sym, tf, history, name=strategy, start=fold_start_time):
+                    if history[-1].timestamp < start:
+                        return SimpleNamespace(action="hold", entry=history[-1].close, stop_loss=None, score=0)
+                    return _strategy_signal(name, sym, tf, history)
+
+                fold_result = run_backtest(
+                    symbol, timeframe, candles[fold_history_start:fold_end_index],
+                    spread_bps=spread_bps, slippage_bps=slippage_bps,
+                    commission_bps=commission_bps, risk_pct=risk_pct,
+                    signal_fn=fold_signal,
+                )
+                folds.append({
+                    "fold": fold_index + 1,
+                    "start": fold_start_time.isoformat(),
+                    "end": candles[fold_end_index - 1].timestamp.isoformat(),
+                    **{k: fold_result[k] for k in (
+                        "total_trades", "return_pct", "win_rate_pct", "profit_factor",
+                        "expectancy_per_trade", "max_drawdown_pct", "average_r_multiple"
+                    )},
+                })
+
         results.append({
             "strategy": strategy,
-            "full_sample": {k: full[k] for k in (
+            "training_sample": {k: full[k] for k in (
                 "total_trades", "return_pct", "win_rate_pct", "profit_factor",
                 "expectancy_per_trade", "max_drawdown_pct", "average_r_multiple"
             )},
@@ -112,17 +144,22 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
                 "total_trades", "return_pct", "win_rate_pct", "profit_factor",
                 "expectancy_per_trade", "max_drawdown_pct", "average_r_multiple"
             )},
+            "walk_forward_folds": folds,
         })
 
-    # Rank only on the chronological holdout, never on the in-sample result.
-    # Require enough trades and positive expectancy; otherwise no winner is named.
-    eligible = [
-        item for item in results
-        if item["out_of_sample"]["total_trades"] >= 30
-        and item["out_of_sample"]["expectancy_per_trade"] > 0
-        and item["out_of_sample"]["profit_factor"] not in (None, "infinite")
-        and item["out_of_sample"]["profit_factor"] > 1.0
-    ]
+    eligible = []
+    for item in results:
+        folds = item["walk_forward_folds"]
+        positive_folds = [
+            fold for fold in folds
+            if fold["total_trades"] >= 10
+            and fold["expectancy_per_trade"] > 0
+            and fold["profit_factor"] not in (None, "infinite")
+            and fold["profit_factor"] > 1.0
+        ]
+        if sum(f["total_trades"] for f in folds) >= 30 and len(positive_folds) >= 2 and len(folds) >= 2:
+            item["positive_walk_forward_folds"] = len(positive_folds)
+            eligible.append(item)
     eligible.sort(
         key=lambda item: (
             item["out_of_sample"]["profit_factor"],
@@ -141,7 +178,7 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
         },
         "strategies": results,
         "candidate_winner": eligible[0]["strategy"] if eligible else None,
-        "winner_rule": "At least 30 out-of-sample trades, positive expectancy and profit factor above 1 after costs.",
+        "winner_rule": "At least 30 walk-forward trades and at least two chronological folds with 10+ trades, positive expectancy and profit factor above 1 after costs.",
         "research_only": True,
         "live_engine_changed": False,
     }
