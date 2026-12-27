@@ -3790,25 +3790,49 @@ private fun EquityCurveChart(values: List<Double>) {
 @Composable
 private fun MultiTimeframeAlignmentPanel(trendData: JSONObject?) {
     val items = trendData?.optJSONArray("items") ?: return
+    val now = Instant.now()
+    val stale = mutableListOf<String>()
     val available = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
-        .filter { it.optString("status") == "available" && it.optString("direction") in setOf("bullish", "bearish", "ranging") }
+        .filter { item ->
+            val direction = item.optString("direction")
+            if (item.optString("status") != "available" ||
+                direction !in setOf("bullish", "bearish", "ranging", "mixed")) return@filter false
+            val timeframe = item.optString("timeframe")
+            val intervalSeconds = when (timeframe) {
+                "1m" -> 60L
+                "5m" -> 300L
+                "15m" -> 900L
+                "30m" -> 1800L
+                "1h" -> 3600L
+                "4h" -> 14400L
+                "1d" -> 86400L
+                else -> 0L
+            }
+            val timestamp = runCatching { Instant.parse(item.optString("latest_candle")) }.getOrNull()
+            val age = timestamp?.let { java.time.Duration.between(it, now).seconds }
+            val fresh = intervalSeconds > 0 && age != null && age >= 0L && age <= intervalSeconds * 3L
+            if (!fresh) stale.add(item.optString("label", timeframe))
+            fresh
+        }
     if (available.isEmpty()) {
-        Text("همگرایی چندتایم‌فریمی: داده معتبر کافی نیست", color = Warning, fontSize = 10.sp)
+        Text("همگرایی چندتایم‌فریمی: داده تازه و معتبر کافی نیست", color = Warning, fontSize = 10.sp)
+        if (stale.isNotEmpty()) Text("داده قدیمی: ${stale.joinToString("، ")}", color = TextMuted, fontSize = 9.sp)
         return
     }
     val bullish = available.count { it.optString("direction") == "bullish" }
     val bearish = available.count { it.optString("direction") == "bearish" }
     val ranging = available.count { it.optString("direction") == "ranging" }
+    val mixed = available.count { it.optString("direction") == "mixed" }
     val directional = bullish + bearish
     val consensus = when {
-        directional == 0 -> "بازار رنج"
-        bullish > bearish -> "تمایل صعودی"
-        bearish > bullish -> "تمایل نزولی"
-        else -> "بدون اجماع"
+        directional == 0 && ranging > 0 && mixed == 0 -> "بازار رنج"
+        bullish > bearish && mixed == 0 -> "تمایل صعودی"
+        bearish > bullish && mixed == 0 -> "تمایل نزولی"
+        else -> "اجماع ضعیف / ترکیبی"
     }
     val consensusColor = when {
-        bullish > bearish -> Mint
-        bearish > bullish -> Color(0xFFFF7185)
+        bullish > bearish && mixed == 0 -> Mint
+        bearish > bullish && mixed == 0 -> Color(0xFFFF7185)
         else -> Warning
     }
     Column(
@@ -3820,7 +3844,7 @@ private fun MultiTimeframeAlignmentPanel(trendData: JSONObject?) {
             Text("همگرایی تایم‌فریم‌ها", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
             Text(consensus, color = consensusColor, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
         }
-        Text("صعودی $bullish  •  نزولی $bearish  •  رنج $ranging  •  معتبر ${available.size} از ${items.length()}",
+        Text("صعودی $bullish  •  نزولی $bearish  •  رنج $ranging  •  ترکیبی $mixed  •  تازه ${available.size} از ${items.length()}",
             color = TextMuted, fontSize = 9.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             available.forEach { item ->
@@ -3837,7 +3861,9 @@ private fun MultiTimeframeAlignmentPanel(trendData: JSONObject?) {
                 )
             }
         }
-        Text("منبع: ${trendData.optString("provider", "نامشخص")} • فقط تایم‌فریم‌های دارای داده معتبر",
+        if (stale.isNotEmpty()) Text("کنار گذاشته‌شده به‌علت کهنگی داده: ${stale.joinToString("، ")}",
+            color = Warning, fontSize = 8.sp)
+        Text("منبع: ${trendData.optString("provider", "نامشخص")} • فقط کندل‌های بسته و تازه",
             color = TextMuted, fontSize = 8.sp)
     }
 }
