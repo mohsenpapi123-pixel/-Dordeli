@@ -221,6 +221,7 @@ object Api {
         get("/api/v1/reference-price/XAUUSD")
     fun mt5Account(): JSONObject =
         get("/api/v1/mt5/account")
+    fun trends(symbol: String): JSONObject = get("/api/v1/trends/$symbol")
     fun signal(symbol: String, timeframe: String = "1h"): JSONObject =
         get("/api/v1/signals/$symbol?timeframe=$timeframe")
     fun signalExplanation(symbol: String, timeframe: String = "1h"): JSONObject =
