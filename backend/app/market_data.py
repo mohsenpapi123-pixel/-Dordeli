@@ -201,18 +201,44 @@ def _get_json(url: str) -> dict | list:
 
 
 def _binance_candles(symbol: str, timeframe: str, limit: int) -> list[Candle]:
-    query = urlencode({"symbol": symbol, "interval": BINANCE_INTERVALS[timeframe], "limit": limit})
-    payload = _get_json(f"https://data-api.binance.vision/api/v3/klines?{query}")
-    if not isinstance(payload, list) or not payload:
-        raise MarketDataUnavailable("Binance returned no candle data.")
+    """Fetch up to 5,000 chronological candles using Binance's 1,000-row page limit."""
+    if not 50 <= limit <= 5000:
+        raise ValueError("Binance history limit must be between 50 and 5000 candles.")
+    endpoint = "https://data-api.binance.vision/api/v3/klines"
+    interval = BINANCE_INTERVALS[timeframe]
+    pages: list[list] = []
+    end_time = None
+    remaining = limit
+    while remaining > 0:
+        page_size = min(1000, remaining)
+        params = {"symbol": symbol, "interval": interval, "limit": page_size}
+        if end_time is not None:
+            params["endTime"] = end_time
+        payload = _get_json(f"{endpoint}?{urlencode(params)}")
+        if not isinstance(payload, list) or not payload:
+            if not pages:
+                raise MarketDataUnavailable("Binance returned no candle data.")
+            break
+        pages.append(payload)
+        remaining -= len(payload)
+        # Binance returns each page oldest-first. Move the next request to just
+        # before this page's first open time to avoid overlap and duplicates.
+        first_open_time = int(payload[0][0])
+        if len(payload) < page_size or first_open_time <= 0:
+            break
+        end_time = first_open_time - 1
+
+    rows = [row for page in reversed(pages) for row in page]
+    unique = {int(row[0]): row for row in rows}
     candles = []
-    for row in payload:
+    for open_time in sorted(unique):
+        row = unique[open_time]
         candles.append(Candle(
-            timestamp=datetime.fromtimestamp(int(row[0]) / 1000, tz=timezone.utc),
+            timestamp=datetime.fromtimestamp(open_time / 1000, tz=timezone.utc),
             open=float(row[1]), high=float(row[2]), low=float(row[3]),
             close=float(row[4]), volume=float(row[5]),
         ))
-    return candles
+    return candles[-limit:]
 
 
 YAHOO_SYMBOLS = {
@@ -457,9 +483,9 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
     market_for(symbol)
     if timeframe not in TIMEFRAME_MINUTES:
         raise ValueError(f"Unsupported timeframe: {timeframe}")
-    if not 50 <= limit <= 500:
-        raise ValueError("limit must be between 50 and 500")
     if settings.market_data_mode == "demo":
+        if not 50 <= limit <= 500:
+            raise ValueError("Demo history limit must be between 50 and 500.")
         return get_demo_candles(symbol, timeframe, limit)
     if settings.market_data_mode == "amarkets_mt5":
         if symbol not in {"XAUUSD", "US30", "NAS100"}:
@@ -471,6 +497,10 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
             raise MarketDataUnavailable(str(exc)) from exc
     if settings.market_data_mode != "live":
         raise MarketDataUnavailable("MARKET_DATA_MODE must be 'demo', 'live' or 'amarkets_mt5'.")
+    provider_id = adapter_for(symbol).provider_id
+    provider_limit = 5000 if provider_id == "BINANCE_PUBLIC" else 500
+    if not 50 <= limit <= provider_limit:
+        raise ValueError(f"{provider_id} history limit must be between 50 and {provider_limit} candles.")
 
     # Serialize cache misses so simultaneous callers share one provider request.
     with _CACHE_LOCK:
