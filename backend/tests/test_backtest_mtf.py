@@ -79,7 +79,12 @@ def test_multitimeframe_backtest_never_uses_an_unclosed_higher_bar(monkeypatch):
     assert report["higher_timeframe"] == "4h"
     assert report["multi_timeframe_filter"] == "enabled"
     assert report["total_trades"] == 1
-    assert report["trades"][0]["exit_reason"] == "target"
+    # TP1 is realized on the touch candle; TP2 is not assumed to execute
+    # in that same candle, so the remaining half is closed at end of data.
+    assert report["trades"][0]["exit_reason"] == "target_1+end_of_data"
+    assert report["trades"][0]["quantity"] == pytest.approx(50.0)
+    assert report["trades"][0]["exit"] == pytest.approx(100.5)
+    assert report["trades"][0]["pnl"] == pytest.approx(25.0)
     assert seen_boundaries
     assert all(higher_close <= signal_close for higher_close, signal_close in seen_boundaries)
 
