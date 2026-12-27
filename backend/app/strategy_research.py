@@ -9,7 +9,16 @@ from .backtest import run_backtest
 from .indicators import adx, atr, ema, rsi
 
 
-STRATEGIES = ("baseline_ensemble", "ema_trend", "rsi_reversion", "channel_breakout", "trend_pullback")
+STRATEGIES = (
+    "baseline_ensemble",
+    "ema_trend",
+    "rsi_reversion",
+    "channel_breakout",
+    "trend_pullback",
+    "ema_macd_pullback",
+    "bollinger_rsi_reentry",
+    "donchian_atr_breakout",
+)
 
 
 def _strategy_signal(strategy, symbol, timeframe, history):
@@ -63,6 +72,51 @@ def _strategy_signal(strategy, symbol, timeframe, history):
                 side, score = 1, 75
             elif bearish and previous_rsi > 55 >= current_rsi and price < fast and price < prior_low:
                 side, score = -1, 75
+    elif strategy == "ema_macd_pullback":
+        # Enter on a close reclaiming EMA20 in the direction of the 50/200 trend.
+        if len(closes) >= 205:
+            fast, medium, slow = ema(closes, 20), ema(closes, 50), ema(closes, 200)
+            previous_fast = ema(closes[:-1], 20)
+            strength, plus_di, minus_di = adx(highs, lows, closes)
+            current_macd = closes[-1] - closes[-2]
+            # MACD histogram is used as momentum confirmation, not a second trend vote.
+            from .indicators import macd
+            _, _, histogram = macd(closes)
+            bullish = medium > slow and strength >= 18 and plus_di > minus_di
+            bearish = medium < slow and strength >= 18 and minus_di > plus_di
+            if bullish and closes[-2] <= previous_fast and price > fast and histogram > 0:
+                side, score = 1, 72
+            elif bearish and closes[-2] >= previous_fast and price < fast and histogram < 0:
+                side, score = -1, 72
+    elif strategy == "bollinger_rsi_reentry":
+        # Fade a confirmed re-entry from an outer Bollinger band only in a quiet regime.
+        if len(closes) >= 30:
+            import math
+            current_window = closes[-20:]
+            previous_window = closes[-21:-1]
+            current_mean = sum(current_window) / 20
+            previous_mean = sum(previous_window) / 20
+            current_sd = math.sqrt(sum((x - current_mean) ** 2 for x in current_window) / 20)
+            previous_sd = math.sqrt(sum((x - previous_mean) ** 2 for x in previous_window) / 20)
+            current_lower, current_upper = current_mean - 2 * current_sd, current_mean + 2 * current_sd
+            previous_lower, previous_upper = previous_mean - 2 * previous_sd, previous_mean + 2 * previous_sd
+            current_rsi, previous_rsi = rsi(closes), rsi(closes[:-1])
+            strength, _, _ = adx(highs, lows, closes)
+            if strength < 22 and closes[-2] <= previous_lower and price > current_lower and previous_rsi < 35 and current_rsi >= 35:
+                side, score = 1, 68
+            elif strength < 22 and closes[-2] >= previous_upper and price < current_upper and previous_rsi > 65 and current_rsi <= 65:
+                side, score = -1, 68
+    elif strategy == "donchian_atr_breakout":
+        # Breakout of a prior 20-bar channel with directional trend confirmation.
+        if len(history) >= 205:
+            prior_high = max(c.high for c in history[-21:-1])
+            prior_low = min(c.low for c in history[-21:-1])
+            medium, slow = ema(closes, 50), ema(closes, 200)
+            strength, plus_di, minus_di = adx(highs, lows, closes)
+            if price > prior_high and medium > slow and strength >= 18 and plus_di > minus_di:
+                side, score = 1, 73
+            elif price < prior_low and medium < slow and strength >= 18 and minus_di > plus_di:
+                side, score = -1, 73
     elif strategy == "baseline_ensemble":
         from .hybrid_engine import analyze
         return analyze(symbol, timeframe, history)
@@ -73,7 +127,7 @@ def _strategy_signal(strategy, symbol, timeframe, history):
         return SimpleNamespace(action="hold", entry=price, stop_loss=None, score=0)
     stop_distance = max(volatility * 1.5, price * 0.001)
     stop = price - side * stop_distance
-    tp1_multiple, tp2_multiple = (1.5, 2.5) if strategy == "trend_pullback" else (1.0, 2.0)
+    tp1_multiple, tp2_multiple = (1.5, 2.5) if strategy in {"trend_pullback", "ema_macd_pullback", "donchian_atr_breakout"} else (1.0, 2.0)
     tp1 = price + side * stop_distance * tp1_multiple
     tp2 = price + side * stop_distance * tp2_multiple
     return SimpleNamespace(
