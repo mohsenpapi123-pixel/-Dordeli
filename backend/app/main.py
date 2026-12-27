@@ -9,6 +9,7 @@ from .market_data import get_candles, get_gold_spot_reference, SYMBOLS, data_mod
 from .market_catalog import get_market_catalog
 from .news import get_forex_news
 from .hybrid_engine import analyze, higher_timeframe_for, apply_higher_timeframe_confirmation
+from .strategy_research import _strategy_signal
 from .backtest import run_backtest
 from .strategy_research import compare_strategies
 from .calibration import evaluate_directional_estimates
@@ -247,6 +248,36 @@ def signal(symbol: str, timeframe: str = "1h"):
         normalized_symbol = symbol.upper()
         data = get_candles(normalized_symbol, timeframe, 250)
         result = analyze(normalized_symbol, timeframe, data)
+        # Provisional, asset/timeframe-specific research strategies. These are
+        # deliberately restricted to the exact combinations that survived the
+        # historical 2x-cost stress test; all other markets keep the baseline.
+        research_strategy = {
+            ("BTCUSDT", "1d"): "ema_trend",
+            ("ETHUSDT", "1d"): "ema_trend",
+            ("EURUSD", "1d"): "donchian_atr_breakout",
+        }.get((normalized_symbol, timeframe))
+        if research_strategy and data_mode() == "live":
+            candidate = _strategy_signal(research_strategy, normalized_symbol, timeframe, data)
+            if candidate.action in {"buy", "sell"}:
+                result.action = candidate.action
+                result.directional_action = candidate.action
+                result.entry = candidate.entry
+                result.stop_loss = candidate.stop_loss
+                result.take_profit_1 = candidate.take_profit_1
+                result.take_profit_2 = candidate.take_profit_2
+                result.score = candidate.score
+                risk = abs(candidate.entry - candidate.stop_loss) if candidate.stop_loss is not None else 0
+                reward = abs(candidate.take_profit_1 - candidate.entry) if candidate.take_profit_1 is not None else 0
+                result.risk_reward = round(reward / risk, 2) if risk > 0 else None
+                result.reasons.append(
+                    f"استراتژی پژوهشی موقت {research_strategy} برای {normalized_symbol} در {timeframe} "
+                    "سیگنال داده است؛ این انتخاب فقط برای همین ترکیب فعال است و هنوز تأیید مستقل نهایی ندارد."
+                )
+            else:
+                result.reasons.append(
+                    f"استراتژی پژوهشی {research_strategy} در این کندل ورود تأیید نکرد؛ "
+                    "خروجی پایهٔ موتور حفظ شده و این سیگنال به نام استراتژی پژوهشی ثبت نمی‌شود."
+                )
         demo = data_mode() == "demo"
         age = assess_data_age(data[-1], timeframe, market_for(normalized_symbol))
 
