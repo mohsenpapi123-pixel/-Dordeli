@@ -209,7 +209,7 @@ def _strategy_signal(strategy, symbol, timeframe, history):
 
 def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
                        slippage_bps=1.0, commission_bps=1.0, risk_pct=0.5,
-                       train_fraction=0.6):
+                       train_fraction=0.6, strategies=None):
     """Compare fixed, predeclared strategies; report a chronological holdout.
 
     The test segment includes a 200-candle warm-up context, but signal generation
@@ -224,8 +224,15 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
     if split < 250 or len(candles) - split < 200:
         raise ValueError("Not enough candles for a 200-bar warm-up and holdout evaluation.")
 
+    strategy_names = tuple(strategies or STRATEGIES)
+    if "baseline_ensemble" not in strategy_names:
+        raise ValueError("Strategy comparison must include baseline_ensemble.")
+    unknown = set(strategy_names) - set(STRATEGIES)
+    if unknown:
+        raise ValueError(f"Unknown strategies: {sorted(unknown)}")
+
     results = []
-    for strategy in STRATEGIES:
+    for strategy in strategy_names:
         signal_fn = lambda sym, tf, history, name=strategy: _strategy_signal(name, sym, tf, history)
         full = run_backtest(
             symbol, timeframe, candles[:split], spread_bps=spread_bps,
@@ -364,6 +371,7 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
             "spread": spread_bps, "slippage_per_side": slippage_bps,
             "commission_per_side": commission_bps,
         },
+        "strategies_tested": list(strategy_names),
         "strategies": results,
         "candidate_winner": selected_winner,
         "baseline_strategy": "baseline_ensemble",
