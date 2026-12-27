@@ -165,8 +165,12 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
                 continue
             position = {"side": side, "entry": entry, "stop": stop,
                         "target": target, "target_2": target_2, "tp1_done": False,
-                        "quantity": qty, "time": next_bar.timestamp.isoformat(),
-                        "score": int(signal.score), "risk_amount": risk_per_unit * qty}
+                        "quantity": qty, "initial_quantity": qty,
+                        "time": next_bar.timestamp.isoformat(),
+                        "score": int(signal.score), "risk_amount": risk_per_unit * qty,
+                        "initial_risk_amount": risk_per_unit * qty,
+                        "realized_pnl": 0.0, "realized_exit_value": 0.0,
+                        "exit_reasons": []}
             continue
 
         side = position["side"]
@@ -223,10 +227,9 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
                 pnl = gross - (entry_notional + exit_notional) * commission
                 partial_risk = position["risk_amount"] * 0.5
                 equity += pnl
-                trades.append(Trade("long" if side == 1 else "short",
-                    position["time"], bar.timestamp.isoformat(), position["entry"],
-                    exit_price, partial_qty, pnl, "target_1", position["score"],
-                    partial_risk, pnl / partial_risk if partial_risk else 0.0))
+                position["realized_pnl"] += pnl
+                position["realized_exit_value"] += exit_price * partial_qty
+                position["exit_reasons"].append("target_1")
                 equity_curve.append({"timestamp": bar.timestamp.isoformat(),
                                      "equity": round(equity, 4), "pnl": round(pnl, 4)})
                 position["quantity"] -= partial_qty
@@ -242,10 +245,16 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
             gross = side * (exit_price - position["entry"]) * position["quantity"]
             pnl = gross - (entry_notional + exit_notional) * commission
             equity += pnl
+            total_pnl = position["realized_pnl"] + pnl
+            total_exit_value = position["realized_exit_value"] + exit_price * position["quantity"]
+            total_quantity = position["initial_quantity"]
+            average_exit = total_exit_value / total_quantity if total_quantity else exit_price
+            exit_reasons = position["exit_reasons"] + [reason]
             trades.append(Trade("long" if side == 1 else "short",
                 position["time"], bar.timestamp.isoformat(), position["entry"],
-                exit_price, position["quantity"], pnl, reason, position["score"],
-                position["risk_amount"], pnl / position["risk_amount"] if position["risk_amount"] else 0.0))
+                average_exit, total_quantity, total_pnl, "+".join(exit_reasons), position["score"],
+                position["initial_risk_amount"],
+                total_pnl / position["initial_risk_amount"] if position["initial_risk_amount"] else 0.0))
             equity_curve.append({"timestamp": bar.timestamp.isoformat(),
                                  "equity": round(equity, 4), "pnl": round(pnl, 4)})
             position = None
@@ -259,10 +268,16 @@ def run_backtest(symbol, timeframe, candles, *, spread_bps=2.0,
         fees = (position["entry"] + exit_price) * position["quantity"] * commission
         pnl = gross - fees
         equity += pnl
+        total_pnl = position["realized_pnl"] + pnl
+        total_exit_value = position["realized_exit_value"] + exit_price * position["quantity"]
+        total_quantity = position["initial_quantity"]
+        average_exit = total_exit_value / total_quantity if total_quantity else exit_price
+        exit_reasons = position["exit_reasons"] + ["end_of_data"]
         trades.append(Trade("long" if side == 1 else "short",
             position["time"], last.timestamp.isoformat(), position["entry"],
-            exit_price, position["quantity"], pnl, "end_of_data", position["score"],
-            position["risk_amount"], pnl / position["risk_amount"] if position["risk_amount"] else 0.0))
+            average_exit, total_quantity, total_pnl, "+".join(exit_reasons), position["score"],
+            position["initial_risk_amount"],
+            total_pnl / position["initial_risk_amount"] if position["initial_risk_amount"] else 0.0))
         equity_curve.append({"timestamp": last.timestamp.isoformat(),
                              "equity": round(equity, 4), "pnl": round(pnl, 4)})
         peak = max(peak, equity)
