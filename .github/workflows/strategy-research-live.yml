@@ -8,6 +8,7 @@ on:
     paths:
       - "backend/app/strategy_research.py"
       - "backend/app/market_data.py"
+      - "backend/app/backtest.py"
       - "backend/scripts/run_strategy_research.py"
       - ".github/workflows/strategy-research-live.yml"
 
