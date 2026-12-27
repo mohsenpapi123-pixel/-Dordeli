@@ -285,6 +285,7 @@ fun OrbitApp() {
     var showChartStructure by remember { mutableStateOf(false) }
     var showChartFibonacci by remember { mutableStateOf(false) }
     var showChartTrendLines by remember { mutableStateOf(false) }
+    var showChartPatterns by remember { mutableStateOf(true) }
     var showChartLevels by remember { mutableStateOf(false) }
     var showChartSupportResistance by remember { mutableStateOf(true) }
     var chartProvider by remember { mutableStateOf("orbit") }
@@ -2915,6 +2916,10 @@ fun OrbitApp() {
                                                 Text("خطوط روند", color = TextMain, fontSize = 10.sp)
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = showChartPatterns, onCheckedChange = { showChartPatterns = it })
+                                                Text("خطوط الگوها", color = TextMain, fontSize = 10.sp)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Checkbox(checked = showChartLevels, onCheckedChange = { showChartLevels = it })
                                                 Text("سطوح دستی/خودکار", color = TextMain, fontSize = 10.sp)
                                             }
@@ -2926,7 +2931,8 @@ fun OrbitApp() {
                                         interactionMode = chartInteractionMode, selectedCandleIndex = selectedCandleIndex,
                                         onAddLevel = { chartLevels = chartLevels + it },
                                         onSelectCandle = { selectedCandleIndex = it },
-                                        trendLines = if (showChartTrendLines) chartTrendLines + technicalStructure.trendLines else emptyList(),
+                                        trendLines = (if (showChartTrendLines) chartTrendLines else emptyList()) +
+                                            (if (showChartPatterns) technicalStructure.trendLines else emptyList()),
                                         liquidityLevels = if (showChartLiquidity) technicalStructure.liquidityPrices else emptyList(),
                                         zones = (if (showChartFvg) technicalStructure.fairValueGapZones else emptyList()) +
                                             (if (showChartSupplyDemand) technicalStructure.supplyDemandZones else emptyList()),
