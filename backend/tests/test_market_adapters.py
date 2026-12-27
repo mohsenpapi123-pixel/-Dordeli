@@ -71,3 +71,29 @@ def test_binance_history_rejects_limits_above_safe_page_cap():
 
     with pytest.raises(ValueError, match="between 50 and 5000"):
         _binance_candles("BTCUSDT", "1h", 5001)
+
+
+
+def test_twelve_data_history_requests_up_to_5000_rows(monkeypatch):
+    from urllib.parse import urlparse, parse_qs
+    from datetime import datetime, timezone
+    from app import market_data
+
+    monkeypatch.setattr(settings, "market_data_mode", "live")
+    monkeypatch.setattr(settings, "twelve_data_api_key", "test-key")
+    market_data.clear_candle_cache()
+    captured = {}
+
+    def fake_get_json(url):
+        captured.update(parse_qs(urlparse(url).query))
+        return {"values": [
+            {"datetime": f"2026-01-{(i % 28) + 1:02d} 00:00:00",
+             "open": "1.1", "high": "1.2", "low": "1.0", "close": "1.15", "volume": "10"}
+            for i in range(5000)
+        ]}
+
+    monkeypatch.setattr(market_data, "_get_json", fake_get_json)
+    rows = market_data.get_candles("EURUSD", "1h", 5000)
+
+    assert captured["outputsize"] == ["5000"]
+    assert len(rows) <= 5000
