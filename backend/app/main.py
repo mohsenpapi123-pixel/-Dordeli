@@ -15,6 +15,9 @@ from .strategy_research import compare_strategies
 from .calibration import evaluate_directional_estimates
 from .ai_explanation import explain_signal
 from . import mt5_feed
+from .indicators import ema, adx
+from .models import Candle
+from datetime import datetime, timezone
 
 app = FastAPI(title=settings.app_name, version=settings.version,
               description="Market analysis and signal generation only. No order execution.")
@@ -235,6 +238,115 @@ def reference_price(symbol: str):
 def candles(symbol: str, timeframe: str = "1h", limit: int = Query(200, ge=50, le=5000)):
     try:
         return get_candles(symbol.upper(), timeframe, limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except MarketDataUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+
+
+_TREND_FRAMES = [
+    ("1m", "۱ دقیقه"),
+    ("5m", "۵ دقیقه"),
+    ("15m", "۱۵ دقیقه"),
+    ("30m", "۳۰ دقیقه"),
+    ("1h", "۱ ساعت"),
+    ("4h", "۴ ساعت"),
+    ("1d", "روزانه"),
+]
+
+
+def _aggregate_30m_from_15m(candles: list[Candle]) -> list[Candle]:
+    """Build complete UTC-aligned 30m bars from two consecutive closed 15m bars."""
+    buckets: dict[int, list[Candle]] = {}
+    for candle in candles:
+        stamp = int(candle.timestamp.astimezone(timezone.utc).timestamp())
+        bucket = stamp - (stamp % 1800)
+        buckets.setdefault(bucket, []).append(candle)
+    output = []
+    now = datetime.now(timezone.utc).timestamp()
+    for start, rows in sorted(buckets.items()):
+        rows = sorted(rows, key=lambda item: item.timestamp)
+        expected = [start, start + 900]
+        actual = [int(item.timestamp.astimezone(timezone.utc).timestamp()) for item in rows]
+        if actual != expected or start + 1800 > now:
+            continue
+        output.append(Candle(
+            timestamp=datetime.fromtimestamp(start, tz=timezone.utc),
+            open=rows[0].open,
+            high=max(item.high for item in rows),
+            low=min(item.low for item in rows),
+            close=rows[-1].close,
+            volume=sum(item.volume for item in rows),
+        ))
+    return output
+
+
+def _trend_result(symbol: str, timeframe: str, label: str) -> dict:
+    try:
+        if timeframe == "30m":
+            candles = _aggregate_30m_from_15m(get_candles(symbol, "15m", 250))
+        else:
+            candles = get_candles(symbol, timeframe, 250)
+        if len(candles) < 60:
+            raise MarketDataUnavailable(f"برای محاسبه روند حداقل ۶۰ کندل بسته لازم است؛ موجود: {len(candles)}")
+        closes = [item.close for item in candles]
+        highs = [item.high for item in candles]
+        lows = [item.low for item in candles]
+        ema20 = ema(closes, 20)
+        ema50 = ema(closes, 50)
+        ema20_previous = ema(closes[:-5], 20)
+        adx_value, plus_di, minus_di = adx(highs, lows, closes, 14)
+        slope_up = ema20 > ema20_previous
+        slope_down = ema20 < ema20_previous
+        bullish = closes[-1] > ema20 and ema20 > ema50 and slope_up
+        bearish = closes[-1] < ema20 and ema20 < ema50 and slope_down
+        if adx_value < 18:
+            direction, regime = "ranging", "رنج"
+        elif bullish:
+            direction, regime = "bullish", "صعودی"
+        elif bearish:
+            direction, regime = "bearish", "نزولی"
+        else:
+            direction, regime = "mixed", "ترکیبی / نامشخص"
+        return {
+            "timeframe": timeframe, "label": label,
+            "direction": direction, "direction_fa": regime,
+            "regime": "ranging" if direction == "ranging" else "trending" if direction in {"bullish", "bearish"} else "mixed",
+            "adx": round(adx_value, 2),
+            "ema20": round(ema20, 6), "ema50": round(ema50, 6),
+            "plus_di": round(plus_di, 2), "minus_di": round(minus_di, 2),
+            "close": closes[-1],
+            "latest_candle": candles[-1].timestamp.isoformat(),
+            "candles_used": len(candles), "status": "available",
+        }
+    except (ValueError, MarketDataUnavailable) as exc:
+        return {
+            "timeframe": timeframe, "label": label,
+            "direction": "unavailable", "direction_fa": "داده در دسترس نیست",
+            "status": "unavailable", "error": str(exc),
+        }
+
+
+@app.get("/api/v1/trends/{symbol}")
+def multi_timeframe_trends(symbol: str):
+    """Read-only trend dashboard calculated from completed provider candles."""
+    normalized = symbol.upper()
+    try:
+        market_for(normalized)
+        provider = provider_for(normalized)
+        items = [_trend_result(normalized, frame, label) for frame, label in _TREND_FRAMES]
+        available = sum(1 for item in items if item.get("status") == "available")
+        if available == 0:
+            raise MarketDataUnavailable("هیچ تایم‌فریمی دادهٔ کافی و کامل برای تشخیص روند ندارد.")
+        return {
+            "symbol": normalized, "provider": provider,
+            "data_mode": data_mode(), "items": items,
+            "available_timeframes": available,
+            "total_timeframes": len(items),
+            "method": "EMA20/EMA50 alignment + EMA20 slope + ADX(14); completed candles only",
+        }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except MarketDataUnavailable as exc:
