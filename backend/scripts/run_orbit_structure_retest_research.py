@@ -17,7 +17,7 @@ CASES = [
     ("USOIL", "1h"), ("US30", "1h"), ("NAS100", "1h"),
     ("BTCUSDT", "1d"), ("ETHUSDT", "1d"), ("EURUSD", "1d"),
 ]
-STRATEGIES = ("baseline_ensemble", "orbit_structure_retest")
+STRATEGIES = ("baseline_ensemble", "orbit_structure_retest", "orbit_trend_reclaim")
 OUTPUT = Path("orbit-structure-retest-research.json")
 results, failures = [], []
 
@@ -42,7 +42,7 @@ def save():
     OUTPUT.write_text(json.dumps({
         "research_only": True,
         "live_engine_changed": False,
-        "candidate": "orbit_structure_retest",
+        "candidates": ["orbit_structure_retest", "orbit_trend_reclaim"],
         "method": "baseline_vs_predeclared_OSR_with_chronological_holdout",
         "base_costs_bps": {"spread": 2.0, "slippage_per_side": 1.0, "commission_per_side": 1.0},
         "completed_cases": len(results) + len(failures),
@@ -91,7 +91,7 @@ for symbol, timeframe in CASES:
             "symbol": symbol, "timeframe": timeframe,
             "candles": len(candles),
             "winner": item["candidate_winner"],
-            "oos": item["strategies"]["orbit_structure_retest"]["out_of_sample"],
+            "oos": {name: item["strategies"][name]["out_of_sample"] for name in ("orbit_structure_retest", "orbit_trend_reclaim")},
             "cost_stress_pass": item["passed_both_cost_stresses"],
         }, ensure_ascii=False), flush=True)
         save()
