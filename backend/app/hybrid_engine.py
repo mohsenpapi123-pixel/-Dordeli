@@ -27,7 +27,7 @@ def higher_timeframe_for(timeframe: str) -> str | None:
 
 
 def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Signal) -> Signal:
-    """Require a strong, same-direction higher-timeframe trend before entry."""
+    """Use higher timeframe as a confidence filter; neutral is disclosed, conflict blocks entry."""
     base_signal.higher_timeframe = higher_signal.timeframe
     base_signal.higher_timeframe_action = higher_signal.action
     base_signal.higher_timeframe_trend = higher_signal.trend_direction
@@ -42,14 +42,11 @@ def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Sign
 
     if higher_signal.market_regime != "trending":
         base_signal.timeframe_alignment = "neutral"
-        base_signal.action = "hold"
-        base_signal.stop_loss = None
-        base_signal.take_profit_1 = None
-        base_signal.take_profit_2 = None
-        base_signal.risk_reward = None
+        # A neutral higher timeframe is not a contradiction. Keep the base
+        # setup and its calculated risk levels, but disclose the missing confirmation.
         base_signal.reasons.append(
-            f"فیلتر بازار خنثی: ADX تایم‌فریم بالاتر {higher_signal.timeframe} "
-            f"برابر {higher_signal.adx_value:.1f} و کمتر از 20 است؛ ورود متوقف شد."
+            f"هشدار چندبازه‌ای: روند تایم‌فریم بالاتر {higher_signal.timeframe} "
+            f"خنثی است (ADX={higher_signal.adx_value:.1f})؛ جهت پایه حفظ شده اما تأیید کامل نیست."
         )
     elif higher_signal.action in {"buy", "sell"} and higher_signal.action != base_signal.action:
         base_signal.timeframe_alignment = "conflict"
@@ -73,14 +70,11 @@ def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Sign
         )
     else:
         base_signal.timeframe_alignment = "neutral"
-        base_signal.action = "hold"
-        base_signal.stop_loss = None
-        base_signal.take_profit_1 = None
-        base_signal.take_profit_2 = None
-        base_signal.risk_reward = None
+        # Direction is not contradicted, but the higher-timeframe trend is not
+        # strong enough to count as confirmation. Preserve the base setup with a warning.
         base_signal.reasons.append(
-            f"تأیید روند تایم‌فریم بالاتر {higher_signal.timeframe} کافی نیست؛ "
-            "جهت یا قدرت روند همسو تأیید نشد و ورود متوقف شد."
+            f"هشدار چندبازه‌ای: جهت یا قدرت روند در تایم‌فریم بالاتر {higher_signal.timeframe} "
+            "به اندازه کافی تأیید نشد؛ این مورد ریسک تحلیل را افزایش می‌دهد."
         )
     return base_signal
 
@@ -135,65 +129,65 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
 
     if e20 > e50 > e200 and price > e200:
         bullish += 25
-        reasons.append("EMA structure and price location support a bullish trend (20 > 50 > 200; price above EMA200).")
+        reasons.append("ساختار میانگین‌های نمایی و موقعیت قیمت، روند صعودی را تأیید می‌کند (EMA20 بالاتر از EMA50 و EMA50 بالاتر از EMA200؛ قیمت بالاتر از EMA200 است).")
     elif e20 < e50 < e200 and price < e200:
         bearish += 25
-        reasons.append("EMA structure and price location support a bearish trend (20 < 50 < 200; price below EMA200).")
+        reasons.append("ساختار میانگین‌های نمایی و موقعیت قیمت، روند نزولی را تأیید می‌کند (EMA20 پایین‌تر از EMA50 و EMA50 پایین‌تر از EMA200؛ قیمت پایین‌تر از EMA200 است).")
     else:
-        reasons.append("EMA structure or price location is mixed; trend confirmation is weak.")
+        reasons.append("ساختار میانگین‌های نمایی یا موقعیت قیمت یکدست نیست؛ تأیید روند ضعیف است.")
 
     if momentum >= 55:
         bullish += 20
-        reasons.append(f"RSI {momentum:.1f} supports positive momentum.")
+        reasons.append(f"شاخص قدرت نسبی (RSI) برابر {momentum:.1f} است و از مومنتوم مثبت حمایت می‌کند.")
     elif momentum <= 45:
         bearish += 20
-        reasons.append(f"RSI {momentum:.1f} supports negative momentum.")
+        reasons.append(f"شاخص قدرت نسبی (RSI) برابر {momentum:.1f} است و از مومنتوم منفی حمایت می‌کند.")
     else:
-        reasons.append(f"RSI {momentum:.1f} is neutral.")
+        reasons.append(f"شاخص قدرت نسبی (RSI) برابر {momentum:.1f} و در محدوده خنثی است.")
 
     if macd_line > macd_signal and macd_histogram > 0:
         bullish += 20
-        reasons.append("MACD line is above its signal line with a positive histogram.")
+        reasons.append("خط MACD بالاتر از خط سیگنال قرار دارد و هیستوگرام مثبت است.")
     elif macd_line < macd_signal and macd_histogram < 0:
         bearish += 20
-        reasons.append("MACD line is below its signal line with a negative histogram.")
+        reasons.append("خط MACD پایین‌تر از خط سیگنال قرار دارد و هیستوگرام منفی است.")
     else:
-        reasons.append("MACD confirmation is mixed or neutral.")
+        reasons.append("تأیید اندیکاتور MACD متناقض یا خنثی است.")
 
     if adx_value >= 20 and plus_di > minus_di:
         bullish += 15
-        reasons.append(f"ADX {adx_value:.1f} confirms trend strength with +DI above -DI.")
+        reasons.append(f"شاخص ADX برابر {adx_value:.1f} قدرت روند را تأیید می‌کند و DI+ بالاتر از DI- است.")
     elif adx_value >= 20 and minus_di > plus_di:
         bearish += 15
-        reasons.append(f"ADX {adx_value:.1f} confirms trend strength with -DI above +DI.")
+        reasons.append(f"شاخص ADX برابر {adx_value:.1f} قدرت روند را تأیید می‌کند و DI- بالاتر از DI+ است.")
     else:
-        reasons.append(f"ADX {adx_value:.1f} does not confirm a strong directional trend.")
+        reasons.append(f"شاخص ADX برابر {adx_value:.1f} قدرت کافی برای تأیید روند جهت‌دار را نشان نمی‌دهد.")
 
     short_return = (closes[-1] / closes[-9] - 1)
     # Ignore tiny changes that are below a fraction of normal ATR noise.
     momentum_noise_floor = max(0.00005, (volatility / price) * 0.10)
     if short_return > momentum_noise_floor:
         bullish += 10
-        reasons.append(f"Eight-candle price momentum is positive ({short_return * 100:.2f}%).")
+        reasons.append(f"مومنتوم قیمت در ۸ کندل اخیر مثبت است ({short_return * 100:.2f}٪).")
     elif short_return < -momentum_noise_floor:
         bearish += 10
-        reasons.append(f"Eight-candle price momentum is negative ({short_return * 100:.2f}%).")
+        reasons.append(f"مومنتوم قیمت در ۸ کندل اخیر منفی است ({short_return * 100:.2f}٪).")
     else:
         reasons.append(
-            f"Eight-candle price momentum is flat/noise ({short_return * 100:.2f}%; "
-            f"threshold ±{momentum_noise_floor * 100:.3f}%)."
+            f"مومنتوم قیمت در ۸ کندل اخیر خنثی و در محدوده نویز است ({short_return * 100:.2f}٪؛ "
+            f"آستانه نویز ±{momentum_noise_floor * 100:.3f}٪)."
         )
 
     if not volume_available:
-        reasons.append("Volume confirmation is unavailable because the latest or average volume is zero; no volume points were added.")
+        reasons.append("تأیید حجم در دسترس نیست؛ حجم کندل آخر یا میانگین حجم صفر است و امتیازی بابت حجم اضافه نشده است.")
     elif 0.8 <= volume_ratio <= 2.5:
         if bullish > bearish:
             bullish += 10
         elif bearish > bullish:
             bearish += 10
-        reasons.append(f"Volume confirms the prevailing direction (latest/20-candle average: {volume_ratio:.2f}x).")
+        reasons.append(f"حجم معاملات جهت غالب را تأیید می‌کند (حجم آخرین کندل نسبت به میانگین ۲۰ کندل: {volume_ratio:.2f} برابر).")
     else:
-        reasons.append(f"Volume confirmation is weak or unusually high (latest/20-candle average: {volume_ratio:.2f}x).")
+        reasons.append(f"تأیید حجم ضعیف یا به‌طور غیرعادی زیاد است (حجم آخرین کندل نسبت به میانگین ۲۰ کندل: {volume_ratio:.2f} برابر).")
 
     direction = "buy" if bullish > bearish else "sell" if bearish > bullish else "hold"
     score = max(bullish, bearish)
@@ -240,7 +234,7 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
 
     if score < 55 or momentum > 78 or momentum < 22 or volatility <= 0:
         action = "hold"
-        reasons.append("Risk/quality gate rejected an entry; no trade.")
+        reasons.append("فیلتر مدیریت ریسک و کیفیت، ورود را تأیید نکرد؛ فعلاً معامله‌ای پیشنهاد نمی‌شود.")
     else:
         action = direction
 
