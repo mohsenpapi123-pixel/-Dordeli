@@ -246,17 +246,17 @@ def signal(symbol: str, timeframe: str = "1h"):
     """Return an explainable signal, refusing entries on demo or stale market data."""
     try:
         normalized_symbol = symbol.upper()
-        data = get_candles(normalized_symbol, timeframe, 250)
-        result = analyze(normalized_symbol, timeframe, data)
-        # Provisional, asset/timeframe-specific research strategies. These are
-        # deliberately restricted to the exact combinations that survived the
-        # historical 2x-cost stress test; all other markets keep the baseline.
+        # Keep live indicator warm-up aligned with the research backtest's
+        # rolling 1,000-candle context for the exact provisional strategy pairs.
         research_strategy = {
             ("BTCUSDT", "1d"): "ema_trend",
             ("ETHUSDT", "1d"): "ema_trend",
             ("ETHUSDT", "4h"): "ema_trend",
             ("EURUSD", "1d"): "donchian_atr_breakout",
         }.get((normalized_symbol, timeframe))
+        history_limit = 1000 if research_strategy else 250
+        data = get_candles(normalized_symbol, timeframe, history_limit)
+        result = analyze(normalized_symbol, timeframe, data)
         if research_strategy and data_mode() == "live":
             candidate = _strategy_signal(research_strategy, normalized_symbol, timeframe, data)
             if candidate.action in {"buy", "sell"}:
