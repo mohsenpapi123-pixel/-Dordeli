@@ -4,7 +4,10 @@ Only the existing baseline and the new OSR candidate are compared. This is
 research-only; it never changes the live signal engine.
 """
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.market_data import get_candles, provider_for
 from app.strategy_research import compare_strategies
 
