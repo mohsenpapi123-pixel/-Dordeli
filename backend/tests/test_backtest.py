@@ -306,8 +306,10 @@ def test_backtest_scales_out_half_at_tp1_and_closes_remainder_at_tp2():
         signal_fn=staged_signal,
     )
 
-    assert result["total_trades"] == 2
-    assert [trade["exit_reason"] for trade in result["trades"]] == ["target_1", "target"]
-    assert [trade["quantity"] for trade in result["trades"]] == pytest.approx([25.0, 25.0])
-    assert [trade["exit"] for trade in result["trades"]] == [101.0, 102.0]
+    assert result["total_trades"] == 1
+    trade = result["trades"][0]
+    assert trade["exit_reason"] == "target_1+target_2"
+    assert trade["quantity"] == pytest.approx(50.0)
+    assert trade["exit"] == pytest.approx(101.5)
+    assert trade["pnl"] == pytest.approx(75.0)
     assert result["net_pnl"] == pytest.approx(75.0)
