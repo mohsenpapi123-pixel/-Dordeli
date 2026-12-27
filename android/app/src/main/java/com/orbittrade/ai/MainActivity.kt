@@ -3563,13 +3563,35 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (!lastClose.isFinite()) return ChartStructure()
     val support = lows.filter { it.price < lastClose }.maxByOrNull { it.price }
     val resistance = highs.filter { it.price > lastClose }.minByOrNull { it.price }
-    val levels = listOfNotNull(support?.price, resistance?.price).distinct()
+    val levels = mutableListOf<Double>()
+    support?.let {
+        levels.add(it.price)
+    }
+    resistance?.let {
+        levels.add(it.price)
+    }
     val labels = mutableListOf<String>()
     support?.let { labels.add("حمایت نزدیک: ${"%.5f".format(java.util.Locale.US, it.price)}") }
     resistance?.let { labels.add("مقاومت نزدیک: ${"%.5f".format(java.util.Locale.US, it.price)}") }
     val recentHighs = highs.takeLast(3)
     val recentLows = lows.takeLast(3)
     val lines = mutableListOf<ChartTrendLine>()
+    fun closeEnough(a: Double, b: Double): Boolean =
+        a > 0.0 && b > 0.0 && kotlin.math.abs(a - b) / ((a + b) / 2.0) <= 0.003
+    val lastTwoHighs = highs.takeLast(2)
+    val lastTwoLows = lows.takeLast(2)
+    if (lastTwoHighs.size == 2 && lastTwoHighs[1].index - lastTwoHighs[0].index >= 4 &&
+        closeEnough(lastTwoHighs[0].price, lastTwoHighs[1].price)) {
+        val level = (lastTwoHighs[0].price + lastTwoHighs[1].price) / 2.0
+        levels.add(level)
+        labels.add("سقف دوقلو احتمالی نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ تا شکست حمایت میانی، الگو قطعی نیست.")
+    }
+    if (lastTwoLows.size == 2 && lastTwoLows[1].index - lastTwoLows[0].index >= 4 &&
+        closeEnough(lastTwoLows[0].price, lastTwoLows[1].price)) {
+        val level = (lastTwoLows[0].price + lastTwoLows[1].price) / 2.0
+        levels.add(level)
+        labels.add("کف دوقلو احتمالی نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ تا شکست مقاومت میانی، الگو قطعی نیست.")
+    }
     if (recentHighs.size == 3 && recentLows.size == 3) {
         val descendingHighs = recentHighs[0].price > recentHighs[1].price && recentHighs[1].price > recentHighs[2].price
         val ascendingLows = recentLows[0].price < recentLows[1].price && recentLows[1].price < recentLows[2].price
@@ -3578,10 +3600,20 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
         if (descendingHighs && ascendingLows && firstWidth > 0.0 && lastWidth > 0.0 && lastWidth < firstWidth * 0.8) {
             lines.add(ChartTrendLine(recentHighs.first().index, recentHighs.first().price, recentHighs.last().index, recentHighs.last().price))
             lines.add(ChartTrendLine(recentLows.first().index, recentLows.first().price, recentLows.last().index, recentLows.last().price))
-            labels.add("الگوی مثلث همگرا احتمالی: سقف‌ها پایین‌تر و کف‌ها بالاتر آمده‌اند؛ شکست هنوز تأیید نشده است.")
+            labels.add("الگوی مثلث متقارن احتمالی: سقف‌ها پایین‌تر و کف‌ها بالاتر آمده‌اند؛ شکست هنوز تأیید نشده است.")
+        } else if (closeEnough(recentHighs[0].price, recentHighs[2].price) && ascendingLows) {
+            lines.add(ChartTrendLine(recentHighs.first().index, recentHighs.first().price, recentHighs.last().index, recentHighs.last().price))
+            lines.add(ChartTrendLine(recentLows.first().index, recentLows.first().price, recentLows.last().index, recentLows.last().price))
+            levels.add((recentHighs[0].price + recentHighs[2].price) / 2.0)
+            labels.add("مثلث صعودی احتمالی: مقاومت تقریباً افقی و کف‌ها بالاتر؛ شکست صعودی هنوز تأیید نشده است.")
+        } else if (closeEnough(recentLows[0].price, recentLows[2].price) && descendingHighs) {
+            lines.add(ChartTrendLine(recentHighs.first().index, recentHighs.first().price, recentHighs.last().index, recentHighs.last().price))
+            lines.add(ChartTrendLine(recentLows.first().index, recentLows.first().price, recentLows.last().index, recentLows.last().price))
+            levels.add((recentLows[0].price + recentLows[2].price) / 2.0)
+            labels.add("مثلث نزولی احتمالی: حمایت تقریباً افقی و سقف‌ها پایین‌تر؛ شکست نزولی هنوز تأیید نشده است.")
         }
     }
-    return ChartStructure(levels, lines, labels)
+    return ChartStructure(levels.distinct(), lines, labels)
 }
 private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
 
