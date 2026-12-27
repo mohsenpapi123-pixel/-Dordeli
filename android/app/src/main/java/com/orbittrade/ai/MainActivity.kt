@@ -3786,7 +3786,7 @@ private data class ChartZone(
     val label: String
 )
 
-private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList(), val fairValueGapZones: List<ChartZone> = emptyList(), supplyDemandZones: List<ChartZone> = emptyList())
+private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList(), val fairValueGapZones: List<ChartZone> = emptyList(), val supplyDemandZones: List<ChartZone> = emptyList())
 
 private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (candles.size < 12) return ChartStructure()
