@@ -13,6 +13,10 @@ from app.strategy_research import compare_strategies
 
 MARKET_DATA_MODE = "live"
 CASES = [
+    # Expand crypto coverage beyond BTC to test whether an edge generalizes.
+    ("ETHUSDT", "5m"),
+    ("SOLUSDT", "5m"),
+    ("BNBUSDT", "5m"),
     # Short-term execution hypothesis
     ("BTCUSDT", "5m"),
     ("EURUSD", "5m"),
@@ -22,12 +26,18 @@ CASES = [
     ("NAS100", "5m"),
     # Cross-timeframe robustness check; these are independent datasets,
     # not extra tuning opportunities on the original M5 holdout.
+    ("ETHUSDT", "15m"),
+    ("SOLUSDT", "15m"),
+    ("BNBUSDT", "15m"),
     ("BTCUSDT", "15m"),
     ("EURUSD", "15m"),
     ("XAUUSD", "15m"),
     ("USOIL", "15m"),
     ("US30", "15m"),
     ("NAS100", "15m"),
+    ("ETHUSDT", "1h"),
+    ("SOLUSDT", "1h"),
+    ("BNBUSDT", "1h"),
     ("BTCUSDT", "1h"),
     ("EURUSD", "1h"),
     ("XAUUSD", "1h"),
@@ -35,6 +45,9 @@ CASES = [
     ("US30", "1h"),
     ("NAS100", "1h"),
     # Longer-horizon robustness check: Yahoo daily futures history spans up to 2y.
+    ("ETHUSDT", "1d"),
+    ("SOLUSDT", "1d"),
+    ("BNBUSDT", "1d"),
     ("BTCUSDT", "1d"),
     ("EURUSD", "1d"),
     ("XAUUSD", "1d"),
