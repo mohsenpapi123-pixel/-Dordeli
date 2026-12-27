@@ -34,6 +34,7 @@ def test_groq_explains_facts_without_changing_signal(monkeypatch):
 
         async def post(self, url, headers, json):
             assert url == "https://api.groq.com/openai/v1/chat/completions"
+            assert json["max_completion_tokens"] >= 700
             assert headers["Authorization"] == "Bearer test-secret"
             assert "'probability_up_pct': 63" in json["messages"][1]["content"]
             assert "'stop_loss': 1.08" in json["messages"][1]["content"]
