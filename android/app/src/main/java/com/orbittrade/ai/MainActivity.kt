@@ -425,22 +425,22 @@ fun OrbitApp() {
             chartStatus = "در حال دریافت نمودار $requestedSymbol…"
         }
         signalBusy = true
-        if (trendLoadedSymbol != requestedSymbol || trendData == null) {
-            trendData = null
-            trendError = null
-            trendBusy = true
-            scope.launch {
-                try {
-                    val result = withContext(Dispatchers.IO) { Api.trends(requestedSymbol) }
-                    if (requestId == signalRequestId) {
-                        trendData = result
-                        trendLoadedSymbol = requestedSymbol
-                    }
-                } catch (e: Exception) {
-                    if (requestId == signalRequestId) trendError = e.message ?: "دریافت اطلاعات روند ناموفق بود."
-                } finally {
-                    if (requestId == signalRequestId) trendBusy = false
+        // Refresh trend intelligence on every explicit analysis refresh so cached
+        // multi-timeframe values cannot silently look live after the market moves.
+        trendData = null
+        trendError = null
+        trendBusy = true
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { Api.trends(requestedSymbol) }
+                if (requestId == signalRequestId) {
+                    trendData = result
+                    trendLoadedSymbol = requestedSymbol
                 }
+            } catch (e: Exception) {
+                if (requestId == signalRequestId) trendError = e.message ?: "دریافت اطلاعات روند ناموفق بود."
+            } finally {
+                if (requestId == signalRequestId) trendBusy = false
             }
         }
         scope.launch {
@@ -3731,6 +3731,80 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
             levels.add((recentLows[0].price + recentLows[2].price) / 2.0)
             labels.add("مثلث نزولی احتمالی: حمایت تقریباً افقی و سقف‌ها پایین‌تر؛ شکست نزولی هنوز تأیید نشده است.")
         }
+    }
+    // Market-structure break: compare the latest completed close with the
+    // latest confirmed swing and qualify it against the preceding swing sequence.
+    val previousBias = when {
+        recentHighs.size >= 2 && recentLows.size >= 2 &&
+            recentHighs.last().price > recentHighs[recentHighs.lastIndex - 1].price &&
+            recentLows.last().price > recentLows[recentLows.lastIndex - 1].price -> "bullish"
+        recentHighs.size >= 2 && recentLows.size >= 2 &&
+            recentHighs.last().price < recentHighs[recentHighs.lastIndex - 1].price &&
+            recentLows.last().price < recentLows[recentLows.lastIndex - 1].price -> "bearish"
+        else -> "mixed"
+    }
+    val lastSwingHigh = highs.lastOrNull()
+    val lastSwingLow = lows.lastOrNull()
+    if (lastSwingHigh != null && lastClose > lastSwingHigh.price) {
+        val label = if (previousBias == "bearish") "تغییر کاراکتر (CHOCH) صعودی" else "شکست ساختار (BOS) صعودی"
+        labels.add("$label: بسته‌شدن قیمت بالای آخرین سقف تأییدشده.")
+    } else if (lastSwingLow != null && lastClose < lastSwingLow.price) {
+        val label = if (previousBias == "bullish") "تغییر کاراکتر (CHOCH) نزولی" else "شکست ساختار (BOS) نزولی"
+        labels.add("$label: بسته‌شدن قیمت پایین آخرین کف تأییدشده.")
+    }
+
+    // Liquidity sweep is reported only when price trades beyond a confirmed
+    // swing but the same completed candle closes back inside that level.
+    val lastBar = candles.last()
+    if (lastSwingHigh != null && lastBar.optDouble("high", Double.NaN) > lastSwingHigh.price &&
+        lastClose < lastSwingHigh.price) {
+        labels.add("جمع‌آوری نقدینگی بالای سقف اخیر: نفوذ به بالای سقف و بسته‌شدن دوباره زیر آن.")
+    }
+    if (lastSwingLow != null && lastBar.optDouble("low", Double.NaN) < lastSwingLow.price &&
+        lastClose > lastSwingLow.price) {
+        labels.add("جمع‌آوری نقدینگی زیر کف اخیر: نفوذ به زیر کف و بسته‌شدن دوباره بالای آن.")
+    }
+
+    // ATR-like true-range comparison gives a data-derived volatility regime.
+    val trueRanges = (1 until candles.size).mapNotNull { index ->
+        val bar = candles[index]
+        val high = bar.optDouble("high", Double.NaN)
+        val low = bar.optDouble("low", Double.NaN)
+        val previousClose = candles[index - 1].optDouble("close", Double.NaN)
+        if (!high.isFinite() || !low.isFinite() || !previousClose.isFinite()) null
+        else maxOf(high - low, kotlin.math.abs(high - previousClose), kotlin.math.abs(low - previousClose))
+    }
+    if (trueRanges.size >= 30) {
+        val recentAtr = trueRanges.takeLast(14).average()
+        val baselineAtr = trueRanges.dropLast(14).takeLast(50).average()
+        if (baselineAtr > 0.0) {
+            val ratio = recentAtr / baselineAtr
+            val regime = when {
+                ratio >= 1.5 -> "نوسان بالا"
+                ratio <= 0.65 -> "نوسان پایین"
+                else -> "نوسان عادی"
+            }
+            labels.add("$regime بر اساس میانگین دامنه واقعی ۱۴ کندل؛ نسبت به خط مبنای اخیر: ${"%.2f".format(java.util.Locale.US, ratio)} برابر.")
+        }
+    }
+
+    // Candle-body pressure is an estimate, not exchange buy/sell volume.
+    val pressureBars = candles.takeLast(10)
+    val pressure = pressureBars.sumOf { bar ->
+        val high = bar.optDouble("high", Double.NaN)
+        val low = bar.optDouble("low", Double.NaN)
+        val open = bar.optDouble("open", Double.NaN)
+        val close = bar.optDouble("close", Double.NaN)
+        val range = high - low
+        if (range > 0.0 && open.isFinite() && close.isFinite()) (close - open) / range else 0.0
+    }
+    if (pressureBars.size == 10) {
+        val pressureLabel = when {
+            pressure >= 2.0 -> "غلبه کندلی خریداران"
+            pressure <= -2.0 -> "غلبه کندلی فروشندگان"
+            else -> "فشار کندلی متعادل"
+        }
+        labels.add("$pressureLabel در ۱۰ کندل اخیر (تخمین از بدنه کندل؛ نه حجم واقعی سفارش‌ها).")
     }
     return ChartStructure(levels.distinct(), lines, labels)
 }
