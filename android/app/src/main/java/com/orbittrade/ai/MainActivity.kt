@@ -2879,6 +2879,41 @@ fun OrbitApp() {
                                         if (!s.isNull("take_profit_2")) Text("هدف دوم: ${s.optString("take_profit_2")}", color = Color.White, fontWeight = FontWeight.Bold)
                                     }
                                 }
+                                val chartStructure = remember(chartCandles) { detectChartStructure(chartCandles) }
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("نمودار تحلیلی و نقاط مهم", color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                        Text("خطوط ورود، حد ضرر و اهداف روی نمودار مشخص شده‌اند؛ حمایت، مقاومت و الگوی قابل‌تشخیص نیز از کندل‌ها استخراج می‌شوند.",
+                                            color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                        if (chartCandles.isNotEmpty()) {
+                                            CandleChart(
+                                                candles = chartCandles,
+                                                levels = chartStructure.levels,
+                                                signal = s,
+                                                interactionMode = "inspect",
+                                                selectedCandleIndex = null,
+                                                onAddLevel = {},
+                                                onSelectCandle = {},
+                                                trendLines = chartStructure.trendLines
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text("● ورود", color = Color(0xFF42BFFF), fontSize = 9.sp)
+                                                Text("● حد ضرر", color = Color(0xFFD9485F), fontSize = 9.sp)
+                                                Text("● اهداف", color = Color(0xFF20A477), fontSize = 9.sp)
+                                                Text("● حمایت/مقاومت", color = Warning, fontSize = 9.sp)
+                                            }
+                                            chartStructure.labels.forEach { label ->
+                                                Text("• $label", color = TextMain, fontSize = 10.sp, lineHeight = 15.sp)
+                                            }
+                                            if (chartStructure.labels.isEmpty()) {
+                                                Text("در کندل‌های فعلی حمایت، مقاومت یا الگوی هندسی معتبر به‌اندازه کافی واضح نیست؛ الگویی حدس زده نشده است.",
+                                                    color = TextMuted, fontSize = 10.sp)
+                                            }
+                                        } else {
+                                            Text("کندل‌های نمودار هنوز دریافت نشده‌اند: $chartStatus", color = Warning, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
                                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text("مبنای تحلیل و دلایل سیگنال", color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
@@ -3427,6 +3462,47 @@ private fun EquityCurveChart(values: List<Double>) {
     }
 }
 
+private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList())
+
+private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
+    if (candles.size < 12) return ChartStructure()
+    data class Pivot(val index: Int, val price: Double)
+    val from = (candles.size - 60).coerceAtLeast(2)
+    val highs = mutableListOf<Pivot>()
+    val lows = mutableListOf<Pivot>()
+    for (i in from until candles.size - 2) {
+        val high = candles[i].optDouble("high", Double.NaN)
+        val low = candles[i].optDouble("low", Double.NaN)
+        if (!high.isFinite() || !low.isFinite()) continue
+        val neighborsHigh = (i - 2..i - 1).map { candles[it].optDouble("high", Double.NaN) } + (i + 1..i + 2).map { candles[it].optDouble("high", Double.NaN) }
+        if (neighborsHigh.all { it.isFinite() && high >= it } && neighborsHigh.any { high > it }) highs.add(Pivot(i, high))
+        val neighborsLow = (i - 2..i - 1).map { candles[it].optDouble("low", Double.NaN) } + (i + 1..i + 2).map { candles[it].optDouble("low", Double.NaN) }
+        if (neighborsLow.all { it.isFinite() && low <= it } && neighborsLow.any { low < it }) lows.add(Pivot(i, low))
+    }
+    val lastClose = candles.last().optDouble("close", Double.NaN)
+    if (!lastClose.isFinite()) return ChartStructure()
+    val support = lows.filter { it.price < lastClose }.maxByOrNull { it.price }
+    val resistance = highs.filter { it.price > lastClose }.minByOrNull { it.price }
+    val levels = listOfNotNull(support?.price, resistance?.price).distinct()
+    val labels = mutableListOf<String>()
+    support?.let { labels.add("حمایت نزدیک: ${"%.5f".format(java.util.Locale.US, it.price)}") }
+    resistance?.let { labels.add("مقاومت نزدیک: ${"%.5f".format(java.util.Locale.US, it.price)}") }
+    val recentHighs = highs.takeLast(3)
+    val recentLows = lows.takeLast(3)
+    val lines = mutableListOf<ChartTrendLine>()
+    if (recentHighs.size == 3 && recentLows.size == 3) {
+        val descendingHighs = recentHighs[0].price > recentHighs[1].price && recentHighs[1].price > recentHighs[2].price
+        val ascendingLows = recentLows[0].price < recentLows[1].price && recentLows[1].price < recentLows[2].price
+        val firstWidth = recentHighs.first().price - recentLows.first().price
+        val lastWidth = recentHighs.last().price - recentLows.last().price
+        if (descendingHighs && ascendingLows && firstWidth > 0.0 && lastWidth > 0.0 && lastWidth < firstWidth * 0.8) {
+            lines.add(ChartTrendLine(recentHighs.first().index, recentHighs.first().price, recentHighs.last().index, recentHighs.last().price))
+            lines.add(ChartTrendLine(recentLows.first().index, recentLows.first().price, recentLows.last().index, recentLows.last().price))
+            labels.add("الگوی مثلث همگرا احتمالی: سقف‌ها پایین‌تر و کف‌ها بالاتر آمده‌اند؛ شکست هنوز تأیید نشده است.")
+        }
+    }
+    return ChartStructure(levels, lines, labels)
+}
 private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
 
 @Composable
