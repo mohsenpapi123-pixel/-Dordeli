@@ -21,6 +21,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -4182,6 +4183,19 @@ private fun CandleChart(
             if (fib.startIndex in candles.indices && fib.endIndex in candles.indices && fib.price.isFinite()) {
                 val fy = y(fib.price)
                 drawLine(Color(0xFFFFD166).copy(alpha = 0.72f), Offset(0f, fy), Offset(size.width, fy), strokeWidth = 1.2f)
+                val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.rgb(255, 209, 102)
+                    textSize = 25f
+                    textAlign = android.graphics.Paint.Align.RIGHT
+                    typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                }
+                val priceLabel = String.format(java.util.Locale.US, "%.5f", fib.price).trimEnd('0').trimEnd('.')
+                drawContext.canvas.nativeCanvas.drawText(
+                    "${(fib.ratio * 100).toInt()}%  $priceLabel",
+                    size.width - 8f,
+                    (fy - 5f).coerceAtLeast(18f),
+                    labelPaint
+                )
             }
         }
 
