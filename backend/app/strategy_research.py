@@ -1,0 +1,147 @@
+"""Research-only comparison of independent rule-based strategies.
+
+This module never changes the production signal engine. Each strategy is evaluated
+with the same conservative execution simulator and transaction-cost assumptions.
+"""
+from types import SimpleNamespace
+
+from .backtest import run_backtest
+from .indicators import adx, atr, ema, rsi
+
+
+STRATEGIES = ("baseline_ensemble", "ema_trend", "rsi_reversion", "channel_breakout")
+
+
+def _strategy_signal(strategy, symbol, timeframe, history):
+    closes = [c.close for c in history]
+    highs = [c.high for c in history]
+    lows = [c.low for c in history]
+    price = closes[-1]
+    volatility = atr(highs, lows, closes)
+    if volatility <= 0 or price <= 0:
+        return SimpleNamespace(action="hold", entry=price, stop_loss=None, score=0)
+
+    side = None
+    score = 0
+    if strategy == "ema_trend":
+        fast, medium, slow = ema(closes, 20), ema(closes, 50), ema(closes, 200)
+        strength, plus_di, minus_di = adx(highs, lows, closes)
+        if fast > medium > slow and price > fast and strength >= 18 and plus_di > minus_di:
+            side, score = 1, 70
+        elif fast < medium < slow and price < fast and strength >= 18 and minus_di > plus_di:
+            side, score = -1, 70
+    elif strategy == "rsi_reversion":
+        momentum = rsi(closes)
+        strength, _, _ = adx(highs, lows, closes)
+        # Only fade extremes in a non-trending regime; avoids blindly
+        # counter-trading strong directional markets.
+        if strength < 25 and momentum <= 30:
+            side, score = 1, 65
+        elif strength < 25 and momentum >= 70:
+            side, score = -1, 65
+    elif strategy == "channel_breakout":
+        if len(history) >= 21:
+            prior_high = max(c.high for c in history[-21:-1])
+            prior_low = min(c.low for c in history[-21:-1])
+            strength, _, _ = adx(highs, lows, closes)
+            if price > prior_high and strength >= 18:
+                side, score = 1, 70
+            elif price < prior_low and strength >= 18:
+                side, score = -1, 70
+    elif strategy == "baseline_ensemble":
+        from .hybrid_engine import analyze
+        return analyze(symbol, timeframe, history)
+    else:
+        raise ValueError(f"Unknown strategy: {strategy}")
+
+    if side is None:
+        return SimpleNamespace(action="hold", entry=price, stop_loss=None, score=0)
+    stop_distance = max(volatility * 1.5, price * 0.001)
+    stop = price - side * stop_distance
+    tp1 = price + side * stop_distance
+    tp2 = price + side * stop_distance * 2
+    return SimpleNamespace(
+        action="buy" if side > 0 else "sell", entry=price,
+        stop_loss=stop, take_profit_1=tp1, take_profit_2=tp2, score=score,
+    )
+
+
+def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
+                       slippage_bps=1.0, commission_bps=1.0, risk_pct=0.5,
+                       train_fraction=0.6):
+    """Compare fixed, predeclared strategies; report a chronological holdout.
+
+    The test segment includes a 200-candle warm-up context, but signal generation
+    is disabled until the first candle strictly inside the holdout window.
+    No parameter search is performed on the holdout data.
+    """
+    if not 0.5 <= train_fraction <= 0.8:
+        raise ValueError("train_fraction must be between 0.5 and 0.8.")
+    if len(candles) < 500:
+        raise ValueError("Strategy research requires at least 500 real candles.")
+    split = int(len(candles) * train_fraction)
+    if split < 250 or len(candles) - split < 220:
+        raise ValueError("Not enough candles for a 200-bar warm-up and holdout evaluation.")
+
+    results = []
+    for strategy in STRATEGIES:
+        signal_fn = lambda sym, tf, history, name=strategy: _strategy_signal(name, sym, tf, history)
+        full = run_backtest(
+            symbol, timeframe, candles, spread_bps=spread_bps,
+            slippage_bps=slippage_bps, commission_bps=commission_bps,
+            risk_pct=risk_pct, signal_fn=signal_fn,
+        )
+        holdout_start = candles[split].timestamp
+        def holdout_signal(sym, tf, history, name=strategy):
+            if history[-1].timestamp < holdout_start:
+                return SimpleNamespace(action="hold", entry=history[-1].close, stop_loss=None, score=0)
+            return _strategy_signal(name, sym, tf, history)
+        holdout = run_backtest(
+            symbol, timeframe, candles[split - 200:],
+            spread_bps=spread_bps, slippage_bps=slippage_bps,
+            commission_bps=commission_bps, risk_pct=risk_pct,
+            signal_fn=holdout_signal,
+        )
+        results.append({
+            "strategy": strategy,
+            "full_sample": {k: full[k] for k in (
+                "total_trades", "return_pct", "win_rate_pct", "profit_factor",
+                "expectancy_per_trade", "max_drawdown_pct", "average_r_multiple"
+            )},
+            "out_of_sample": {k: holdout[k] for k in (
+                "total_trades", "return_pct", "win_rate_pct", "profit_factor",
+                "expectancy_per_trade", "max_drawdown_pct", "average_r_multiple"
+            )},
+        })
+
+    # Rank only on the chronological holdout, never on the in-sample result.
+    # Require enough trades and positive expectancy; otherwise no winner is named.
+    eligible = [
+        item for item in results
+        if item["out_of_sample"]["total_trades"] >= 30
+        and item["out_of_sample"]["expectancy_per_trade"] > 0
+        and item["out_of_sample"]["profit_factor"] not in (None, "infinite")
+        and item["out_of_sample"]["profit_factor"] > 1.0
+    ]
+    eligible.sort(
+        key=lambda item: (
+            item["out_of_sample"]["profit_factor"],
+            item["out_of_sample"]["expectancy_per_trade"],
+            -item["out_of_sample"]["max_drawdown_pct"],
+        ), reverse=True
+    )
+    return {
+        "symbol": symbol, "timeframe": timeframe,
+        "candle_count": len(candles), "train_fraction": train_fraction,
+        "train_end": candles[split - 1].timestamp.isoformat(),
+        "holdout_start": holdout_start.isoformat(),
+        "costs_bps": {
+            "spread": spread_bps, "slippage_per_side": slippage_bps,
+            "commission_per_side": commission_bps,
+        },
+        "strategies": results,
+        "candidate_winner": eligible[0]["strategy"] if eligible else None,
+        "winner_rule": "At least 30 out-of-sample trades, positive expectancy and profit factor above 1 after costs.",
+        "research_only": True,
+        "live_engine_changed": False,
+    }
