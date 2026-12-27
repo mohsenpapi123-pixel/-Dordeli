@@ -2700,7 +2700,7 @@ fun OrbitApp() {
                                             selectedCandleIndex = null
                                             pendingTrendPoint = null
                                             error = null
-                                            selectedTab = "analysis_detail"
+                                            selectedTab = "technical"
                                             refreshSignal()
                                         }, label = { Text(symbol, fontSize = 9.sp) })
                                     }
@@ -2735,17 +2735,18 @@ fun OrbitApp() {
                                     TradingViewChart(symbol = tradingViewSymbol(selected), interval = tradingViewInterval(chartTimeframe))
                                     Text("در نوار ابزار نمودار TradingView می‌توانی اندیکاتورها (Indicators)، خطوط روند، خطوط افقی، کانال‌ها و ابزارهای ترسیم را انتخاب کنی. برای بارگذاری این نمودار اتصال اینترنت لازم است.", color = TextMuted, fontSize = 10.sp)
                                 } else if (chartCandles.isNotEmpty()) {
+                                    val technicalStructure = remember(chartCandles) { detectChartStructure(chartCandles) }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         FilterChip(selected = chartInteractionMode == "inspect", onClick = { chartInteractionMode = "inspect"; pendingTrendPoint = null }, label = { Text("انتخاب کندل") })
                                         FilterChip(selected = chartInteractionMode == "draw", onClick = { chartInteractionMode = "draw"; pendingTrendPoint = null }, label = { Text("خط افقی") })
                                         FilterChip(selected = chartInteractionMode == "trendline", onClick = { chartInteractionMode = "trendline"; pendingTrendPoint = null }, label = { Text("خط روند") })
                                     }
                                     CandleChart(
-                                        candles = chartCandles, levels = chartLevels, signal = signal,
+                                        candles = chartCandles, levels = (chartLevels + technicalStructure.levels).distinct(), signal = signal,
                                         interactionMode = chartInteractionMode, selectedCandleIndex = selectedCandleIndex,
                                         onAddLevel = { chartLevels = chartLevels + it },
                                         onSelectCandle = { selectedCandleIndex = it },
-                                        trendLines = chartTrendLines,
+                                        trendLines = chartTrendLines + technicalStructure.trendLines,
                                         onAddTrendPoint = { index, price ->
                                             val first = pendingTrendPoint
                                             if (first == null) pendingTrendPoint = index to price
@@ -2755,6 +2756,14 @@ fun OrbitApp() {
                                             }
                                         }
                                     )
+                                    if (technicalStructure.labels.isNotEmpty() || technicalStructure.liquidityZones.isNotEmpty()) {
+                                        Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text("تشخیص خودکار ساختار و الگوها", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            technicalStructure.labels.forEach { Text("• $it", color = TextMain, fontSize = 10.sp, lineHeight = 15.sp) }
+                                            technicalStructure.liquidityZones.forEach { Text("• $it", color = Warning, fontSize = 10.sp, lineHeight = 15.sp) }
+                                            if (technicalStructure.labels.isEmpty() && technicalStructure.liquidityZones.isEmpty()) Text("الگوی معتبر یا خوشه نقدینگی در داده فعلی شناسایی نشد.", color = TextMuted, fontSize = 10.sp)
+                                        }
+                                    }
                                     Text(when {
                                         chartInteractionMode == "draw" -> "برای ثبت خط افقی حمایت یا مقاومت، روی سطح دلخواه نمودار بزن."
                                         chartInteractionMode == "trendline" && pendingTrendPoint != null -> "نقطه اول ثبت شد؛ برای تکمیل خط روند روی نقطه دوم بزن."
@@ -3821,6 +3830,44 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
             labels.add("مثلث نزولی احتمالی: حمایت تقریباً افقی و سقف‌ها پایین‌تر؛ شکست نزولی هنوز تأیید نشده است.")
         }
     }
+
+    // Flag candidates: a strong preceding impulse followed by a compact,
+    // counter-trend parallel consolidation. These are provisional until breakout.
+    if (candles.size >= 24) {
+        val end = candles.lastIndex
+        val consolidationStart = (end - 7).coerceAtLeast(8)
+        val impulseStart = (consolidationStart - 9).coerceAtLeast(0)
+        val impulseBars = candles.subList(impulseStart, consolidationStart)
+        val flagBars = candles.subList(consolidationStart, end + 1)
+        val impulseOpen = impulseBars.first().optDouble("open", Double.NaN)
+        val impulseClose = impulseBars.last().optDouble("close", Double.NaN)
+        val impulseHigh = impulseBars.maxOfOrNull { it.optDouble("high", Double.NaN) } ?: Double.NaN
+        val impulseLow = impulseBars.minOfOrNull { it.optDouble("low", Double.NaN) } ?: Double.NaN
+        val flagHighs = flagBars.mapIndexed { idx, bar -> Pivot(consolidationStart + idx, bar.optDouble("high", Double.NaN)) }
+        val flagLows = flagBars.mapIndexed { idx, bar -> Pivot(consolidationStart + idx, bar.optDouble("low", Double.NaN)) }
+        val flagHighStart = flagHighs.first().price
+        val flagHighEnd = flagHighs.last().price
+        val flagLowStart = flagLows.first().price
+        val flagLowEnd = flagLows.last().price
+        val impulseSize = kotlin.math.abs(impulseClose - impulseOpen)
+        val flagRange = (flagBars.maxOfOrNull { it.optDouble("high", Double.NaN) } ?: Double.NaN) -
+            (flagBars.minOfOrNull { it.optDouble("low", Double.NaN) } ?: Double.NaN)
+        val compact = impulseSize.isFinite() && flagRange.isFinite() && impulseSize > 0.0 && flagRange <= impulseSize * 0.75
+        val bullishImpulse = impulseClose > impulseOpen && impulseHigh.isFinite() && impulseLow.isFinite()
+        val bearishImpulse = impulseClose < impulseOpen && impulseHigh.isFinite() && impulseLow.isFinite()
+        val descendingChannel = flagHighEnd < flagHighStart && flagLowEnd < flagLowStart
+        val ascendingChannel = flagHighEnd > flagHighStart && flagLowEnd > flagLowStart
+        if (compact && bullishImpulse && descendingChannel) {
+            lines.add(ChartTrendLine(flagHighs.first().index, flagHighStart, flagHighs.last().index, flagHighEnd))
+            lines.add(ChartTrendLine(flagLows.first().index, flagLowStart, flagLows.last().index, flagLowEnd))
+            labels.add("پرچم صعودی احتمالی: حرکت شارپ صعودی و اصلاح فشرده؛ شکست سقف کانال هنوز باید با بسته‌شدن کندل تأیید شود.")
+        } else if (compact && bearishImpulse && ascendingChannel) {
+            lines.add(ChartTrendLine(flagHighs.first().index, flagHighStart, flagHighs.last().index, flagHighEnd))
+            lines.add(ChartTrendLine(flagLows.first().index, flagLowStart, flagLows.last().index, flagLowEnd))
+            labels.add("پرچم نزولی احتمالی: حرکت شارپ نزولی و اصلاح فشرده؛ شکست کف کانال هنوز باید با بسته‌شدن کندل تأیید شود.")
+        }
+    }
+
     // Market-structure break: compare the latest completed close with the
     // latest confirmed swing and qualify it against the preceding swing sequence.
     val previousBias = when {
