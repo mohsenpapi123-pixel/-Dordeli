@@ -1,0 +1,47 @@
+name: Live Historical Strategy Research
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mtf-backtest-stage-8
+    paths:
+      - "backend/app/strategy_research.py"
+      - "backend/app/market_data.py"
+      - "backend/scripts/run_strategy_research.py"
+      - ".github/workflows/strategy-research-live.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compare-live-strategies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      MARKET_DATA_MODE: live
+      TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/mtf-backtest-stage-8
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+      - name: Run real historical strategy comparison
+        run: python scripts/run_strategy_research.py
+      - name: Upload research results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-live-strategy-research
+          path: backend/strategy-research-results.json
+          if-no-files-found: warn
+          retention-days: 30
