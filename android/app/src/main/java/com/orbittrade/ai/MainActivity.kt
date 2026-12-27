@@ -2938,7 +2938,10 @@ fun OrbitApp() {
                                             (if (showChartSupplyDemand) technicalStructure.supplyDemandZones else emptyList()),
                                         supportLevel = if (showChartSupportResistance) technicalStructure.support else null,
                                         resistanceLevel = if (showChartSupportResistance) technicalStructure.resistance else null,
-                                        structureMarkers = if (showChartStructure) technicalStructure.structureMarkers else emptyList(),
+                                        structureMarkers = technicalStructure.structureMarkers.filter { marker ->
+                                            val isPatternMarker = marker.label.startsWith("PATTERN") || marker.label.startsWith("BREAK") || marker.label.startsWith("FLAG")
+                                            if (isPatternMarker) showChartPatterns else showChartStructure
+                                        },
                                         fibonacciLevels = if (showChartFibonacci) technicalStructure.fibonacciLevels else emptyList(),
                                         onAddTrendPoint = { index, price ->
                                             val first = pendingTrendPoint
@@ -4124,6 +4127,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     val lines = mutableListOf<ChartTrendLine>()
     fun closeEnough(a: Double, b: Double): Boolean =
         a > 0.0 && b > 0.0 && kotlin.math.abs(a - b) / ((a + b) / 2.0) <= 0.003
+    val patternMarkers = mutableListOf<ChartStructureMarker>()
     val lastTwoHighs = highs.takeLast(2)
     val lastTwoLows = lows.takeLast(2)
     if (lastTwoHighs.size == 2 && lastTwoHighs[1].index - lastTwoHighs[0].index >= 4 &&
@@ -4135,16 +4139,15 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
             .filter { it.isFinite() }.minOrNull()
         if (neckline != null && neckline < minOf(first.price, second.price)) {
             val level = (first.price + second.price) / 2.0
-            levels.add(level)
-            lines.add(ChartTrendLine(first.index, neckline, second.index, neckline))
             val invalidated = lastClose > maxOf(first.price, second.price) * 1.001
-            val confirmed = lastClose < neckline
-            val status = when {
-                invalidated -> "باطل‌شده؛ قیمت از سقف الگو عبور کرده است."
-                confirmed -> "تأییدشده؛ بسته‌شدن قیمت زیر خط گردن."
-                else -> "در حال تشکیل؛ شکست خط گردن هنوز تأیید نشده."
+            if (!invalidated) {
+                levels.add(level)
+                lines.add(ChartTrendLine(first.index, neckline, second.index, neckline))
+                val confirmed = lastClose < neckline
+                val status = if (confirmed) "تأییدشده؛ بسته‌شدن قیمت زیر خط گردن." else "در حال تشکیل؛ شکست خط گردن هنوز تأیید نشده."
+                labels.add("سقف دوقلو ${if (confirmed) "تأییدشده" else "احتمالی"} نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ خط گردن ${"%.5f".format(java.util.Locale.US, neckline)}. $status")
+                if (confirmed) patternMarkers.add(ChartStructureMarker(second.index, candles.lastIndex, neckline, false, "PATTERN ↓"))
             }
-            labels.add("سقف دوقلو ${if (confirmed) "تأییدشده" else if (invalidated) "باطل‌شده" else "احتمالی"} نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ خط گردن ${"%.5f".format(java.util.Locale.US, neckline)}. $status")
         }
     }
     if (lastTwoLows.size == 2 && lastTwoLows[1].index - lastTwoLows[0].index >= 4 &&
@@ -4156,20 +4159,18 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
             .filter { it.isFinite() }.maxOrNull()
         if (neckline != null && neckline > maxOf(first.price, second.price)) {
             val level = (first.price + second.price) / 2.0
-            levels.add(level)
-            lines.add(ChartTrendLine(first.index, neckline, second.index, neckline))
             val invalidated = lastClose < minOf(first.price, second.price) * 0.999
-            val confirmed = lastClose > neckline
-            val status = when {
-                invalidated -> "باطل‌شده؛ قیمت از کف الگو پایین‌تر رفته است."
-                confirmed -> "تأییدشده؛ بسته‌شدن قیمت بالای خط گردن."
-                else -> "در حال تشکیل؛ شکست خط گردن هنوز تأیید نشده."
+            if (!invalidated) {
+                levels.add(level)
+                lines.add(ChartTrendLine(first.index, neckline, second.index, neckline))
+                val confirmed = lastClose > neckline
+                val status = if (confirmed) "تأییدشده؛ بسته‌شدن قیمت بالای خط گردن." else "در حال تشکیل؛ شکست خط گردن هنوز تأیید نشده."
+                labels.add("کف دوقلو ${if (confirmed) "تأییدشده" else "احتمالی"} نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ خط گردن ${"%.5f".format(java.util.Locale.US, neckline)}. $status")
+                if (confirmed) patternMarkers.add(ChartStructureMarker(second.index, candles.lastIndex, neckline, true, "PATTERN ↑"))
             }
-            labels.add("کف دوقلو ${if (confirmed) "تأییدشده" else if (invalidated) "باطل‌شده" else "احتمالی"} نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ خط گردن ${"%.5f".format(java.util.Locale.US, neckline)}. $status")
         }
     }
     // Pattern confirmation uses candle closes beyond projected boundaries with an ATR buffer.
-    val patternMarkers = mutableListOf<ChartStructureMarker>()
     val recentRanges = candles.takeLast(20).mapNotNull { bar ->
         val h = bar.optDouble("high", Double.NaN)
         val l = bar.optDouble("low", Double.NaN)
