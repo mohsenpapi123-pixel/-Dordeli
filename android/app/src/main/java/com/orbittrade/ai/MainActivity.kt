@@ -816,6 +816,12 @@ fun OrbitApp() {
                                         Text(if (direction == "buy") "BUY • جهت غالب صعودی" else if (direction == "sell") "SELL • جهت غالب نزولی" else "جهت غالب نامشخص",
                                             color = if (direction == "buy") Mint else Color(0xFFFF8290), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                                         Text("صعود: $upPct٪                         نزول: $downPct٪", color = TextMain, fontWeight = FontWeight.Bold)
+                                        if (detail.optString("probability_basis") == "indicator_ensemble_uncalibrated") {
+                                            Text(
+                                                "توجه: این درصدها برآورد جهت از ترکیب اندیکاتورها هستند، نه احتمال سود؛ اعتبار آماری آن‌ها هنوز تأیید نشده است.",
+                                                color = Warning, fontSize = 11.sp
+                                            )
+                                        }
                                         Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF284768))) {
                                             if (upPct > 0) Box(Modifier.weight(upPct.toFloat()).fillMaxHeight().background(Mint))
                                             if (downPct > 0) Box(Modifier.weight(downPct.toFloat()).fillMaxHeight().background(Color(0xFFFF7185)))
