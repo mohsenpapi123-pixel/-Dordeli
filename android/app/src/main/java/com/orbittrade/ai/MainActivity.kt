@@ -1015,7 +1015,8 @@ fun OrbitApp() {
                                                 selectedCandleIndex = null,
                                                 onAddLevel = {},
                                                 onSelectCandle = {},
-                                                trendLines = detailChartStructure.trendLines
+                                                trendLines = detailChartStructure.trendLines,
+                                                liquidityLevels = detailChartStructure.liquidityPrices
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
@@ -2747,6 +2748,7 @@ fun OrbitApp() {
                                         onAddLevel = { chartLevels = chartLevels + it },
                                         onSelectCandle = { selectedCandleIndex = it },
                                         trendLines = chartTrendLines + technicalStructure.trendLines,
+                                        liquidityLevels = technicalStructure.liquidityPrices,
                                         onAddTrendPoint = { index, price ->
                                             val first = pendingTrendPoint
                                             if (first == null) pendingTrendPoint = index to price
@@ -3121,7 +3123,8 @@ fun OrbitApp() {
                                                 selectedCandleIndex = null,
                                                 onAddLevel = {},
                                                 onSelectCandle = {},
-                                                trendLines = chartStructure.trendLines
+                                                trendLines = chartStructure.trendLines,
+                                                liquidityLevels = chartStructure.liquidityPrices
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text("● ورود", color = Color(0xFF42BFFF), fontSize = 9.sp)
@@ -3759,7 +3762,7 @@ private fun EquityCurveChart(values: List<Double>) {
     }
 }
 
-private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست")
+private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList())
 
 private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (candles.size < 12) return ChartStructure()
@@ -3945,6 +3948,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     // Equal/near-equal confirmed swing points are possible liquidity pools.
     // They are estimates from candle highs/lows, not an order-book heatmap.
     val liquidityZones = mutableListOf<String>()
+    val liquidityPrices = mutableListOf<Double>()
     fun addLiquidityCluster(points: List<Pivot>, title: String) {
         val recent = points.takeLast(12)
         for (i in recent.indices) {
@@ -3953,6 +3957,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
             }
             if (cluster.size >= 2) {
                 val price = cluster.map { it.price }.average()
+                if (price.isFinite() && price > 0.0) liquidityPrices.add(price)
                 val text = "$title حدود ${"%.5f".format(java.util.Locale.US, price)} • ${cluster.size} برخورد"
                 if (text !in liquidityZones) liquidityZones.add(text)
             }
@@ -3992,7 +3997,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     } else "برای برآورد فشار خریدار/فروشنده، ۱۰ کندل معتبر لازم است"
 
     return ChartStructure(levels.distinct(), lines, labels, support?.price, resistance?.price,
-        liquidityZones.distinct().takeLast(4), fairValueGaps.takeLast(3), marketPressure)
+        liquidityZones.distinct().takeLast(4), fairValueGaps.takeLast(3), marketPressure, liquidityPrices.distinct().takeLast(6))
 }
 private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
 
@@ -4006,6 +4011,7 @@ private fun CandleChart(
     onAddLevel: (Double) -> Unit,
     onSelectCandle: (Int) -> Unit,
     trendLines: List<ChartTrendLine> = emptyList(),
+    liquidityLevels: List<Double> = emptyList(),
     onAddTrendPoint: (Int, Double) -> Unit = { _, _ -> }
 ) {
     val lows = candles.map { it.optDouble("low") }
@@ -4018,7 +4024,7 @@ private fun CandleChart(
     } ?: emptyList()
     // Include manually drawn trend-line anchors in the visible price scale.
     val trendLinePrices = trendLines.flatMap { listOf(it.startPrice, it.endPrice) }
-    val allPrices = lows + highs + levels + signalPrices + trendLinePrices
+    val allPrices = lows + highs + levels + signalPrices + trendLinePrices + liquidityLevels
     val minPrice = (allPrices.minOrNull() ?: 0.0)
     val maxPrice = (allPrices.maxOrNull() ?: 1.0)
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
@@ -4082,6 +4088,12 @@ private fun CandleChart(
             val lineY = y(level)
             drawLine(Warning, Offset(0f, lineY), Offset(size.width, lineY),
                 strokeWidth = 2f)
+        }
+        // Liquidity is inferred from repeated confirmed swing pivots, not live order-book data.
+        liquidityLevels.forEach { level ->
+            val lineY = y(level)
+            drawLine(Color(0xFFB58CFF), Offset(0f, lineY), Offset(size.width, lineY),
+                androidx.compose.ui.graphics.Stroke(width = 1.8f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(9f, 6f))))
         }
         trendLines.forEach { line ->
             val startX = step * (line.startIndex.coerceIn(0, candles.lastIndex) + 0.5f)
