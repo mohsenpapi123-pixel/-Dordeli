@@ -97,3 +97,27 @@ def test_twelve_data_history_requests_up_to_5000_rows(monkeypatch):
 
     assert captured["outputsize"] == ["5000"]
     assert len(rows) == 5000
+
+
+
+def test_twelve_data_daily_date_only_and_timestamp_formats(monkeypatch):
+    from app import market_data
+    from datetime import timezone
+
+    monkeypatch.setattr(settings, "market_data_mode", "live")
+    monkeypatch.setattr(settings, "twelve_data_api_key", "test-key")
+    payload = {"values": [
+        {"datetime": "2008-03-19", "open": "1.5", "high": "1.6",
+         "low": "1.4", "close": "1.55", "volume": "0"},
+        {"datetime": "2008-03-20 00:00:00", "open": "1.55", "high": "1.7",
+         "low": "1.5", "close": "1.65", "volume": "0"},
+        {"datetime": "2008-03-21T00:00:00Z", "open": "1.65", "high": "1.8",
+         "low": "1.6", "close": "1.75", "volume": "0"},
+    ]}
+    monkeypatch.setattr(market_data, "_get_json", lambda _url: payload)
+
+    rows = market_data._twelve_data_candles("EURUSD", "1d", 5000)
+
+    assert len(rows) == 3
+    assert rows[0].timestamp.isoformat() == "2008-03-19T00:00:00+00:00"
+    assert all(row.timestamp.tzinfo == timezone.utc for row in rows)
