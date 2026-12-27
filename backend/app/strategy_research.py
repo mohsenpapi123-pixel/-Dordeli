@@ -87,7 +87,7 @@ def compare_strategies(symbol, timeframe, candles, *, spread_bps=2.0,
     for strategy in STRATEGIES:
         signal_fn = lambda sym, tf, history, name=strategy: _strategy_signal(name, sym, tf, history)
         full = run_backtest(
-            symbol, timeframe, candles, spread_bps=spread_bps,
+            symbol, timeframe, candles[:split], spread_bps=spread_bps,
             slippage_bps=slippage_bps, commission_bps=commission_bps,
             risk_pct=risk_pct, signal_fn=signal_fn,
         )
