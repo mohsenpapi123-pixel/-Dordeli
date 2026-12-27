@@ -68,20 +68,21 @@ def test_aligned_higher_timeframe_confirms_base_direction():
     assert result.higher_timeframe_action == "buy"
 
 
-def test_neutral_higher_timeframe_is_disclosed_without_fabricating_confirmation():
+def test_neutral_higher_timeframe_keeps_base_setup_and_discloses_missing_confirmation():
     result = apply_higher_timeframe_confirmation(
         _signal("buy", "1h"), _signal("hold", "4h")
     )
 
-    assert result.action == "hold"
+    assert result.action == "buy"
     assert result.timeframe_alignment == "neutral"
     assert result.higher_timeframe_action == "hold"
-    assert result.stop_loss is None
-    assert result.take_profit_1 is None
+    assert result.stop_loss == 99.0
+    assert result.take_profit_1 == 101.0
+    assert any("هشدار چندبازه‌ای" in reason for reason in result.reasons)
 
 
 
-def test_ranging_higher_timeframe_blocks_entry_even_if_direction_matches():
+def test_ranging_higher_timeframe_keeps_base_setup_with_warning():
     base = _signal("buy", "1h")
     higher = _signal("buy", "4h")
     higher.market_regime = "ranging"
@@ -89,7 +90,8 @@ def test_ranging_higher_timeframe_blocks_entry_even_if_direction_matches():
 
     result = apply_higher_timeframe_confirmation(base, higher)
 
-    assert result.action == "hold"
+    assert result.action == "buy"
     assert result.timeframe_alignment == "neutral"
-    assert result.stop_loss is None
+    assert result.stop_loss == 99.0
+    assert result.take_profit_1 == 101.0
     assert result.higher_timeframe_adx == 14.5
