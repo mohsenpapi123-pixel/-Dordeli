@@ -443,11 +443,29 @@ fun OrbitApp() {
                         }
                         if (requestId == signalRequestId) {
                             val ai = explanationResponse.optJSONObject("ai_explanation")
-                            aiExplanation = ai?.optString("explanation")?.takeIf { it.isNotBlank() && it != "null" }
+                            val groqText = ai?.optString("explanation")?.takeIf { it.isNotBlank() && it != "null" }
+                            val reasons = result.optJSONArray("reasons")
+                            val reasonSummary = if (reasons == null || reasons.length() == 0) {
+                                "موتور تحلیل دلیل فنی مشخصی برنگردانده است."
+                            } else {
+                                (0 until minOf(3, reasons.length())).joinToString("؛ ") { reasons.optString(it) }
+                            }
+                            val directionFa = when (result.optString("directional_action").lowercase()) {
+                                "buy" -> "جهت غالب بازار صعودی است"
+                                "sell" -> "جهت غالب بازار نزولی است"
+                                else -> "جهت بازار هنوز برتری روشنی ندارد"
+                            }
+                            val entryState = if (result.optBoolean("signal_eligible", false)) {
+                                "شرایط داده و فیلترهای ورود تأیید شده‌اند."
+                            } else {
+                                "در حال حاضر ورود معتبر تأیید نشده؛ از این خروجی به‌عنوان دستور معامله استفاده نکن."
+                            }
+                            val localSummary = "$directionFa. امتیاز تحلیل \${result.optInt("score", 0)} از ۱۰۰ در بازه \${requestedTimeframe.uppercase()}. $entryState دلایل اصلی: $reasonSummary"
+                            aiExplanation = groqText ?: localSummary
                             aiExplanationStatus = when (ai?.optString("status")) {
                                 "available" -> ""
-                                "disabled" -> "توضیح هوش مصنوعی غیرفعال است."
-                                else -> "توضیح هوش مصنوعی فعلاً در دسترس نیست."
+                                "disabled" -> "جمع‌بندی فارسی محلی نمایش داده شده؛ سرویس توضیح هوش مصنوعی روی سرور فعال نیست."
+                                else -> "جمع‌بندی فارسی محلی نمایش داده شده؛ سرویس هوش مصنوعی فعلاً پاسخ نداده است."
                             }
                         }
                     } catch (_: Exception) {
@@ -2952,7 +2970,7 @@ fun OrbitApp() {
                                             }
                                         }
                                         HorizontalDivider(color = BorderBlue)
-                                        Text("توضیح تکمیلی هوش مصنوعی", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text("توضیح هوشمند و جمع‌بندی فارسی", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         when {
                                             !aiExplanation.isNullOrBlank() -> Text(aiExplanation!!, color = TextMain, fontSize = 11.sp, lineHeight = 18.sp)
                                             aiExplanationStatus.isNotBlank() -> Text(aiExplanationStatus, color = TextMuted, fontSize = 10.sp)
