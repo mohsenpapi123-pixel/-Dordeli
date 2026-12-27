@@ -13,12 +13,27 @@ from app.strategy_research import compare_strategies
 
 MARKET_DATA_MODE = "live"
 CASES = [
+    # Short-term execution hypothesis
     ("BTCUSDT", "5m"),
     ("EURUSD", "5m"),
     ("XAUUSD", "5m"),
     ("USOIL", "5m"),
     ("US30", "5m"),
     ("NAS100", "5m"),
+    # Cross-timeframe robustness check; these are independent datasets,
+    # not extra tuning opportunities on the original M5 holdout.
+    ("BTCUSDT", "15m"),
+    ("EURUSD", "15m"),
+    ("XAUUSD", "15m"),
+    ("USOIL", "15m"),
+    ("US30", "15m"),
+    ("NAS100", "15m"),
+    ("BTCUSDT", "1h"),
+    ("EURUSD", "1h"),
+    ("XAUUSD", "1h"),
+    ("USOIL", "1h"),
+    ("US30", "1h"),
+    ("NAS100", "1h"),
 ]
 
 results = []
