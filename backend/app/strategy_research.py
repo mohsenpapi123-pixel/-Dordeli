@@ -18,6 +18,7 @@ STRATEGIES = (
     "ema_macd_pullback",
     "bollinger_rsi_reentry",
     "donchian_atr_breakout",
+    "orbit_structure_retest",
 )
 
 
@@ -117,6 +118,73 @@ def _strategy_signal(strategy, symbol, timeframe, history):
                 side, score = 1, 73
             elif price < prior_low and medium < slow and strength >= 18 and minus_di > plus_di:
                 side, score = -1, 73
+    elif strategy == "orbit_structure_retest":
+        # ORBIT Structure-Retest (OSR): trend + directional strength +
+        # confirmed range break + first controlled retest + rejection close.
+        # The breakout must be in completed history; the current candle is
+        # only the retest candle, avoiding same-bar breakout/retest lookahead.
+        if len(history) >= 230:
+            fast, medium, slow = ema(closes, 20), ema(closes, 50), ema(closes, 200)
+            prior_fast = ema(closes[:-5], 20)
+            strength, plus_di, minus_di = adx(highs, lows, closes)
+            momentum = rsi(closes)
+            candle_range = max(highs[-1] - lows[-1], price * 1e-9)
+            close_location = (price - lows[-1]) / candle_range
+            bullish_trend = (
+                fast > medium > slow and fast > prior_fast
+                and strength >= 18 and strength <= 38
+                and plus_di > minus_di and 50 <= momentum <= 68
+                and price >= fast and price - fast <= 1.5 * volatility
+            )
+            bearish_trend = (
+                fast < medium < slow and fast < prior_fast
+                and strength >= 18 and strength <= 38
+                and minus_di > plus_di and 32 <= momentum <= 50
+                and price <= fast and fast - price <= 1.5 * volatility
+            )
+            long_setup = short_setup = False
+            # Only the first six completed bars after a 20-bar range break
+            # are eligible for a retest. The breakout level is frozen at
+            # the prior range, never recalculated using the retest candle.
+            for breakout_index in range(max(20, len(history) - 7), len(history) - 1):
+                prior = history[breakout_index - 20:breakout_index]
+                if len(prior) != 20:
+                    continue
+                ceiling = max(c.high for c in prior)
+                floor = min(c.low for c in prior)
+                breakout_close = closes[breakout_index]
+                held_after_break = all(
+                    closes[k] >= ceiling for k in range(breakout_index + 1, len(history) - 1)
+                )
+                held_after_break_short = all(
+                    closes[k] <= floor for k in range(breakout_index + 1, len(history) - 1)
+                )
+                if (
+                    bullish_trend and breakout_close > ceiling + 0.10 * volatility
+                    and held_after_break and lows[-1] <= ceiling + 0.30 * volatility
+                    and price > ceiling and close_location >= 0.60
+                    and closes[-1] > closes[-2]
+                ):
+                    long_setup = True
+                    break
+                if (
+                    bearish_trend and breakout_close < floor - 0.10 * volatility
+                    and held_after_break_short and highs[-1] >= floor - 0.30 * volatility
+                    and price < floor and close_location <= 0.40
+                    and closes[-1] < closes[-2]
+                ):
+                    short_setup = True
+                    break
+            if long_setup:
+                structure_stop = min(lows[-8:]) - 0.15 * volatility
+                risk = price - structure_stop
+                if 0.60 * volatility <= risk <= 2.0 * volatility:
+                    side, score = 1, 76
+            elif short_setup:
+                structure_stop = max(highs[-8:]) + 0.15 * volatility
+                risk = structure_stop - price
+                if 0.60 * volatility <= risk <= 2.0 * volatility:
+                    side, score = -1, 76
     elif strategy == "baseline_ensemble":
         from .hybrid_engine import analyze
         return analyze(symbol, timeframe, history)
@@ -127,7 +195,10 @@ def _strategy_signal(strategy, symbol, timeframe, history):
         return SimpleNamespace(action="hold", entry=price, stop_loss=None, score=0)
     stop_distance = max(volatility * 1.5, price * 0.001)
     stop = price - side * stop_distance
-    tp1_multiple, tp2_multiple = (1.5, 2.5) if strategy in {"trend_pullback", "ema_macd_pullback", "donchian_atr_breakout"} else (1.0, 2.0)
+    if strategy == "orbit_structure_retest":
+        stop = structure_stop
+        stop_distance = abs(price - stop)
+    tp1_multiple, tp2_multiple = (1.5, 2.5) if strategy in {"trend_pullback", "ema_macd_pullback", "donchian_atr_breakout", "orbit_structure_retest"} else (1.0, 2.0)
     tp1 = price + side * stop_distance * tp1_multiple
     tp2 = price + side * stop_distance * tp2_multiple
     return SimpleNamespace(
