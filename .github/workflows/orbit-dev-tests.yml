@@ -20,6 +20,8 @@ permissions:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: backend
     steps:
       - name: Checkout development branch
         uses: actions/checkout@v4
