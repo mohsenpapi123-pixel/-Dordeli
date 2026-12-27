@@ -4122,15 +4122,45 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     val lastTwoLows = lows.takeLast(2)
     if (lastTwoHighs.size == 2 && lastTwoHighs[1].index - lastTwoHighs[0].index >= 4 &&
         closeEnough(lastTwoHighs[0].price, lastTwoHighs[1].price)) {
-        val level = (lastTwoHighs[0].price + lastTwoHighs[1].price) / 2.0
-        levels.add(level)
-        labels.add("سقف دوقلو احتمالی نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ تا شکست حمایت میانی، الگو قطعی نیست.")
+        val first = lastTwoHighs[0]
+        val second = lastTwoHighs[1]
+        val neckline = (first.index + 1 until second.index)
+            .map { candles[it].optDouble("low", Double.NaN) }
+            .filter { it.isFinite() }.minOrNull()
+        if (neckline != null && neckline < minOf(first.price, second.price)) {
+            val level = (first.price + second.price) / 2.0
+            levels.add(level)
+            lines.add(ChartTrendLine(first.index, neckline, second.index, neckline))
+            val invalidated = lastClose > maxOf(first.price, second.price) * 1.001
+            val confirmed = lastClose < neckline
+            val status = when {
+                invalidated -> "باطل‌شده؛ قیمت از سقف الگو عبور کرده است."
+                confirmed -> "تأییدشده؛ بسته‌شدن قیمت زیر خط گردن."
+                else -> "در حال تشکیل؛ شکست خط گردن هنوز تأیید نشده."
+            }
+            labels.add("سقف دوقلو ${if (confirmed) "تأییدشده" else if (invalidated) "باطل‌شده" else "احتمالی"} نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ خط گردن ${"%.5f".format(java.util.Locale.US, neckline)}. $status")
+        }
     }
     if (lastTwoLows.size == 2 && lastTwoLows[1].index - lastTwoLows[0].index >= 4 &&
         closeEnough(lastTwoLows[0].price, lastTwoLows[1].price)) {
-        val level = (lastTwoLows[0].price + lastTwoLows[1].price) / 2.0
-        levels.add(level)
-        labels.add("کف دوقلو احتمالی نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ تا شکست مقاومت میانی، الگو قطعی نیست.")
+        val first = lastTwoLows[0]
+        val second = lastTwoLows[1]
+        val neckline = (first.index + 1 until second.index)
+            .map { candles[it].optDouble("high", Double.NaN) }
+            .filter { it.isFinite() }.maxOrNull()
+        if (neckline != null && neckline > maxOf(first.price, second.price)) {
+            val level = (first.price + second.price) / 2.0
+            levels.add(level)
+            lines.add(ChartTrendLine(first.index, neckline, second.index, neckline))
+            val invalidated = lastClose < minOf(first.price, second.price) * 0.999
+            val confirmed = lastClose > neckline
+            val status = when {
+                invalidated -> "باطل‌شده؛ قیمت از کف الگو پایین‌تر رفته است."
+                confirmed -> "تأییدشده؛ بسته‌شدن قیمت بالای خط گردن."
+                else -> "در حال تشکیل؛ شکست خط گردن هنوز تأیید نشده."
+            }
+            labels.add("کف دوقلو ${if (confirmed) "تأییدشده" else if (invalidated) "باطل‌شده" else "احتمالی"} نزدیک ${"%.5f".format(java.util.Locale.US, level)}؛ خط گردن ${"%.5f".format(java.util.Locale.US, neckline)}. $status")
+        }
     }
     if (recentHighs.size == 3 && recentLows.size == 3) {
         val descendingHighs = recentHighs[0].price > recentHighs[1].price && recentHighs[1].price > recentHighs[2].price
