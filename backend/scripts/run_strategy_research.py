@@ -58,6 +58,24 @@ CASES = [
 
 results = []
 failures = []
+output_path = Path("strategy-research-results.json")
+
+
+def save_checkpoint():
+    """Persist completed cases immediately so long research runs remain inspectable."""
+    payload = {
+        "research_only": True,
+        "live_engine_changed": False,
+        "method": "fixed_predeclared_strategies_with_chronological_holdout",
+        "costs_bps": {"spread": 2.0, "slippage_per_side": 1.0, "commission_per_side": 1.0},
+        "completed_cases": len(results) + len(failures),
+        "total_cases": len(CASES),
+        "results": results,
+        "failures": failures,
+    }
+    output_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 for symbol, timeframe in CASES:
     try:
         provider = provider_for(symbol)
@@ -90,7 +108,7 @@ for symbol, timeframe in CASES:
         }, ensure_ascii=False))
     except Exception as exc:
         failures.append({"symbol": symbol, "timeframe": timeframe, "error": str(exc)})
-        print(json.dumps(failures[-1], ensure_ascii=False))
+        print(json.dumps(failures[-1], ensure_ascii=False), flush=True)\n        save_checkpoint()
 
 payload = {
     "research_only": True,
@@ -100,7 +118,7 @@ payload = {
     "results": results,
     "failures": failures,
 }
-Path("strategy-research-results.json").write_text(
+output_path.write_text(
     json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
 )
 if not results:
