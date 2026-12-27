@@ -34,7 +34,9 @@ async def explain_signal(signal: dict) -> dict:
     payload = {
         "model": settings.groq_model,
         "temperature": 0.2,
-        "max_completion_tokens": 700,
+        "max_completion_tokens": 1024,
+        # GPT-OSS may otherwise return reasoning separately while leaving content empty.
+        "include_reasoning": False,
         "messages": [
             {
                 "role": "system",
