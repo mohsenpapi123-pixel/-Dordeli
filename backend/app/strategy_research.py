@@ -9,7 +9,7 @@ from .backtest import run_backtest
 from .indicators import adx, atr, ema, rsi
 
 
-STRATEGIES = ("baseline_ensemble", "ema_trend", "rsi_reversion", "channel_breakout")
+STRATEGIES = ("baseline_ensemble", "ema_trend", "rsi_reversion", "channel_breakout", "trend_pullback")
 
 
 def _strategy_signal(strategy, symbol, timeframe, history):
@@ -48,6 +48,21 @@ def _strategy_signal(strategy, symbol, timeframe, history):
                 side, score = 1, 70
             elif price < prior_low and strength >= 18:
                 side, score = -1, 70
+    elif strategy == "trend_pullback":
+        # M5 hypothesis: aligned EMA trend + ADX/DMI filter + RSI pullback recovery.
+        if len(closes) >= 205:
+            fast, medium, slow = ema(closes, 20), ema(closes, 50), ema(closes, 200)
+            strength, plus_di, minus_di = adx(highs, lows, closes)
+            current_rsi = rsi(closes)
+            previous_rsi = rsi(closes[:-1])
+            prior_high = max(c.high for c in history[-4:-1])
+            prior_low = min(c.low for c in history[-4:-1])
+            bullish = fast > medium > slow and price > slow and strength >= 20 and plus_di > minus_di
+            bearish = fast < medium < slow and price < slow and strength >= 20 and minus_di > plus_di
+            if bullish and previous_rsi < 45 <= current_rsi and price > fast and price > prior_high:
+                side, score = 1, 75
+            elif bearish and previous_rsi > 55 >= current_rsi and price < fast and price < prior_low:
+                side, score = -1, 75
     elif strategy == "baseline_ensemble":
         from .hybrid_engine import analyze
         return analyze(symbol, timeframe, history)
@@ -58,8 +73,9 @@ def _strategy_signal(strategy, symbol, timeframe, history):
         return SimpleNamespace(action="hold", entry=price, stop_loss=None, score=0)
     stop_distance = max(volatility * 1.5, price * 0.001)
     stop = price - side * stop_distance
-    tp1 = price + side * stop_distance
-    tp2 = price + side * stop_distance * 2
+    tp1_multiple, tp2_multiple = (1.5, 2.5) if strategy == "trend_pullback" else (1.0, 2.0)
+    tp1 = price + side * stop_distance * tp1_multiple
+    tp2 = price + side * stop_distance * tp2_multiple
     return SimpleNamespace(
         action="buy" if side > 0 else "sell", entry=price,
         stop_loss=stop, take_profit_1=tp1, take_profit_2=tp2, score=score,
