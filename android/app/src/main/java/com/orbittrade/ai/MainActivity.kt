@@ -1638,7 +1638,7 @@ fun OrbitApp() {
                         ) {
                             Text("بخش‌های برنامه", color = TextMain,
                                 fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("۶ ابزار", color = AccentCyan, fontSize = 10.sp,
+                            Text("۵ ابزار فعال", color = AccentCyan, fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold)
                         }
                     }
@@ -1655,9 +1655,9 @@ fun OrbitApp() {
                                 OrbitMenuTile("◫", "بازارها", "فهرست نمادهای بروکر", Modifier.weight(1f)) { selectedTab = "markets"; refreshMarkets() }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OrbitMenuTile("⌁", "تکنیکال", "اندیکاتور و ابزار رسم نمودار", Modifier.weight(1f)) {
+                                OrbitMenuTile("⌁", "تکنیکال", "نمودار داخلی و خطوط تحلیل", Modifier.weight(1f)) {
                                     selectedTab = "technical"
-                                    chartProvider = "tradingview"
+                                    chartProvider = "orbit"
                                     refreshSignal()
                                 }
                                 Spacer(Modifier.weight(1f))
