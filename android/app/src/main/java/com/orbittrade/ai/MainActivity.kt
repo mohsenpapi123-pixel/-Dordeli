@@ -4093,7 +4093,7 @@ private fun CandleChart(
         liquidityLevels.forEach { level ->
             val lineY = y(level)
             drawLine(Color(0xFFB58CFF), Offset(0f, lineY), Offset(size.width, lineY),
-                androidx.compose.ui.graphics.Stroke(width = 1.8f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(9f, 6f))))
+                strokeWidth = 1.8f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(9f, 6f)))
         }
         trendLines.forEach { line ->
             val startX = step * (line.startIndex.coerceIn(0, candles.lastIndex) + 0.5f)
