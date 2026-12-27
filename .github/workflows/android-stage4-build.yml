@@ -1,5 +1,5 @@
-# Re-trigger Android APK validation for the latest feature branch state.
-name: Android Build Validation
+# Build and publish the ORBIT TRADE AI debug APK from the active development branch.
+name: ORBIT Android APK Build
 
 on:
   push:
@@ -18,16 +18,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-stage4-build-${{ github.ref }}
+  group: orbit-android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   assemble-debug-apk:
-    name: Build Android debug APK
+    name: Build ORBIT debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout stage 4 branch
+      - name: Checkout development branch
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -43,6 +43,9 @@ jobs:
 
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace -p android :app:assembleDebug
+
+      - name: Verify APK exists and is non-empty
+        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
