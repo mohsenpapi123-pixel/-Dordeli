@@ -1017,7 +1017,9 @@ fun OrbitApp() {
                                                 onSelectCandle = {},
                                                 trendLines = detailChartStructure.trendLines,
                                                 liquidityLevels = detailChartStructure.liquidityPrices,
-                                                zones = detailChartStructure.fairValueGapZones
+                                                zones = detailChartStructure.fairValueGapZones,
+                                                supportLevel = detailChartStructure.support,
+                                                resistanceLevel = detailChartStructure.resistance
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
@@ -2751,6 +2753,8 @@ fun OrbitApp() {
                                         trendLines = chartTrendLines + technicalStructure.trendLines,
                                         liquidityLevels = technicalStructure.liquidityPrices,
                                         zones = technicalStructure.fairValueGapZones,
+                                        supportLevel = technicalStructure.support,
+                                        resistanceLevel = technicalStructure.resistance,
                                         onAddTrendPoint = { index, price ->
                                             val first = pendingTrendPoint
                                             if (first == null) pendingTrendPoint = index to price
@@ -3127,7 +3131,9 @@ fun OrbitApp() {
                                                 onSelectCandle = {},
                                                 trendLines = chartStructure.trendLines,
                                                 liquidityLevels = chartStructure.liquidityPrices,
-                                                zones = chartStructure.fairValueGapZones
+                                                zones = chartStructure.fairValueGapZones,
+                                                supportLevel = chartStructure.support,
+                                                resistanceLevel = chartStructure.resistance
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text("● ورود", color = Color(0xFF42BFFF), fontSize = 9.sp)
@@ -3796,12 +3802,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     val support = lows.filter { it.price < lastClose }.maxByOrNull { it.price }
     val resistance = highs.filter { it.price > lastClose }.minByOrNull { it.price }
     val levels = mutableListOf<Double>()
-    support?.let {
-        levels.add(it.price)
-    }
-    resistance?.let {
-        levels.add(it.price)
-    }
+    // Support and resistance are passed as typed overlays, not mixed with manual levels.
     val labels = mutableListOf<String>()
     support?.let { labels.add("حمایت نزدیک: ${"%.5f".format(java.util.Locale.US, it.price)}") }
     resistance?.let { labels.add("مقاومت نزدیک: ${"%.5f".format(java.util.Locale.US, it.price)}") }
@@ -4028,6 +4029,8 @@ private fun CandleChart(
     trendLines: List<ChartTrendLine> = emptyList(),
     liquidityLevels: List<Double> = emptyList(),
     zones: List<ChartZone> = emptyList(),
+    supportLevel: Double? = null,
+    resistanceLevel: Double? = null,
     onAddTrendPoint: (Int, Double) -> Unit = { _, _ -> }
 ) {
     val lows = candles.map { it.optDouble("low") }
@@ -4041,7 +4044,8 @@ private fun CandleChart(
     // Include manually drawn trend-line anchors in the visible price scale.
     val trendLinePrices = trendLines.flatMap { listOf(it.startPrice, it.endPrice) }
     val zonePrices = zones.flatMap { listOf(it.lowerPrice, it.upperPrice) }
-    val allPrices = lows + highs + levels + signalPrices + trendLinePrices + liquidityLevels + zonePrices
+    val structurePrices = listOfNotNull(supportLevel, resistanceLevel).filter { it.isFinite() && it > 0.0 }
+    val allPrices = lows + highs + levels + signalPrices + trendLinePrices + liquidityLevels + zonePrices + structurePrices
     val minPrice = (allPrices.minOrNull() ?: 0.0)
     val maxPrice = (allPrices.maxOrNull() ?: 1.0)
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
@@ -4125,6 +4129,14 @@ private fun CandleChart(
             val lineY = y(level)
             drawLine(Warning, Offset(0f, lineY), Offset(size.width, lineY),
                 strokeWidth = 2f)
+        }
+        supportLevel?.takeIf { it.isFinite() && it > 0.0 }?.let { level ->
+            val lineY = y(level)
+            drawLine(Color(0xFF35D6B0), Offset(0f, lineY), Offset(size.width, lineY), strokeWidth = 2.4f)
+        }
+        resistanceLevel?.takeIf { it.isFinite() && it > 0.0 }?.let { level ->
+            val lineY = y(level)
+            drawLine(Color(0xFFFF9A62), Offset(0f, lineY), Offset(size.width, lineY), strokeWidth = 2.4f)
         }
         // Liquidity is inferred from repeated confirmed swing pivots, not live order-book data.
         liquidityLevels.forEach { level ->
