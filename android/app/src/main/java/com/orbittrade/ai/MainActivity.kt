@@ -279,6 +279,14 @@ fun OrbitApp() {
     var chartTrendLines by remember { mutableStateOf(listOf<ChartTrendLine>()) }
     var pendingTrendPoint by remember { mutableStateOf<Pair<Int, Double>?>(null) }
     var chartInteractionMode by remember { mutableStateOf("inspect") }
+    var showChartFvg by remember { mutableStateOf(false) }
+    var showChartSupplyDemand by remember { mutableStateOf(false) }
+    var showChartLiquidity by remember { mutableStateOf(false) }
+    var showChartStructure by remember { mutableStateOf(false) }
+    var showChartFibonacci by remember { mutableStateOf(false) }
+    var showChartTrendLines by remember { mutableStateOf(false) }
+    var showChartLevels by remember { mutableStateOf(false) }
+    var showChartSupportResistance by remember { mutableStateOf(true) }
     var chartProvider by remember { mutableStateOf("orbit") }
     var selectedCandleIndex by remember { mutableStateOf<Int?>(null) }
     var chartStatus by remember { mutableStateOf("در حال دریافت نمودار…") }
@@ -2757,18 +2765,58 @@ fun OrbitApp() {
                                         FilterChip(selected = chartInteractionMode == "draw", onClick = { chartInteractionMode = "draw"; pendingTrendPoint = null }, label = { Text("خط افقی") })
                                         FilterChip(selected = chartInteractionMode == "trendline", onClick = { chartInteractionMode = "trendline"; pendingTrendPoint = null }, label = { Text("خط روند") })
                                     }
+                                    Text("لایه‌های نمودار (برای جلوگیری از شلوغی، فقط موارد انتخابی نمایش داده می‌شوند)", color = AccentCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = showChartFvg, onCheckedChange = { showChartFvg = it })
+                                                Text("FVG", color = TextMain, fontSize = 10.sp)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = showChartSupplyDemand, onCheckedChange = { showChartSupplyDemand = it })
+                                                Text("عرضه/تقاضا", color = TextMain, fontSize = 10.sp)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = showChartLiquidity, onCheckedChange = { showChartLiquidity = it })
+                                                Text("نقدینگی", color = TextMain, fontSize = 10.sp)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = showChartSupportResistance, onCheckedChange = { showChartSupportResistance = it })
+                                                Text("حمایت/مقاومت", color = TextMain, fontSize = 10.sp)
+                                            }
+                                        }
+                                        Column(Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = showChartStructure, onCheckedChange = { showChartStructure = it })
+                                                Text("BOS/CHOCH و Sweep", color = TextMain, fontSize = 10.sp)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = showChartFibonacci, onCheckedChange = { showChartFibonacci = it })
+                                                Text("فیبوناچی", color = TextMain, fontSize = 10.sp)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = showChartTrendLines, onCheckedChange = { showChartTrendLines = it })
+                                                Text("خطوط روند", color = TextMain, fontSize = 10.sp)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(checked = showChartLevels, onCheckedChange = { showChartLevels = it })
+                                                Text("سطوح دستی/خودکار", color = TextMain, fontSize = 10.sp)
+                                            }
+                                        }
+                                    }
                                     CandleChart(
-                                        candles = chartCandles, levels = (chartLevels + technicalStructure.levels).distinct(), signal = signal,
+                                        candles = chartCandles, levels = if (showChartLevels) (chartLevels + technicalStructure.levels).distinct() else emptyList(), signal = signal,
                                         interactionMode = chartInteractionMode, selectedCandleIndex = selectedCandleIndex,
                                         onAddLevel = { chartLevels = chartLevels + it },
                                         onSelectCandle = { selectedCandleIndex = it },
-                                        trendLines = chartTrendLines + technicalStructure.trendLines,
-                                        liquidityLevels = technicalStructure.liquidityPrices,
-                                        zones = technicalStructure.fairValueGapZones + technicalStructure.supplyDemandZones,
-                                        supportLevel = technicalStructure.support,
-                                        resistanceLevel = technicalStructure.resistance,
-                                        structureMarkers = technicalStructure.structureMarkers,
-                                                fibonacciLevels = technicalStructure.fibonacciLevels,
+                                        trendLines = if (showChartTrendLines) chartTrendLines + technicalStructure.trendLines else emptyList(),
+                                        liquidityLevels = if (showChartLiquidity) technicalStructure.liquidityPrices else emptyList(),
+                                        zones = (if (showChartFvg) technicalStructure.fairValueGapZones else emptyList()) +
+                                            (if (showChartSupplyDemand) technicalStructure.supplyDemandZones else emptyList()),
+                                        supportLevel = if (showChartSupportResistance) technicalStructure.support else null,
+                                        resistanceLevel = if (showChartSupportResistance) technicalStructure.resistance else null,
+                                        structureMarkers = if (showChartStructure) technicalStructure.structureMarkers else emptyList(),
+                                        fibonacciLevels = if (showChartFibonacci) technicalStructure.fibonacciLevels else emptyList(),
                                         onAddTrendPoint = { index, price ->
                                             val first = pendingTrendPoint
                                             if (first == null) pendingTrendPoint = index to price
@@ -4215,13 +4263,14 @@ private fun CandleChart(
     val zonePrices = zones.flatMap { listOf(it.lowerPrice, it.upperPrice) }
     val structurePrices = listOfNotNull(supportLevel, resistanceLevel).filter { it.isFinite() && it > 0.0 }
     val fibonacciPrices = fibonacciLevels.map { it.price }
-    val allPrices = lows + highs + levels + signalPrices + trendLinePrices + liquidityLevels + zonePrices + structurePrices + fibonacciPrices
+    // Hidden overlays must not distort the candle price scale.
+    val allPrices = lows + highs + signalPrices + levels + trendLinePrices + liquidityLevels + zonePrices + structurePrices + fibonacciPrices
     val minPrice = (allPrices.minOrNull() ?: 0.0)
     val maxPrice = (allPrices.maxOrNull() ?: 1.0)
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
 
     Canvas(
-        modifier = Modifier.fillMaxWidth().height(250.dp)
+        modifier = Modifier.fillMaxWidth().height(330.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF163251))
             .pointerInput(candles, minPrice, maxPrice, interactionMode) {
