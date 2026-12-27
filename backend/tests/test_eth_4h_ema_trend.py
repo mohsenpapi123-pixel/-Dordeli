@@ -25,7 +25,11 @@ def _wire_live_signal(monkeypatch, candidate):
 
     candles = get_demo_candles("ETHUSDT", "4h", 250)
     calls = []
-    monkeypatch.setattr(main, "get_candles", lambda *args: candles)
+    candle_requests = []
+    def fetch_candles(*args):
+        candle_requests.append(args)
+        return candles
+    monkeypatch.setattr(main, "get_candles", fetch_candles)
     monkeypatch.setattr(main, "analyze", lambda *args: _base_signal())
 
     def research_signal(strategy, symbol, timeframe, history):
@@ -43,7 +47,7 @@ def _wire_live_signal(monkeypatch, candidate):
         },
     )
     monkeypatch.setattr(main, "market_for", lambda symbol: "crypto")
-    return main, calls
+    return main, calls, candle_requests
 
 
 def test_ethusdt_4h_uses_forward_validated_ema_trend(monkeypatch):
@@ -55,11 +59,12 @@ def test_ethusdt_4h_uses_forward_validated_ema_trend(monkeypatch):
         take_profit_2=105.0,
         score=74,
     )
-    main, calls = _wire_live_signal(monkeypatch, candidate)
+    main, calls, candle_requests = _wire_live_signal(monkeypatch, candidate)
 
     result = main.signal("ETHUSDT", "4h")
 
     assert calls == [("ema_trend", "ETHUSDT", "4h")]
+    assert candle_requests == [("ETHUSDT", "4h", 1000)]
     assert result.action == "buy"
     assert result.directional_action == "buy"
     assert result.entry == 100.0
