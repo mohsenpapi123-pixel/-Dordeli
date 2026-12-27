@@ -34,6 +34,13 @@ CASES = [
     ("USOIL", "1h"),
     ("US30", "1h"),
     ("NAS100", "1h"),
+    # Longer-horizon robustness check: Yahoo daily futures history spans up to 2y.
+    ("BTCUSDT", "1d"),
+    ("EURUSD", "1d"),
+    ("XAUUSD", "1d"),
+    ("USOIL", "1d"),
+    ("US30", "1d"),
+    ("NAS100", "1d"),
 ]
 
 results = []
