@@ -2758,7 +2758,7 @@ fun OrbitApp() {
                                 if (chartProvider == "tradingview") {
                                     TradingViewChart(symbol = tradingViewSymbol(selected), interval = tradingViewInterval(chartTimeframe))
                                     Text("در نوار ابزار نمودار TradingView می‌توانی اندیکاتورها (Indicators)، خطوط روند، خطوط افقی، کانال‌ها و ابزارهای ترسیم را انتخاب کنی. برای بارگذاری این نمودار اتصال اینترنت لازم است.", color = TextMuted, fontSize = 10.sp)
-                                } else if (chartCandles.isNotEmpty()) {
+                                } else {
                                     val technicalStructure = remember(chartCandles) { detectChartStructure(chartCandles) }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         FilterChip(selected = chartInteractionMode == "inspect", onClick = { chartInteractionMode = "inspect"; pendingTrendPoint = null }, label = { Text("انتخاب کندل") })
@@ -2804,6 +2804,7 @@ fun OrbitApp() {
                                             }
                                         }
                                     }
+                                    if (chartCandles.isNotEmpty()) {
                                     CandleChart(
                                         candles = chartCandles, levels = if (showChartLevels) (chartLevels + technicalStructure.levels).distinct() else emptyList(), signal = signal,
                                         interactionMode = chartInteractionMode, selectedCandleIndex = selectedCandleIndex,
@@ -2833,6 +2834,15 @@ fun OrbitApp() {
                                             technicalStructure.labels.forEach { Text("• $it", color = TextMain, fontSize = 10.sp, lineHeight = 15.sp) }
                                             technicalStructure.liquidityZones.forEach { Text("• $it", color = Warning, fontSize = 10.sp, lineHeight = 15.sp) }
                                             if (technicalStructure.labels.isEmpty() && technicalStructure.liquidityZones.isEmpty()) Text("الگوی معتبر یا خوشه نقدینگی در داده فعلی شناسایی نشد.", color = TextMuted, fontSize = 10.sp)
+                                        }
+                                    }
+                                    } else {
+                                        Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("کندل‌های نمودار هنوز دریافت نشده‌اند.", color = Warning, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            Text("وضعیت: $chartStatus", color = TextMuted, fontSize = 10.sp)
+                                            Button(onClick = { chartStatus = "در حال تلاش مجدد…"; refreshSignal() }, modifier = Modifier.fillMaxWidth()) {
+                                                Text("تلاش مجدد برای بارگذاری نمودار")
+                                            }
                                         }
                                     }
                                     Text(when {
