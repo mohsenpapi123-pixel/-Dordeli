@@ -1020,7 +1020,8 @@ fun OrbitApp() {
                                                 zones = detailChartStructure.fairValueGapZones + detailChartStructure.supplyDemandZones,
                                                 supportLevel = detailChartStructure.support,
                                                 resistanceLevel = detailChartStructure.resistance,
-                                                structureMarkers = detailChartStructure.structureMarkers
+                                                structureMarkers = detailChartStructure.structureMarkers,
+                                                fibonacciLevels = detailChartStructure.fibonacciLevels
                                             )
                                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
@@ -2589,7 +2590,8 @@ fun OrbitApp() {
                                     zones = liveChartStructure.fairValueGapZones + liveChartStructure.supplyDemandZones,
                                     supportLevel = liveChartStructure.support,
                                     resistanceLevel = liveChartStructure.resistance,
-                                    structureMarkers = liveChartStructure.structureMarkers
+                                    structureMarkers = liveChartStructure.structureMarkers,
+                                                fibonacciLevels = liveChartStructure.fibonacciLevels
                                 )
                                 signal?.let { analysis ->
                                     Text("نقشه تحلیل روی نمودار", color = Mint, fontWeight = FontWeight.Bold)
@@ -2764,6 +2766,7 @@ fun OrbitApp() {
                                         supportLevel = technicalStructure.support,
                                         resistanceLevel = technicalStructure.resistance,
                                         structureMarkers = technicalStructure.structureMarkers,
+                                                fibonacciLevels = technicalStructure.fibonacciLevels,
                                         onAddTrendPoint = { index, price ->
                                             val first = pendingTrendPoint
                                             if (first == null) pendingTrendPoint = index to price
@@ -3791,8 +3794,9 @@ private data class ChartZone(
 )
 
 private data class ChartStructureMarker(val startIndex: Int, val endIndex: Int, val price: Double, val bullish: Boolean, val label: String)
+private data class ChartFibLevel(val ratio: Double, val price: Double, val startIndex: Int, val endIndex: Int)
 
-private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList(), val fairValueGapZones: List<ChartZone> = emptyList(), val supplyDemandZones: List<ChartZone> = emptyList(), val structureMarkers: List<ChartStructureMarker> = emptyList())
+private data class ChartStructure(val levels: List<Double> = emptyList(), val trendLines: List<ChartTrendLine> = emptyList(), val labels: List<String> = emptyList(), val support: Double? = null, val resistance: Double? = null, val liquidityZones: List<String> = emptyList(), val fairValueGaps: List<String> = emptyList(), val marketPressure: String = "داده کافی نیست", val liquidityPrices: List<Double> = emptyList(), val fairValueGapZones: List<ChartZone> = emptyList(), val supplyDemandZones: List<ChartZone> = emptyList(), val structureMarkers: List<ChartStructureMarker> = emptyList(), fibonacciLevels: List<ChartFibLevel> = emptyList())
 
 private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     if (candles.size < 12) return ChartStructure()
@@ -3909,6 +3913,19 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     }
     val lastSwingHigh = highs.lastOrNull()
     val lastSwingLow = lows.lastOrNull()
+    val fibonacciLevels = mutableListOf<ChartFibLevel>()
+    if (lastSwingHigh != null && lastSwingLow != null && lastSwingHigh.index != lastSwingLow.index) {
+        val swingLow = minOf(lastSwingHigh.price, lastSwingLow.price)
+        val swingHigh = maxOf(lastSwingHigh.price, lastSwingLow.price)
+        val swingRange = swingHigh - swingLow
+        if (swingRange.isFinite() && swingRange > 0.0) {
+            val upswing = lastSwingLow.index < lastSwingHigh.index
+            listOf(0.236, 0.382, 0.5, 0.618, 0.786).forEach { ratio ->
+                val price = if (upswing) swingHigh - swingRange * ratio else swingLow + swingRange * ratio
+                fibonacciLevels.add(ChartFibLevel(ratio, price, minOf(lastSwingLow.index, lastSwingHigh.index), candles.lastIndex))
+            }
+        }
+    }
     val structureMarkers = mutableListOf<ChartStructureMarker>()
     if (lastSwingHigh != null && lastClose > lastSwingHigh.price) {
         val isChoch = previousBias == "bearish"
@@ -4078,7 +4095,8 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
         liquidityZones.distinct().takeLast(4), fairValueGaps.takeLast(3), marketPressure, liquidityPrices.distinct().takeLast(6),
         fairValueGapZones = fairValueGapZones.takeLast(3),
         supplyDemandZones = supplyDemandZones.distinctBy { "${it.startIndex}:${it.bullish}" }.takeLast(3),
-        structureMarkers = structureMarkers)
+        structureMarkers = structureMarkers,
+        fibonacciLevels = fibonacciLevels)
 }
 private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
 
@@ -4097,6 +4115,7 @@ private fun CandleChart(
     supportLevel: Double? = null,
     resistanceLevel: Double? = null,
     structureMarkers: List<ChartStructureMarker> = emptyList(),
+    fibonacciLevels: List<ChartFibLevel> = emptyList(),
     onAddTrendPoint: (Int, Double) -> Unit = { _, _ -> }
 ) {
     val lows = candles.map { it.optDouble("low") }
@@ -4111,7 +4130,8 @@ private fun CandleChart(
     val trendLinePrices = trendLines.flatMap { listOf(it.startPrice, it.endPrice) }
     val zonePrices = zones.flatMap { listOf(it.lowerPrice, it.upperPrice) }
     val structurePrices = listOfNotNull(supportLevel, resistanceLevel).filter { it.isFinite() && it > 0.0 }
-    val allPrices = lows + highs + levels + signalPrices + trendLinePrices + liquidityLevels + zonePrices + structurePrices
+    val fibonacciPrices = fibonacciLevels.map { it.price }
+    val allPrices = lows + highs + levels + signalPrices + trendLinePrices + liquidityLevels + zonePrices + structurePrices + fibonacciPrices
     val minPrice = (allPrices.minOrNull() ?: 0.0)
     val maxPrice = (allPrices.maxOrNull() ?: 1.0)
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
@@ -4155,6 +4175,14 @@ private fun CandleChart(
         fun y(price: Double): Float {
             val normalized = ((price - minPrice) / range).coerceIn(0.0, 1.0)
             return (size.height.toDouble() * (1.0 - normalized)).toFloat()
+        }
+
+        // Auto Fibonacci retracements from the latest confirmed swing leg.
+        fibonacciLevels.forEach { fib ->
+            if (fib.startIndex in candles.indices && fib.endIndex in candles.indices && fib.price.isFinite()) {
+                val fy = y(fib.price)
+                drawLine(Color(0xFFFFD166).copy(alpha = 0.72f), Offset(0f, fy), Offset(size.width, fy), strokeWidth = 1.2f)
+            }
         }
 
         // Draw confirmed BOS/CHOCH levels from the broken swing to the confirming candle.
