@@ -31,3 +31,43 @@ def test_demo_provider_policy_is_explicit(monkeypatch):
     policy = provider_policy_for("BTCUSDT")
     assert policy["provider_id"] == "SYNTHETIC_DEMO"
     assert policy["commercial_redistribution"] is False
+
+
+
+def test_binance_history_paginates_and_returns_unique_chronological_rows(monkeypatch):
+    from urllib.parse import urlparse, parse_qs
+    from app import market_data
+
+    calls = []
+
+    def fake_get_json(url):
+        params = parse_qs(urlparse(url).query)
+        calls.append(params)
+        end_time = int(params["endTime"][0]) if "endTime" in params else None
+        if end_time is None:
+            start = 1000
+            count = 1000
+        else:
+            start = 900
+            count = 100
+        return [
+            [i * 60_000, "100", "102", "99", "101", "10"]
+            for i in range(start, start + count)
+        ]
+
+    monkeypatch.setattr(market_data, "_get_json", fake_get_json)
+    rows = market_data._binance_candles("BTCUSDT", "1m", 1100)
+
+    assert len(calls) == 2
+    assert len(rows) == 1100
+    assert rows[0].timestamp.timestamp() == 900 * 60
+    assert rows[-1].timestamp.timestamp() == 1999 * 60
+    assert all(rows[i].timestamp < rows[i + 1].timestamp for i in range(len(rows) - 1))
+
+
+def test_binance_history_rejects_limits_above_safe_page_cap():
+    import pytest
+    from app.market_data import _binance_candles
+
+    with pytest.raises(ValueError, match="between 50 and 5000"):
+        _binance_candles("BTCUSDT", "1h", 5001)
