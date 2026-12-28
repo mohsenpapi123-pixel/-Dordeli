@@ -504,6 +504,37 @@ fun OrbitApp() {
                     chartCandles = candles
                     chartStatus = if (candles.isEmpty()) "داده نمودار موجود نیست"
                         else "تعداد " + candles.size + " کندل • آخرین: " + candles.last().optString("timestamp")
+                }
+                if (requestId == signalRequestId) {
+                    liquidityBusy = true
+                    liquidityByTimeframe = emptyMap()
+                }
+                try {
+                    val frames = listOf("1m", "5m", "15m", "1h", "4h", "1d")
+                    val results = withContext(Dispatchers.IO) {
+                        frames.associateWith { frame ->
+                            runCatching {
+                                val raw = Api.candles(requestedSymbol, frame, 100)
+                                val frameCandles = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
+                                detectChartStructure(frameCandles).liquidityZones
+                            }.getOrDefault(emptyList())
+                        }
+                    }
+                    if (requestId == signalRequestId) liquidityByTimeframe = results
+                } finally {
+                    if (requestId == signalRequestId) liquidityBusy = false
+                }
+            } catch (chartError: Exception) {
+                if (requestId == signalRequestId) {
+                    chartStatus = "نمودار بارگذاری نشد: " + (chartError.message ?: "خطای دریافت کندل")
+                    chartCandles = emptyList()
+                }
+            }
+        }
+        scope.launch {
+            error = null
+            try {
+                // The signal is the primary result. Optional chart/status/reference requests
                 // must never prevent a valid signal from being displayed.
                 val result = withContext(Dispatchers.IO) {
                     Api.signal(requestedSymbol, requestedTimeframe)
