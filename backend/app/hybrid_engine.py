@@ -86,7 +86,10 @@ def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Sign
 
 
 def _validate_candles(candles, timeframe: str) -> None:
-    minimum = 200 if timeframe in {"1m", "5m", "1d"} else MIN_ANALYSIS_CANDLES
+    # The live provider may return fewer than 200 closed bars on some frames.
+    # The engine switches to EMA100 below FULL_EMA_WARMUP_CANDLES, so 100 is
+    # the true minimum needed for its longest indicator on every supported TF.
+    minimum = MIN_ANALYSIS_CANDLES
     if len(candles) < minimum:
         raise ValueError(
             f"At least {minimum} closed candles are required for {timeframe} analysis; "
