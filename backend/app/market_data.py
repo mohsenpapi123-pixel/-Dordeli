@@ -595,7 +595,7 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
         if len(candles) < 50:
             raise MarketDataUnavailable("Provider returned fewer than 50 complete candles; analysis refused.")
         _store_candles(symbol, timeframe, candles)
-        return list(candles[-limit:])
+        return list(candles[-effective_limit:])
 
 
 def market_for(symbol: str) -> str:
