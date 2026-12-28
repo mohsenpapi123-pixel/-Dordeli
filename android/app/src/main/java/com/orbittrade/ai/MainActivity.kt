@@ -4304,11 +4304,14 @@ private fun CandleChart(
     val minPrice = (allPrices.minOrNull() ?: 0.0)
     val maxPrice = (allPrices.maxOrNull() ?: 1.0)
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
-    var zoomFactor by remember(candles.size) { mutableFloatStateOf(1f) }
-    var verticalPan by remember(candles.size) { mutableFloatStateOf(0f) }
-    var visibleCount by remember(candles.size) { mutableIntStateOf(candles.size.coerceAtLeast(1)) }
-    var visibleStartIndex by remember(candles.size) { mutableIntStateOf(0) }
-    var horizontalZoomFactor by remember(candles.size) { mutableFloatStateOf(1f) }
+    // Candle count alone is not a dataset identity: switching symbols/timeframes
+    // can return the same number of bars and otherwise preserve an invalid viewport.
+    val chartDataKey = "${candles.firstOrNull()?.toString().orEmpty()}|${candles.lastOrNull()?.toString().orEmpty()}|${candles.size}"
+    var zoomFactor by remember(chartDataKey) { mutableFloatStateOf(1f) }
+    var verticalPan by remember(chartDataKey) { mutableFloatStateOf(0f) }
+    var visibleCount by remember(chartDataKey) { mutableIntStateOf(candles.size.coerceAtLeast(1)) }
+    var visibleStartIndex by remember(chartDataKey) { mutableIntStateOf(0) }
+    var horizontalZoomFactor by remember(chartDataKey) { mutableFloatStateOf(1f) }
     val visibleRange = range / zoomFactor.toDouble()
     val midPrice = (minPrice + maxPrice) / 2.0
     val viewMinPrice = midPrice - visibleRange / 2.0 + verticalPan.toDouble()
@@ -4353,7 +4356,7 @@ private fun CandleChart(
                     }
                 }
             }
-            .pointerInput(candles.size) {
+            .pointerInput(chartDataKey) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
                     val oldCount = visibleCount.coerceAtLeast(1)
                     val plotWidthForGesture = (size.width - axisGutterPx).coerceAtLeast(size.width * 0.72f)
