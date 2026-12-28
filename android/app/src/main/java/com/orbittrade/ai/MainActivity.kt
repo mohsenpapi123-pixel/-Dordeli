@@ -4403,7 +4403,7 @@ private fun CandleChart(
 
         // Auto Fibonacci retracements from the latest confirmed swing leg.
         fibonacciLevels.forEach { fib ->
-            if (fib.startIndex in candles.indices && fib.endIndex in candles.indices && fib.price.isFinite()) {
+            if (fib.startIndex <= visibleEndIndex && fib.endIndex >= safeStartIndex && fib.price.isFinite()) {
                 val fy = y(fib.price)
                 drawLine(Color(0xFFFFD166).copy(alpha = 0.72f), Offset(0f, fy), Offset(plotWidth, fy), strokeWidth = 1.2f)
                 val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -4424,10 +4424,10 @@ private fun CandleChart(
 
         // Draw confirmed BOS/CHOCH levels from the broken swing to the confirming candle.
         structureMarkers.forEach { marker ->
-            if (marker.startIndex in candles.indices && marker.endIndex in candles.indices && marker.price.isFinite()) {
+            if (marker.startIndex <= visibleEndIndex && marker.endIndex >= safeStartIndex && marker.price.isFinite()) {
                 val markerColor = if (marker.label.startsWith("SWEEP")) Color(0xFFB58CFF) else Color(0xFF55A7FF)
-                val startX = xForIndex(marker.startIndex)
-                val endX = xForIndex(marker.endIndex)
+                val startX = xForIndex(marker.startIndex.coerceIn(safeStartIndex, visibleEndIndex))
+                val endX = xForIndex(marker.endIndex.coerceIn(safeStartIndex, visibleEndIndex))
                 val markerY = y(marker.price)
                 drawLine(markerColor.copy(alpha = 0.82f), Offset(startX, markerY), Offset(endX, markerY), strokeWidth = 2.2f)
                 drawCircle(markerColor, radius = 4.5f, center = Offset(endX, markerY))
