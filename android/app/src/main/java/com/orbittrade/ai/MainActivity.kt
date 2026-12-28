@@ -1896,6 +1896,23 @@ fun OrbitApp() {
                                 Text("به‌روزرسانی خودکار هر ۱۵ ثانیه هنگام باز بودن این صفحه",
                                     color = AccentCyan, fontSize = 10.sp)
                                 Text("نمادهای ثبت‌شده: " + watchlistSymbols.size, color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                if (watchlistSymbols.isNotEmpty()) {
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        watchlistSymbols.toList().sorted().forEach { symbol ->
+                                            FilterChip(selected = selected.equals(symbol, true), onClick = {
+                                                selected = symbol
+                                                selectedTab = "analysis_detail"
+                                                refreshSignal()
+                                            }, label = { Text(symbol, fontSize = 10.sp) })
+                                        }
+                                    }
+                                }
+                                Button(onClick = { selectedTab = "markets"; refreshMarkets() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0878D1))) {
+                                    Text("＋ افزودن نماد از فهرست بازارها")
+                                }
                             }
                         }
                     }
