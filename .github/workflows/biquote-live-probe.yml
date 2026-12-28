@@ -1,0 +1,67 @@
+name: Biquote Live Data Probe
+
+on:
+  push:
+    branches:
+      - feature/mtf-backtest-stage-8
+    paths:
+      - ".github/workflows/biquote-live-probe.yml"
+  workflow_dispatch:
+
+jobs:
+  biquote-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe live quotes and OHLC for ORBIT priority markets
+        run: |
+          python - <<'PY'
+          import json
+          import urllib.request
+          import urllib.error
+
+          BASE = "https://biquote.io"
+          SYMBOLS = ("XAUUSD", "USTEC", "US30")
+          INTERVALS = ("1h", "4h")
+          failures = []
+
+          def get_json(path):
+              url = BASE + path
+              req = urllib.request.Request(url, headers={
+                  "Accept": "application/json",
+                  "User-Agent": "ORBIT-TRADE-AI-Biquote-Probe/1.0",
+              })
+              with urllib.request.urlopen(req, timeout=25) as response:
+                  raw = response.read().decode("utf-8")
+                  return response.status, json.loads(raw)
+
+          for symbol in SYMBOLS:
+              try:
+                  status, quote = get_json(f"/api/{symbol}")
+                  print(f"QUOTE {symbol} HTTP {status}:")
+                  print(json.dumps(quote, ensure_ascii=False)[:5000])
+                  if not isinstance(quote, dict) or not quote:
+                      raise RuntimeError("empty or non-object quote payload")
+                  for key in ("bid", "ask", "mid", "timestamp", "stale"):
+                      if key not in quote:
+                          print(f"NOTE {symbol}: quote field missing: {key}")
+              except Exception as exc:
+                  failures.append(f"{symbol} quote: {type(exc).__name__}: {exc}")
+
+              for interval in INTERVALS:
+                  try:
+                      status, candles = get_json(
+                          f"/api/{symbol}/ohlc?interval={interval}&limit=200"
+                      )
+                      print(f"OHLC {symbol} {interval} HTTP {status}:")
+                      print(json.dumps(candles, ensure_ascii=False)[:8000])
+                      if candles is None or candles == {} or candles == []:
+                          raise RuntimeError("empty OHLC payload")
+                  except Exception as exc:
+                      failures.append(
+                          f"{symbol} {interval} OHLC: {type(exc).__name__}: {exc}"
+                      )
+
+          if failures:
+              raise SystemExit("BIQUOTE PROBE FAILED:\\n" + "\\n".join(failures))
+          print("BIQUOTE PROBE COMPLETED: inspect payloads above before adapter integration.")
+          PY
