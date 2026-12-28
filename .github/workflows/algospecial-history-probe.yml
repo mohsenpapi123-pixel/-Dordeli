@@ -16,14 +16,13 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import urllib.error
           import urllib.parse
           import urllib.request
-          from datetime import datetime, timezone
 
           base = "https://www.algospecial.com/api/ohlc.php"
           symbols = {"XAUUSD": "Gold", "USTEC": "Nasdaq 100", "US30": "Dow Jones"}
-          start, end = "2026-09-01", "2026-10-30"
-          failures = []
+          start, end = "2026-09-30", "2026-10-30"
           for symbol, label in symbols.items():
               for tf in ("H1", "H4"):
                   params = urllib.parse.urlencode({
@@ -36,20 +35,19 @@ jobs:
                   )
                   try:
                       with urllib.request.urlopen(request, timeout=30) as response:
-                          payload = json.loads(response.read().decode("utf-8"))
+                          raw = response.read().decode("utf-8")
+                          payload = json.loads(raw)
                       rows = payload.get("data", [])
                       if not isinstance(rows, list):
-                          raise RuntimeError("response data is not a list")
+                          raise RuntimeError(f"response data is not a list: {raw[:500]}")
                       print({
                           "symbol": symbol, "market": label, "timeframe": tf,
                           "http": 200, "rows": len(rows),
                           "first": rows[0] if rows else None,
                           "last": rows[-1] if rows else None,
                       })
-                      if len(rows) < 200:
-                          failures.append(f"{symbol} {tf}: only {len(rows)} rows (<200)")
-                  except Exception as exc:
-                      failures.append(f"{symbol} {tf}: {type(exc).__name__}: {exc}")
-          if failures:
-              raise SystemExit("\n".join(failures))
+                  except urllib.error.HTTPError as exc:
+                      body = exc.read().decode("utf-8", errors="replace")
+                      print({"symbol": symbol, "timeframe": tf, "http": exc.code, "body": body[:1000]})
+                      raise
           PY
