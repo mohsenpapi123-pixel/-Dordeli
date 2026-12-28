@@ -56,7 +56,7 @@ def _cached_candles(symbol: str, timeframe: str, limit: int) -> list[Candle] | N
     expires_at, candles = cached
     if time.monotonic() >= expires_at or len(candles) < limit:
         return None
-    return list(candles[-effective_limit:])
+    return list(candles[-limit:])
 
 
 def _store_candles(symbol: str, timeframe: str, candles: list[Candle]) -> None:
