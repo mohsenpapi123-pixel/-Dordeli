@@ -3546,6 +3546,7 @@ fun OrbitApp() {
                     "signals" to ("خانه" to "⌂"),
                     "markets" to ("بازارها" to "◫"),
                     "watchlist" to ("واچ‌لیست" to "☆"),
+                    "technical" to ("تکنیکال" to "⌁"),
                     "reports" to ("گزارش‌ها" to "▤"),
                     "more" to ("بیشتر" to "⋯")
                 )
