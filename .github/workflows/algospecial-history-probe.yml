@@ -1,0 +1,55 @@
+name: AlgoSpecial Historical API Probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mtf-backtest-stage-8
+    paths:
+      - ".github/workflows/algospecial-history-probe.yml"
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe free historical OHLC for priority markets
+        run: |
+          python - <<'PY'
+          import json
+          import urllib.parse
+          import urllib.request
+          from datetime import datetime, timezone
+
+          base = "https://www.algospecial.com/api/ohlc.php"
+          symbols = {"XAUUSD": "Gold", "USTEC": "Nasdaq 100", "US30": "Dow Jones"}
+          start, end = "2026-09-01", "2026-10-30"
+          failures = []
+          for symbol, label in symbols.items():
+              for tf in ("H1", "H4"):
+                  params = urllib.parse.urlencode({
+                      "symbol": symbol, "tf": tf, "from": start, "to": end,
+                      "format": "json",
+                  })
+                  request = urllib.request.Request(
+                      f"{base}?{params}",
+                      headers={"User-Agent": "ORBIT-Trade-AI/market-data-validation", "Accept": "application/json"},
+                  )
+                  try:
+                      with urllib.request.urlopen(request, timeout=30) as response:
+                          payload = json.loads(response.read().decode("utf-8"))
+                      rows = payload.get("data", [])
+                      if not isinstance(rows, list):
+                          raise RuntimeError("response data is not a list")
+                      print({
+                          "symbol": symbol, "market": label, "timeframe": tf,
+                          "http": 200, "rows": len(rows),
+                          "first": rows[0] if rows else None,
+                          "last": rows[-1] if rows else None,
+                      })
+                      if len(rows) < 200:
+                          failures.append(f"{symbol} {tf}: only {len(rows)} rows (<200)")
+                  except Exception as exc:
+                      failures.append(f"{symbol} {tf}: {type(exc).__name__}: {exc}")
+          if failures:
+              raise SystemExit("\n".join(failures))
+          PY
