@@ -126,3 +126,30 @@ def test_twelve_data_daily_date_only_and_timestamp_formats(monkeypatch):
     assert len(rows) == 3
     assert rows[0].timestamp.isoformat() == "2008-03-19T00:00:00+00:00"
     assert all(row.timestamp.tzinfo == timezone.utc for row in rows)
+
+
+
+def test_biquote_requests_are_clamped_to_documented_rolling_window(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from app import market_data
+    from app.models import Candle
+
+    monkeypatch.setattr(settings, "market_data_mode", "live")
+    market_data.clear_candle_cache()
+    captured = {}
+
+    def fake_biquote(symbol, timeframe, limit):
+        captured.update(symbol=symbol, timeframe=timeframe, limit=limit)
+        now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        return [
+            Candle(timestamp=now - timedelta(hours=limit - i),
+                   open=100.0, high=102.0, low=99.0, close=101.0, volume=10.0)
+            for i in range(limit)
+        ]
+
+    monkeypatch.setattr(market_data, "_biquote_candles", fake_biquote)
+    rows = market_data.get_candles("XAUUSD", "1h", 250)
+
+    assert captured == {"symbol": "XAUUSD", "timeframe": "1h", "limit": 168}
+    assert len(rows) == 168
+    market_data.clear_candle_cache()
