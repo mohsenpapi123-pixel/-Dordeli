@@ -2981,8 +2981,12 @@ fun OrbitApp() {
                                     Text("ORBIT • TECHNICAL", color = AccentCyan, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
                                     Text("تحلیل تکنیکال", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                                     Text("نمودار، ساختار بازار و سطوح ورود و خروج؛ بدون اجرای معامله.", color = TextMuted, fontSize = 11.sp)
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        listOf("XAUUSD", "NAS100", "US30").forEach { symbol ->
+                                    Row(
+                                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        defaultWatchlistSymbols.forEach { symbol ->
+                                            val displayName = watchlistDisplayNames[symbol] ?: symbol
                                             FilterChip(
                                                 selected = selected.equals(symbol, true),
                                                 onClick = {
@@ -2995,7 +2999,7 @@ fun OrbitApp() {
                                                         refreshSignal()
                                                     }
                                                 },
-                                                label = { Text(symbol, fontSize = 10.sp) }
+                                                label = { Text("$displayName ($symbol)", fontSize = 10.sp, maxLines = 1) }
                                             )
                                         }
                                     }
