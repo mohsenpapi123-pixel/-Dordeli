@@ -1983,6 +1983,7 @@ fun OrbitApp() {
                     }
                 }
                 }
+                }
 
                 if (selectedTab == "watchlist") {
                     item {
