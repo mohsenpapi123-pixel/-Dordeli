@@ -7,6 +7,7 @@ on:
       - feature/mtf-backtest-stage-8
     paths:
       - ".github/workflows/algospecial-strategy-research-2025.yml"
+      - "backend/app/strategy_research.py"
 
 jobs:
   research:
