@@ -68,6 +68,28 @@ jobs:
                   except Exception as exc:
                       failures.append(f"{symbol} {interval} OHLC: {type(exc).__name__}: {exc}")
 
+          # Probe whether the documented from/to parameters expose deeper history
+          # beyond the rolling-window limits, which currently block EMA200 warm-up.
+          from urllib.parse import urlencode
+          for symbol in SYMBOLS:
+              for interval in ("5m", "15m", "1h", "4h"):
+                  try:
+                      query = urlencode({
+                          "interval": interval,
+                          "limit": 1000,
+                          "from": "2026-12-01T00:00:00Z",
+                          "to": "2026-12-28T00:00:00Z",
+                      })
+                      status, payload = get_json(f"/api/{symbol}/ohlc?{query}")
+                      bars = payload.get("bars") if isinstance(payload, dict) else None
+                      if not isinstance(bars, list):
+                          raise RuntimeError(f"unexpected date-range OHLC response: {str(payload)[:500]}")
+                      closed = [b for b in bars if b.get("isOpen") is False]
+                      stamps = [datetime.fromisoformat(b["openTime"].replace("Z","+00:00")) for b in closed]
+                      print(f"RANGE {symbol} {interval}: HTTP={status} requested=1000 closed={len(closed)} oldest={min(stamps).isoformat() if stamps else 'none'} newest={max(stamps).isoformat() if stamps else 'none'}")
+                  except Exception as exc:
+                      failures.append(f"{symbol} {interval} date-range OHLC: {type(exc).__name__}: {exc}")
+
           if failures:
               raise SystemExit("BIQUOTE VALIDATION FAILED:\\n" + "\\n".join(failures))
           print("BIQUOTE VALIDATION PASSED: all priority markets returned fresh quotes and minimum valid closed bars.")
