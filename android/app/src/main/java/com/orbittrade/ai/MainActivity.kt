@@ -744,7 +744,7 @@ fun OrbitApp() {
     }
 
     LaunchedEffect(selectedTab) {
-        if (selectedTab == "accounts" || selectedTab == "signals") {
+        if (selectedTab == "accounts") {
             while (true) {
                 refreshAccount()
                 delay(15_000)
