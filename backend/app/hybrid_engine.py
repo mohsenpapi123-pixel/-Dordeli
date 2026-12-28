@@ -137,10 +137,10 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
 
     if e20 > e50 > e_long and price > e_long:
         bullish += 25
-        reasons.append("ساختار میانگین‌های نمایی و موقعیت قیمت، روند صعودی را تأیید می‌کند (EMA20 بالاتر از EMA50 و EMA50 بالاتر از EMA{long_ema_period}؛ قیمت بالاتر از EMA{long_ema_period} است).")
+        reasons.append(f"ساختار میانگین‌های نمایی و موقعیت قیمت، روند صعودی را تأیید می‌کند (EMA20 بالاتر از EMA50 و EMA50 بالاتر از EMA{long_ema_period}؛ قیمت بالاتر از EMA{long_ema_period} است).")
     elif e20 < e50 < e_long and price < e_long:
         bearish += 25
-        reasons.append("ساختار میانگین‌های نمایی و موقعیت قیمت، روند نزولی را تأیید می‌کند (EMA20 پایین‌تر از EMA50 و EMA50 پایین‌تر از EMA{long_ema_period}؛ قیمت پایین‌تر از EMA{long_ema_period} است).")
+        reasons.append(f"ساختار میانگین‌های نمایی و موقعیت قیمت، روند نزولی را تأیید می‌کند (EMA20 پایین‌تر از EMA50 و EMA50 پایین‌تر از EMA{long_ema_period}؛ قیمت پایین‌تر از EMA{long_ema_period} است).")
     else:
         reasons.append("ساختار میانگین‌های نمایی یا موقعیت قیمت یکدست نیست؛ تأیید روند ضعیف است.")
 
