@@ -455,6 +455,31 @@ fun OrbitApp() {
             chartStatus = "در حال دریافت نمودار $requestedSymbol…"
         }
         signalBusy = true
+        // Load chart candles independently of signal calculation. A slow or failed
+        // signal endpoint must not leave the technical workspace blank.
+        scope.launch {
+            try {
+                val rawCandles = withContext(Dispatchers.IO) {
+                    Api.candles(requestedSymbol, requestedTimeframe, 150)
+                }
+                val candles = (0 until rawCandles.length()).mapNotNull { rawCandles.optJSONObject(it) }
+                if (requestId == signalRequestId &&
+                    selected == requestedSymbol && chartTimeframe == requestedTimeframe) {
+                    chartCandles = candles
+                    chartStatus = if (candles.isEmpty()) {
+                        "کندلی از منبع داده دریافت نشد"
+                    } else {
+                        "نمودار مستقل • ${candles.size} کندل دریافت شد"
+                    }
+                }
+            } catch (chartError: Exception) {
+                if (requestId == signalRequestId &&
+                    selected == requestedSymbol && chartTimeframe == requestedTimeframe &&
+                    chartCandles.isEmpty()) {
+                    chartStatus = "دریافت کندل‌ها ناموفق بود: ${chartError.message ?: "خطای نامشخص"}"
+                }
+            }
+        }
         // Refresh trend intelligence on every explicit analysis refresh so cached
         // multi-timeframe values cannot silently look live after the market moves.
         trendData = null
@@ -804,6 +829,7 @@ fun OrbitApp() {
                         val drawerItems = listOf(
                             Triple("signals", "خانه و تحلیل", "⌂"),
                             Triple("markets", "بازارهای جهانی", "◫"),
+                            Triple("watchlist", "واچ‌لیست من", "★"),
                             Triple("technical", "تحلیل تکنیکال", "⌁"),
                             Triple("reports", "گزارش‌های معاملاتی", "▤"),
                             Triple("more", "مرکز امکانات", "⋯"),
