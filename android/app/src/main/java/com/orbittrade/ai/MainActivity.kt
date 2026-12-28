@@ -706,6 +706,9 @@ fun OrbitApp() {
                 refreshSignal()
             }
         } else if (selectedTab == "signals" || selectedTab == "technical") {
+            // Load data immediately when opening Technical Analysis from the drawer.
+            val analysisKey = "$selected|$chartTimeframe"
+            if (loadedAnalysisKey != analysisKey && !signalBusy) refreshSignal()
             while (true) {
                 delay(60_000)
                 refreshSignal()
@@ -1859,10 +1862,19 @@ fun OrbitApp() {
                             fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 4.dp)
                         )
-                        TextButton(onClick = { toggleWatchlist(instrumentSymbol) }) {
-                            Text(if (instrumentSymbol in watchlistSymbols) "★ حذف از واچ‌لیست" else "☆ افزودن به واچ‌لیست",
-                                color = if (instrumentSymbol in watchlistSymbols) AccentCyan else Mint,
-                                fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = { toggleWatchlist(instrumentSymbol) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (instrumentSymbol in watchlistSymbols) Color(0xFF25415D) else Color(0xFF0878D1)
+                            )
+                        ) {
+                            Text(
+                                if (instrumentSymbol in watchlistSymbols) "★ حذف" else "＋ افزودن",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                     }
@@ -1881,6 +1893,13 @@ fun OrbitApp() {
                                 Text(watchlistStatus, color = TextMuted, fontSize = 10.sp)
                                 Text("به‌روزرسانی خودکار هر ۱۵ ثانیه هنگام باز بودن این صفحه",
                                     color = AccentCyan, fontSize = 10.sp)
+                                Button(
+                                    onClick = { selectedTab = "markets"; refreshMarkets() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0878D1))
+                                ) {
+                                    Text("＋ افزودن نماد از فهرست بازارها")
+                                }
                             }
                         }
                     }
