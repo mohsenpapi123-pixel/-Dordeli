@@ -38,7 +38,7 @@ def evaluate_directional_estimates(symbol, timeframe, candles, *, horizon_bars=1
         )
     # Validate the entire window, including future target candles that are never
     # passed to the signal engine as history.
-    _validate_candles(candles)
+    _validate_candles(candles, timeframe)
 
     evaluator = signal_fn or analyze
     observations = []
