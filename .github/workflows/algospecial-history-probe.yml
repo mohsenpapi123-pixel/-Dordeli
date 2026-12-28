@@ -12,24 +12,23 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe six months of pre-2026 OHLC history
+      - name: Validate six months of pre-2026 OHLC history
         run: |
           python - <<'PY'
           import datetime as dt
           import json
-          import urllib.error
+          import math
           import urllib.parse
           import urllib.request
 
           base = "https://www.algospecial.com/api/ohlc.php"
           symbols = {"XAUUSD": "Gold", "USTEC": "Nasdaq 100", "US30": "Dow Jones"}
-          start = dt.date(2025, 5, 1)
-          end = dt.date(2025, 10, 30)
+          start, end = dt.date(2025, 5, 1), dt.date(2025, 10, 30)
+          expected = {"H1": 200, "H4": 200}
+
           for symbol, label in symbols.items():
-              for tf in ("H1", "H4"):
-                  cursor = start
-                  all_rows = []
-                  failures = []
+              for tf, minimum in expected.items():
+                  cursor, all_rows, failures = start, [], []
                   while cursor <= end:
                       chunk_end = min(cursor + dt.timedelta(days=30), end)
                       params = urllib.parse.urlencode({
@@ -37,44 +36,56 @@ jobs:
                           "from": cursor.isoformat(), "to": chunk_end.isoformat(),
                           "format": "json",
                       })
-                      request = urllib.request.Request(
+                      req = urllib.request.Request(
                           f"{base}?{params}",
                           headers={"User-Agent": "ORBIT-Trade-AI/market-data-validation", "Accept": "application/json"},
                       )
                       try:
-                          with urllib.request.urlopen(request, timeout=30) as response:
+                          with urllib.request.urlopen(req, timeout=30) as response:
                               payload = json.loads(response.read().decode("utf-8"))
                           rows = payload.get("data", [])
                           if not isinstance(rows, list):
-                              raise RuntimeError("response data is not a list")
+                              raise RuntimeError("data field is not a list")
                           all_rows.extend(rows)
-                          print({
-                              "symbol": symbol, "timeframe": tf,
-                              "window": f"{cursor.isoformat()}..{chunk_end.isoformat()}",
-                              "http": 200, "rows": len(rows),
-                          })
+                          print({"symbol": symbol, "tf": tf, "window": f"{cursor}..{chunk_end}", "http": 200, "rows": len(rows)})
                       except Exception as exc:
                           failures.append({"window": f"{cursor}..{chunk_end}", "error": str(exc)})
-                          print({"symbol": symbol, "timeframe": tf, "window": f"{cursor}..{chunk_end}", "error": str(exc)})
                       cursor = chunk_end + dt.timedelta(days=1)
 
-                  # Preserve raw rows for validation; report candidate timestamp fields and unique rows.
-                  date_keys = ("time", "timestamp", "datetime", "date", "openTime", "t")
-                  observed_keys = sorted({key for row in all_rows if isinstance(row, dict) for key in row})
-                  unique = {}
-                  for index, row in enumerate(all_rows):
-                      if not isinstance(row, dict):
-                          continue
-                      stamp = next((str(row[k]) for k in date_keys if k in row), f"__row_{index}")
-                      unique[stamp] = row
-                  ordered = sorted(unique.values(), key=lambda row: next((str(row[k]) for k in date_keys if k in row), ""))
-                  print({
+                  parsed, invalid = [], []
+                  for row in all_rows:
+                      try:
+                          stamp = dt.datetime.strptime(row["Timestamp"], "%Y.%m.%d %H:%M:%S")
+                          o, h, low, c = (float(row[k]) for k in ("Open", "High", "Low", "Close"))
+                          if not all(math.isfinite(x) and x > 0 for x in (o, h, low, c)):
+                              raise ValueError("non-positive or non-finite OHLC")
+                          if h < max(o, c, low) or low > min(o, c, h):
+                              raise ValueError("inconsistent high/low")
+                          parsed.append((stamp, row))
+                      except Exception as exc:
+                          invalid.append(str(exc))
+
+                  parsed.sort(key=lambda item: item[0])
+                  stamps = [item[0] for item in parsed]
+                  unique_stamps = sorted(set(stamps))
+                  duplicates = len(stamps) - len(unique_stamps)
+                  gaps = []
+                  step = dt.timedelta(hours=1 if tf == "H1" else 4)
+                  for left, right in zip(unique_stamps, unique_stamps[1:]):
+                      delta = right - left
+                      if delta > step:
+                          gaps.append({"from": left.isoformat(), "to": right.isoformat(), "hours": delta.total_seconds() / 3600})
+
+                  summary = {
                       "SUMMARY": True, "symbol": symbol, "market": label, "timeframe": tf,
-                      "total_rows": len(all_rows), "unique_rows": len(unique),
-                      "timestamp_keys": [k for k in date_keys if k in observed_keys],
-                      "fields": observed_keys,
-                      "first": ordered[0] if ordered else None,
-                      "last": ordered[-1] if ordered else None,
-                      "failed_windows": failures,
-                  })
+                      "rows": len(all_rows), "valid_ohlc": len(parsed),
+                      "unique_timestamps": len(unique_stamps), "duplicates": duplicates,
+                      "invalid_rows": len(invalid), "failed_windows": failures,
+                      "first": stamps[0].isoformat() if stamps else None,
+                      "last": stamps[-1].isoformat() if stamps else None,
+                      "gap_count": len(gaps), "largest_gaps": sorted(gaps, key=lambda x: x["hours"], reverse=True)[:5],
+                  }
+                  print(summary)
+                  if failures or invalid or duplicates or len(unique_stamps) < minimum:
+                      raise SystemExit(f"QUALITY GATE FAILED: {symbol} {tf}")
           PY
