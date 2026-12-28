@@ -1,0 +1,70 @@
+name: Dukascopy Public Feed Probe
+
+on:
+  push:
+    branches:
+      - feature/mtf-backtest-stage-8
+    paths:
+      - .github/workflows/dukascopy-public-feed-probe.yml
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probe recent Dukascopy tick files
+        run: |
+          python - <<'PY'
+          import datetime as dt
+          import lzma
+          import struct
+          import time
+          import urllib.request
+
+          symbols = ["XAUUSD", "USA30IDXUSD", "USATECHIDXUSD"]
+          now = dt.datetime.now(dt.timezone.utc)
+          failures = []
+          for symbol in symbols:
+              print(f"\n[{symbol}]")
+              found = False
+              for offset in range(0, 5):
+                  hour = (now - dt.timedelta(hours=offset)).replace(minute=0, second=0, microsecond=0)
+                  url = (
+                      "https://datafeed.dukascopy.com/datafeed/"
+                      f"{symbol}/{hour.year}/{hour.month-1:02d}/{hour.day:02d}/"
+                      f"{hour.hour:02d}h_ticks.bi5"
+                  )
+                  try:
+                      req = urllib.request.Request(url, headers={"User-Agent": "ORBIT-TRADE-AI-feed-check/1.0"})
+                      with urllib.request.urlopen(req, timeout=25) as response:
+                          raw = response.read()
+                          status = response.status
+                      if status != 200 or not raw:
+                          print(f"{hour.isoformat()} status={status} bytes={len(raw)}")
+                          continue
+                      try:
+                          decoded = lzma.decompress(raw, format=lzma.FORMAT_ALONE)
+                      except Exception:
+                          decoded = lzma.decompress(raw)
+                      if len(decoded) % 20:
+                          raise ValueError(f"invalid tick payload length: {len(decoded)}")
+                      count = len(decoded) // 20
+                      last_ms = struct.unpack_from(">I", decoded, (count-1)*20)[0] if count else None
+                      last_tick = hour + dt.timedelta(milliseconds=last_ms) if last_ms is not None else None
+                      age = (now - last_tick).total_seconds() if last_tick else None
+                      print(f"{hour.isoformat()} HTTP {status}, compressed={len(raw)}, ticks={count}, last_tick={last_tick}, age_seconds={age}")
+                      if count and age is not None and age < 6*3600:
+                          found = True
+                          break
+                  except Exception as exc:
+                      print(f"{hour.isoformat()} unavailable: {type(exc).__name__}: {exc}")
+              if not found:
+                  failures.append(symbol)
+          if failures:
+              raise SystemExit("No recent decodable tick data for: " + ", ".join(failures))
+          print("\nPASS: all three instruments returned recent decodable tick data.")
+          PY
