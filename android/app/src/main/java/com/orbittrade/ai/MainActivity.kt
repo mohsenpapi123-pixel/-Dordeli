@@ -3577,7 +3577,6 @@ fun OrbitApp() {
     }
 }
 
-}
 
 @Composable
 private fun MyfxbookCalendar() {
