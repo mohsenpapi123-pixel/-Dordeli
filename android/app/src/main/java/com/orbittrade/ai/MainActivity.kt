@@ -3536,6 +3536,7 @@ fun OrbitApp() {
                     }
                 }
             }
+            Box(Modifier.fillMaxSize()) {
             NavigationBar(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)),
                 windowInsets = WindowInsets(0),
@@ -3571,6 +3572,7 @@ fun OrbitApp() {
                         )
                     )
                 }
+            }
             }
         }
         }
