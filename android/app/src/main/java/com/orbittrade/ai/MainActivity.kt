@@ -727,9 +727,11 @@ fun OrbitApp() {
                 refreshSignal()
             }
         } else if (selectedTab == "signals" || selectedTab == "technical") {
-            // Load data immediately when opening Technical Analysis from the drawer.
+            // Re-fetch when the chart is empty even if the signal endpoint previously
+            // succeeded. Signal success must not mark the chart as loaded.
             val analysisKey = "$selected|$chartTimeframe"
-            if (loadedAnalysisKey != analysisKey && !signalBusy) refreshSignal()
+            val chartNeedsData = selectedTab == "technical" && chartCandles.isEmpty()
+            if ((loadedAnalysisKey != analysisKey || chartNeedsData) && !signalBusy) refreshSignal()
             while (true) {
                 delay(60_000)
                 refreshSignal()
