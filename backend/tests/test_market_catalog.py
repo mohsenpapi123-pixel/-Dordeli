@@ -24,7 +24,9 @@ def test_live_catalog_does_not_merge_mt5_inventory(monkeypatch):
 
     assert result["mode"] == "LIVE"
     assert items["BTCUSDT"]["provider"] == "BINANCE_PUBLIC"
-    assert items["XAUUSD"]["provider"] == "YAHOO_FINANCE_FUTURES_PROXY"
+    assert items["XAUUSD"]["provider"] == "BIQUOTE_CFD"
+    assert items["US30"]["provider"] == "BIQUOTE_CFD"
+    assert items["NAS100"]["provider"] == "BIQUOTE_CFD"
     assert items["XAUUSD"]["analysis_supported"] is True
     assert items["EURUSD"]["provider"] == "TWELVE_DATA"
     assert items["EURUSD"]["analysis_supported"] is False
