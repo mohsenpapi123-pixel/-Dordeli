@@ -56,3 +56,5 @@ jobs:
           retention-days: 7
 
 # Re-run the Android build for the latest development-branch chart changes.
+
+# Rebuild after the watchlist persistence refresh fix.
