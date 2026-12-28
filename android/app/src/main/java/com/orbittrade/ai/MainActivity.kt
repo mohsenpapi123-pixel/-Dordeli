@@ -552,7 +552,7 @@ fun OrbitApp() {
 
                 try {
                     val rawCandles = withContext(Dispatchers.IO) {
-                        Api.candles(requestedSymbol, requestedTimeframe, 100)
+                        Api.candles(requestedSymbol, requestedTimeframe, 150)
                     }
                     if (requestId == signalRequestId) {
                         val candles = (0 until rawCandles.length()).mapNotNull { rawCandles.optJSONObject(it) }
