@@ -6,7 +6,11 @@ from .models import Signal
 from .market_data import market_for, data_mode
 
 
-MIN_ANALYSIS_CANDLES = 200
+# Biquote's rolling history is shorter on M15/H1/H4 (192/168/180 bars).
+# Those frames use a 100-period long EMA with at least 120 closed bars;
+# frames with >=250 bars retain the full EMA200 calculation.
+MIN_ANALYSIS_CANDLES = 120
+FULL_EMA_WARMUP_CANDLES = 250
 
 HIGHER_TIMEFRAME_MAP = {
     "1m": "5m",
@@ -80,10 +84,12 @@ def apply_higher_timeframe_confirmation(base_signal: Signal, higher_signal: Sign
 
 
 
-def _validate_candles(candles) -> None:
-    if len(candles) < MIN_ANALYSIS_CANDLES:
+def _validate_candles(candles, timeframe: str) -> None:
+    minimum = 200 if timeframe in {"1m", "5m", "1d"} else MIN_ANALYSIS_CANDLES
+    if len(candles) < minimum:
         raise ValueError(
-            f"At least {MIN_ANALYSIS_CANDLES} candles are required for EMA200 analysis."
+            f"At least {minimum} closed candles are required for {timeframe} analysis; "
+            f"received {len(candles)}."
         )
 
     previous_timestamp = None
@@ -105,7 +111,7 @@ def _validate_candles(candles) -> None:
 
 
 def analyze(symbol: str, timeframe: str, candles) -> Signal:
-    _validate_candles(candles)
+    _validate_candles(candles, timeframe)
 
     closes = [c.close for c in candles]
     highs = [c.high for c in candles]
@@ -113,7 +119,9 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
     volumes = [c.volume for c in candles]
     price = closes[-1]
 
-    e20, e50, e200 = ema(closes, 20), ema(closes, 50), ema(closes, 200)
+    long_ema_period = 200 if len(closes) >= FULL_EMA_WARMUP_CANDLES else 100
+    e20, e50 = ema(closes, 20), ema(closes, 50)
+    e_long = ema(closes, long_ema_period)
     momentum = rsi(closes)
     volatility = atr(highs, lows, closes)
     macd_line, macd_signal, macd_histogram = macd(closes)
@@ -127,12 +135,12 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
     bearish = 0
     reasons = []
 
-    if e20 > e50 > e200 and price > e200:
+    if e20 > e50 > e_long and price > e_long:
         bullish += 25
-        reasons.append("ساختار میانگین‌های نمایی و موقعیت قیمت، روند صعودی را تأیید می‌کند (EMA20 بالاتر از EMA50 و EMA50 بالاتر از EMA200؛ قیمت بالاتر از EMA200 است).")
-    elif e20 < e50 < e200 and price < e200:
+        reasons.append("ساختار میانگین‌های نمایی و موقعیت قیمت، روند صعودی را تأیید می‌کند (EMA20 بالاتر از EMA50 و EMA50 بالاتر از EMA{long_ema_period}؛ قیمت بالاتر از EMA{long_ema_period} است).")
+    elif e20 < e50 < e_long and price < e_long:
         bearish += 25
-        reasons.append("ساختار میانگین‌های نمایی و موقعیت قیمت، روند نزولی را تأیید می‌کند (EMA20 پایین‌تر از EMA50 و EMA50 پایین‌تر از EMA200؛ قیمت پایین‌تر از EMA200 است).")
+        reasons.append("ساختار میانگین‌های نمایی و موقعیت قیمت، روند نزولی را تأیید می‌کند (EMA20 پایین‌تر از EMA50 و EMA50 پایین‌تر از EMA{long_ema_period}؛ قیمت پایین‌تر از EMA{long_ema_period} است).")
     else:
         reasons.append("ساختار میانگین‌های نمایی یا موقعیت قیمت یکدست نیست؛ تأیید روند ضعیف است.")
 
@@ -193,8 +201,8 @@ def analyze(symbol: str, timeframe: str, candles) -> Signal:
     score = max(bullish, bearish)
 
     trend_direction = (
-        "bullish" if e20 > e50 > e200 and price > e200
-        else "bearish" if e20 < e50 < e200 and price < e200
+        "bullish" if e20 > e50 > e_long and price > e_long
+        else "bearish" if e20 < e50 < e_long and price < e_long
         else "mixed"
     )
     market_regime = "trending" if adx_value >= 20 else "ranging"
