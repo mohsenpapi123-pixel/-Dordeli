@@ -707,6 +707,16 @@ fun OrbitApp() {
         refreshMarkets()
     }
 
+    // Re-read persisted symbols whenever the watchlist page is opened.
+    // This also recovers entries if the activity was recreated after adding them.
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == "watchlist") {
+            val saved = context.getSharedPreferences("orbit_watchlist", android.content.Context.MODE_PRIVATE)
+                .getStringSet("symbols", emptySet()).orEmpty().toSet()
+            if (saved != watchlistSymbols) watchlistSymbols = saved
+        }
+    }
+
     LaunchedEffect(selectedTab, watchlistSymbols) {
         if (selectedTab == "watchlist") {
             if (watchlistSymbols.isEmpty()) {
@@ -1938,6 +1948,8 @@ fun OrbitApp() {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("LIVE WATCHLIST", color = AccentCyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("واچ‌لیست من", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("تعداد نمادهای ذخیره‌شده: ${watchlistSymbols.size}", color = Mint,
+                                    fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 Text("قیمت آخرین دریافت‌شده از منبع بازار • فقط مشاهده، بدون اجرای معامله",
                                     color = Color(0xFFB8D7F5), fontSize = 10.sp)
                                 Text(watchlistStatus, color = TextMuted, fontSize = 10.sp)
