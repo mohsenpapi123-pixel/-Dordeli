@@ -323,6 +323,7 @@ fun OrbitApp() {
             .getStringSet("symbols", emptySet()).orEmpty().toSet())
     }
     var watchlistQuotes by remember { mutableStateOf<Map<String, JSONObject>>(emptyMap()) }
+    var watchlistRequestId by remember { mutableIntStateOf(0) }
     var watchlistStatus by remember { mutableStateOf("برای دریافت قیمت‌ها در حال اتصال…") }
 
     fun persistWatchlist(next: Set<String>) {
@@ -335,14 +336,16 @@ fun OrbitApp() {
     }
 
     suspend fun refreshWatchlistQuotes(symbols: List<String>) {
-        if (symbols.isEmpty()) {
+        val requestId = ++watchlistRequestId
+        val requestedSymbols = symbols.distinct()
+        if (requestedSymbols.isEmpty()) {
             watchlistStatus = "واچ‌لیست خالی است."
             watchlistQuotes = emptyMap()
             return
         }
         watchlistStatus = "در حال دریافت قیمت‌ها…"
         val fetched = withContext(Dispatchers.IO) {
-            symbols.distinct().associateWith { symbol ->
+            requestedSymbols.associateWith { symbol ->
                 runCatching {
                     val quote = Api.marketStatus(symbol, "1m")
                     val price = quote.optDouble("last_price", Double.NaN)
@@ -350,22 +353,28 @@ fun OrbitApp() {
                 }.getOrNull()
             }
         }
-        val successful = fetched.filterValues { it != null }.mapValues { (_, quote) ->
-            JSONObject(quote!!.toString())
-                .put("_orbit_cache_stale", false)
-                .put("_orbit_received_at_ms", System.currentTimeMillis())
-        }
+        // A slower, older refresh must never overwrite a newer response or
+        // repopulate symbols that were removed while the request was running.
+        if (requestId != watchlistRequestId) return
+        val activeSymbols = watchlistSymbols
+        val successful = fetched.filterValues { it != null }
+            .filterKeys { it in activeSymbols }
+            .mapValues { (_, quote) ->
+                JSONObject(quote!!.toString())
+                    .put("_orbit_cache_stale", false)
+                    .put("_orbit_received_at_ms", System.currentTimeMillis())
+            }
         // Keep the last known quote during a provider outage, but explicitly mark
         // it stale so the UI never presents cached data as a fresh live quote.
-        val retained = watchlistQuotes.filterKeys { it in symbols.toSet() }
+        val retained = watchlistQuotes.filterKeys { it in activeSymbols && it in requestedSymbols }
             .mapValues { (_, quote) ->
                 JSONObject(quote.toString()).put("_orbit_cache_stale", true)
             }
         watchlistQuotes = retained + successful
         watchlistStatus = when {
             successful.isEmpty() -> "دریافت قیمت جدید ناموفق بود؛ آخرین قیمت‌های قبلی حفظ شدند."
-            successful.size < symbols.distinct().size ->
-                "قیمت ${successful.size} از ${symbols.distinct().size} نماد تازه شد؛ مقادیر قبلی بقیه حفظ شدند."
+            successful.size < requestedSymbols.size ->
+                "قیمت ${successful.size} از ${requestedSymbols.size} نماد تازه شد؛ مقادیر قبلی بقیه حفظ شدند."
             else -> "قیمت ${successful.size} نماد با موفقیت تازه شد."
         }
     }
