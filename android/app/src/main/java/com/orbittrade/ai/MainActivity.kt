@@ -291,6 +291,7 @@ fun OrbitApp() {
     var showChartSupportResistance by remember { mutableStateOf(true) }
     var chartProvider by remember { mutableStateOf("orbit") }
     var selectedCandleIndex by remember { mutableStateOf<Int?>(null) }
+    var chartFullscreen by remember { mutableStateOf(false) }
     var chartStatus by remember { mutableStateOf("در حال دریافت نمودار…") }
     var marketDataInfo by remember { mutableStateOf<JSONObject?>(null) }
     var goldReference by remember { mutableStateOf<JSONObject?>(null) }
@@ -1175,8 +1176,12 @@ fun OrbitApp() {
                                                 supportLevel = detailChartStructure.support,
                                                 resistanceLevel = detailChartStructure.resistance,
                                                 structureMarkers = detailChartStructure.structureMarkers,
-                                                fibonacciLevels = detailChartStructure.fibonacciLevels
+                                                fibonacciLevels = detailChartStructure.fibonacciLevels,
+                                                onChartTap = { chartFullscreen = true }
                                             )
+                                            OutlinedButton(onClick = { chartFullscreen = true }, modifier = Modifier.fillMaxWidth()) {
+                                                Text("بازکردن نمودار بزرگ و بررسی دقیق قیمت‌ها")
+                                            }
                                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
                                                 Text("● ورود", color = Color(0xFF42BFFF), fontSize = 9.sp)
@@ -3142,7 +3147,8 @@ fun OrbitApp() {
                                                     chartTrendLines = chartTrendLines + ChartTrendLine(first.first, first.second, index, price)
                                                     pendingTrendPoint = null
                                                 }
-                                            }
+                                            },
+                                            onChartTap = { chartFullscreen = true }
                                         )
                                         selectedCandleIndex?.let { index ->
                                             chartCandles.getOrNull(index)?.let { candle ->
@@ -3483,6 +3489,51 @@ fun OrbitApp() {
                 }
 
             }
+            }
+            if (chartFullscreen && chartCandles.isNotEmpty()) {
+                val fullStructure = remember(chartCandles) { detectChartStructure(chartCandles) }
+                androidx.compose.ui.window.Dialog(onDismissRequest = { chartFullscreen = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                    Surface(Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(8.dp), shape = RoundedCornerShape(18.dp), color = Color(0xFF071226)) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column {
+                                    Text("${selected} • ${chartTimeframe.uppercase()}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                                    Text("نمودار بزرگ • ${chartCandles.size} کندل", color = Mint, fontSize = 10.sp)
+                                }
+                                TextButton(onClick = { chartFullscreen = false }) { Text("بستن ✕", color = Warning) }
+                            }
+                            selectedCandleIndex?.let { index -> chartCandles.getOrNull(index)?.let { candle ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    listOf("باز" to "open", "سقف" to "high", "کف" to "low", "بسته" to "close").forEach { (label, key) ->
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(label, color = TextMuted, fontSize = 9.sp)
+                                            Text("%.5f".format(java.util.Locale.US, candle.optDouble(key)), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            } }
+                            CandleChart(
+                                candles = chartCandles,
+                                levels = if (showChartLevels) (chartLevels + fullStructure.levels).distinct() else emptyList(),
+                                signal = signal, interactionMode = "inspect", selectedCandleIndex = selectedCandleIndex,
+                                onAddLevel = {}, onSelectCandle = { selectedCandleIndex = it },
+                                trendLines = (if (showChartTrendLines) chartTrendLines else emptyList()) + (if (showChartPatterns) fullStructure.trendLines else emptyList()),
+                                liquidityLevels = if (showChartLiquidity) fullStructure.liquidityPrices else emptyList(),
+                                zones = (if (showChartFvg) fullStructure.fairValueGapZones else emptyList()) + (if (showChartSupplyDemand) fullStructure.supplyDemandZones else emptyList()),
+                                supportLevel = if (showChartSupportResistance) fullStructure.support else null,
+                                resistanceLevel = if (showChartSupportResistance) fullStructure.resistance else null,
+                                structureMarkers = if (showChartStructure) fullStructure.structureMarkers else emptyList(),
+                                fibonacciLevels = if (showChartFibonacci) fullStructure.fibonacciLevels else emptyList(),
+                                chartHeight = 570.dp
+                            )
+                            Text("روی کندل بزن تا OHLC را ببینی؛ با دو انگشت زوم کن و با کشیدن نمودار جابه‌جا شو.", color = TextMuted, fontSize = 10.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = { selectedCandleIndex = null }) { Text("پاک‌کردن انتخاب", color = TextMuted) }
+                                TextButton(onClick = { chartFullscreen = false }) { Text("بازگشت به تحلیل", color = AccentCyan) }
+                            }
+                        }
+                    }
+                }
             }
             NavigationBar(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)),
@@ -4408,7 +4459,9 @@ private fun CandleChart(
     resistanceLevel: Double? = null,
     structureMarkers: List<ChartStructureMarker> = emptyList(),
     fibonacciLevels: List<ChartFibLevel> = emptyList(),
-    onAddTrendPoint: (Int, Double) -> Unit = { _, _ -> }
+    onAddTrendPoint: (Int, Double) -> Unit = { _, _ -> },
+    onChartTap: (() -> Unit)? = null,
+    chartHeight: androidx.compose.ui.unit.Dp = 330.dp
 ) {
     val lows = candles.map { it.optDouble("low") }
     val highs = candles.map { it.optDouble("high") }
@@ -4460,11 +4513,12 @@ private fun CandleChart(
         Text("${String.format(java.util.Locale.US, "%.1f", horizontalZoomFactor)}× افقی", color = TextMuted, fontSize = 10.sp)
     }
     Canvas(
-        modifier = Modifier.fillMaxWidth().height(330.dp)
+        modifier = Modifier.fillMaxWidth().height(chartHeight)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF163251))
             .pointerInput(candles, viewMinPrice, viewMaxPrice, interactionMode) {
                 detectTapGestures { tap ->
+                    if (onChartTap != null) { onChartTap(); return@detectTapGestures }
                     val priceFraction = (tap.y / size.height.toFloat()).coerceIn(0f, 1f).toDouble()
                     val tappedPrice = viewMaxPrice - priceFraction * visibleRange
                     val candleFraction = (tap.x / (size.width.toFloat() - axisGutterPx).coerceAtLeast(size.width.toFloat() * 0.72f)).coerceIn(0f, 0.9999f)
