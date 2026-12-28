@@ -33,7 +33,7 @@ def _make_multi_timeframe_evaluator(symbol, timeframe, higher_timeframe, higher_
         raise ValueError("Higher-timeframe candles are required for multi-timeframe backtesting.")
     if len(higher_candles) < 200:
         raise ValueError("At least 200 higher-timeframe candles are required for multi-timeframe backtesting.")
-    _validate_candles(higher_candles)
+    _validate_candles(higher_candles, higher_timeframe)
 
     base_duration = timedelta(minutes=TIMEFRAME_MINUTES[timeframe])
     higher_duration = timedelta(minutes=TIMEFRAME_MINUTES[higher_timeframe])
