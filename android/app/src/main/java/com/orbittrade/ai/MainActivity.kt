@@ -17,6 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -4274,16 +4275,29 @@ private fun CandleChart(
     val minPrice = (allPrices.minOrNull() ?: 0.0)
     val maxPrice = (allPrices.maxOrNull() ?: 1.0)
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
+    var zoomFactor by remember(candles.size) { mutableFloatStateOf(1f) }
+    var verticalPan by remember(candles.size) { mutableFloatStateOf(0f) }
+    val visibleRange = range / zoomFactor.toDouble()
+    val midPrice = (minPrice + maxPrice) / 2.0
+    val viewMinPrice = midPrice - visibleRange / 2.0 + verticalPan.toDouble()
+    val viewMaxPrice = midPrice + visibleRange / 2.0 + verticalPan.toDouble()
 
     val axisGutterPx = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { zoomFactor = (zoomFactor * 1.25f).coerceAtMost(8f) }) { Text("＋ زوم") }
+        TextButton(onClick = { zoomFactor = (zoomFactor / 1.25f).coerceAtLeast(1f) }) { Text("－ زوم") }
+        TextButton(onClick = { zoomFactor = 1f; verticalPan = 0f }) { Text("بازنشانی") }
+        Text("${String.format(java.util.Locale.US, "%.1f", zoomFactor)}×", color = TextMuted, fontSize = 10.sp)
+    }
     Canvas(
         modifier = Modifier.fillMaxWidth().height(330.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF163251))
-            .pointerInput(candles, minPrice, maxPrice, interactionMode) {
+            .pointerInput(candles, viewMinPrice, viewMaxPrice, interactionMode) {
                 detectTapGestures { tap ->
                     val priceFraction = (tap.y / size.height.toFloat()).coerceIn(0f, 1f).toDouble()
-                    val tappedPrice = maxPrice - priceFraction * range
+                    val tappedPrice = viewMaxPrice - priceFraction * visibleRange
                     val candleFraction = (tap.x / (size.width.toFloat() - axisGutterPx).coerceAtLeast(size.width.toFloat() * 0.72f)).coerceIn(0f, 0.9999f)
                     val candleIndex = (candleFraction * candles.size).toInt().coerceIn(0, candles.lastIndex)
                     when (interactionMode) {
@@ -4291,6 +4305,14 @@ private fun CandleChart(
                         "trendline" -> onAddTrendPoint(candleIndex, tappedPrice)
                         else -> onSelectCandle(candleIndex)
                     }
+                }
+            }
+            .pointerInput(candles.size) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    zoomFactor = (zoomFactor * zoom).coerceIn(1f, 8f)
+                    val currentRange = range / zoomFactor.toDouble()
+                    verticalPan = (verticalPan + (pan.y / size.height.coerceAtLeast(1).toFloat()) * currentRange.toFloat())
+                        .coerceIn((-range * 2.0).toFloat(), (range * 2.0).toFloat())
                 }
             }
     ) {
@@ -4314,7 +4336,7 @@ private fun CandleChart(
             )
         }
         fun y(price: Double): Float {
-            val normalized = ((price - minPrice) / range).coerceIn(0.0, 1.0)
+            val normalized = ((price - viewMinPrice) / visibleRange).coerceIn(0.0, 1.0)
             return (size.height.toDouble() * (1.0 - normalized)).toFloat()
         }
         val axisPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -4324,7 +4346,7 @@ private fun CandleChart(
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL)
         }
         repeat(5) { index ->
-            val price = maxPrice - range * index / 4.0
+            val price = viewMaxPrice - visibleRange * index / 4.0
             val label = String.format(java.util.Locale.US, "%.5f", price).trimEnd('0').trimEnd('.')
             val baseline = (size.height * index / 4f + 8f).coerceIn(16f, size.height - 3f)
             drawContext.canvas.nativeCanvas.drawText(label, plotWidth + 5f, baseline, axisPaint)
@@ -4480,6 +4502,7 @@ private fun CandleChart(
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
         )
+    }
     }
 }
 
