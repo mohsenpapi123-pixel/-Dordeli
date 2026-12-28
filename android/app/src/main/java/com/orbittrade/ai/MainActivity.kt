@@ -3021,6 +3021,23 @@ fun OrbitApp() {
                                             FilterChip(selected = chartInteractionMode == "draw", onClick = { chartInteractionMode = "draw"; pendingTrendPoint = null }, label = { Text("خط افقی") })
                                             FilterChip(selected = chartInteractionMode == "trendline", onClick = { chartInteractionMode = "trendline"; pendingTrendPoint = null }, label = { Text("خط روند") })
                                         }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (chartInteractionMode == "draw" && chartLevels.isNotEmpty()) chartLevels = chartLevels.dropLast(1)
+                                                    else if (chartTrendLines.isNotEmpty()) chartTrendLines = chartTrendLines.dropLast(1)
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("حذف آخرین رسم", fontSize = 10.sp) }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    chartLevels = emptyList()
+                                                    chartTrendLines = emptyList()
+                                                    pendingTrendPoint = null
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("پاک‌کردن رسم‌ها", fontSize = 10.sp) }
+                                        }
                                         CandleChart(
                                             candles = chartCandles,
                                             levels = if (showChartLevels) (chartLevels + technicalStructure.levels).distinct() else emptyList(),
