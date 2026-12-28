@@ -511,6 +511,24 @@ fun OrbitApp() {
                 val candles = (0 until rawCandles.length()).mapNotNull { rawCandles.optJSONObject(it) }
                 if (requestId == signalRequestId &&
                     selected == requestedSymbol && chartTimeframe == requestedTimeframe) {
+                    val previousCandles = chartCandles
+                    val selectedTimestamp = selectedCandleIndex
+                        ?.let { previousCandles.getOrNull(it)?.optString("timestamp") }
+                        ?.takeIf { !it.isNullOrBlank() }
+                    chartTrendLines = chartTrendLines.mapNotNull { line ->
+                        val startTimestamp = previousCandles.getOrNull(line.startIndex)?.optString("timestamp")
+                        val endTimestamp = previousCandles.getOrNull(line.endIndex)?.optString("timestamp")
+                        if (startTimestamp.isNullOrBlank() || endTimestamp.isNullOrBlank()) null
+                        else {
+                            val startIndex = candles.indexOfFirst { it.optString("timestamp") == startTimestamp }
+                            val endIndex = candles.indexOfFirst { it.optString("timestamp") == endTimestamp }
+                            if (startIndex < 0 || endIndex < 0) null
+                            else line.copy(startIndex = startIndex, endIndex = endIndex)
+                        }
+                    }
+                    selectedCandleIndex = selectedTimestamp?.let { timestamp ->
+                        candles.indexOfFirst { it.optString("timestamp") == timestamp }.takeIf { it >= 0 }
+                    }
                     chartCandles = candles
                     chartStatus = if (candles.isEmpty()) {
                         "کندلی از منبع داده دریافت نشد"
@@ -597,36 +615,6 @@ fun OrbitApp() {
                 }
 
                 try {
-                    val rawCandles = withContext(Dispatchers.IO) {
-                        Api.candles(requestedSymbol, requestedTimeframe, 150)
-                    }
-                    if (requestId == signalRequestId) {
-                        val candles = (0 until rawCandles.length()).mapNotNull { rawCandles.optJSONObject(it) }
-                        val previousCandles = chartCandles
-                        val selectedTimestamp = selectedCandleIndex
-                            ?.let { previousCandles.getOrNull(it)?.optString("timestamp") }
-                            ?.takeIf { !it.isNullOrBlank() }
-                        val remappedTrendLines = chartTrendLines.mapNotNull { line ->
-                            val startTimestamp = previousCandles.getOrNull(line.startIndex)?.optString("timestamp")
-                            val endTimestamp = previousCandles.getOrNull(line.endIndex)?.optString("timestamp")
-                            if (startTimestamp.isNullOrBlank() || endTimestamp.isNullOrBlank()) {
-                                null
-                            } else {
-                                val startIndex = candles.indexOfFirst { it.optString("timestamp") == startTimestamp }
-                                val endIndex = candles.indexOfFirst { it.optString("timestamp") == endTimestamp }
-                                if (startIndex < 0 || endIndex < 0) null
-                                else line.copy(startIndex = startIndex, endIndex = endIndex)
-                            }
-                        }
-                        chartTrendLines = remappedTrendLines
-                        selectedCandleIndex = selectedTimestamp?.let { timestamp ->
-                            candles.indexOfFirst { it.optString("timestamp") == timestamp }
-                                .takeIf { it >= 0 }
-                        }
-                        chartCandles = candles
-                        chartStatus = if (candles.isEmpty()) "داده نمودار موجود نیست" else
-                            "آخرین کندل: ${candles.last().optString("timestamp")}"
-                    }
                     if (requestId == signalRequestId) {
                         liquidityBusy = true
                         liquidityByTimeframe = emptyMap()
