@@ -5,15 +5,20 @@ from app.config import settings
 def test_adapter_registry_routes_each_market_family():
     assert adapter_for("BTCUSDT").provider_id == "BINANCE_PUBLIC"
     assert adapter_for("EURUSD").provider_id == "TWELVE_DATA"
-    assert adapter_for("XAUUSD").provider_id == "YAHOO_FINANCE_FUTURES_PROXY"
-    assert adapter_for("US30").provider_id == "YAHOO_FINANCE_FUTURES_PROXY"
-    assert adapter_for("NAS100").provider_id == "YAHOO_FINANCE_FUTURES_PROXY"
+    assert adapter_for("XAUUSD").provider_id == "BIQUOTE_CFD"
+    assert adapter_for("US30").provider_id == "BIQUOTE_CFD"
+    assert adapter_for("NAS100").provider_id == "BIQUOTE_CFD"
+    assert adapter_for("USOIL").provider_id == "YAHOO_FINANCE_FUTURES_PROXY"
 
 
 def test_provider_policy_exposes_restrictions_without_claiming_rights(monkeypatch):
     monkeypatch.setattr(settings, "market_data_mode", "live")
 
-    yahoo = provider_policy_for("XAUUSD")
+    biquote = provider_policy_for("XAUUSD")
+    assert biquote["usage_scope"] == "free_use_subject_to_provider_terms"
+    assert biquote["commercial_redistribution"] is None
+
+    yahoo = provider_policy_for("USOIL")
     assert yahoo["usage_scope"] == "personal_use_restrictions"
     assert yahoo["commercial_redistribution"] is False
 
