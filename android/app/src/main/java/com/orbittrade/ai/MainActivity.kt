@@ -503,7 +503,7 @@ fun OrbitApp() {
                     }
                     chartCandles = candles
                     chartStatus = if (candles.isEmpty()) "داده نمودار موجود نیست"
-                        else "تعداد ${' Optional chart/status/reference requests
+                        else "تعداد " + candles.size + " کندل • آخرین: " + candles.last().optString("timestamp")
                 // must never prevent a valid signal from being displayed.
                 val result = withContext(Dispatchers.IO) {
                     Api.signal(requestedSymbol, requestedTimeframe)
@@ -1864,7 +1864,7 @@ fun OrbitApp() {
                                 Text(watchlistStatus, color = TextMuted, fontSize = 10.sp)
                                 Text("به‌روزرسانی خودکار هر ۱۵ ثانیه هنگام باز بودن این صفحه",
                                     color = AccentCyan, fontSize = 10.sp)
-                                Text("نمادهای ثبت‌شده: ${'
+                                Text("نمادهای ثبت‌شده: " + watchlistSymbols.size, color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -9374,7 +9374,7 @@ private fun OrbitMenuTile(icon: String, title: String, subtitle: String, modifie
                 }
             } catch (chartError: Exception) {
                 if (requestId == signalRequestId) {
-                    chartStatus = "نمودار بارگذاری نشد: ${' Optional chart/status/reference requests
+                    chartStatus = "نمودار بارگذاری نشد: " + (chartError.message ?: "خطای دریافت کندل") Optional chart/status/reference requests
                 // must never prevent a valid signal from being displayed.
                 val result = withContext(Dispatchers.IO) {
                     Api.signal(requestedSymbol, requestedTimeframe)
