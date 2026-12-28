@@ -343,7 +343,11 @@ fun OrbitApp() {
         watchlistStatus = "در حال دریافت قیمت‌ها…"
         val fetched = withContext(Dispatchers.IO) {
             symbols.distinct().associateWith { symbol ->
-                runCatching { Api.marketStatus(symbol, "1m") }.getOrNull()
+                runCatching {
+                    val quote = Api.marketStatus(symbol, "1m")
+                    val price = quote.optDouble("last_price", Double.NaN)
+                    if (price.isFinite() && price > 0.0) quote else null
+                }.getOrNull()
             }
         }
         val successful = fetched.filterValues { it != null }.mapValues { (_, quote) ->
