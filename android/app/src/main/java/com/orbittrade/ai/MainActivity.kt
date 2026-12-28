@@ -4308,15 +4308,17 @@ private fun CandleChart(
         TextButton(onClick = { zoomFactor = (zoomFactor * 1.25f).coerceAtMost(8f) }) { Text("＋ عمودی") }
         TextButton(onClick = { zoomFactor = (zoomFactor / 1.25f).coerceAtLeast(1f) }) { Text("－ عمودی") }
         TextButton(onClick = {
-            val next = (visibleCount / 1.25f).toInt().coerceIn(minOf(20, candles.size.coerceAtLeast(1)), candles.size.coerceAtLeast(1))
+            val oldCount = visibleCount
+            val next = (oldCount / 1.25f).toInt().coerceIn(minOf(20, candles.size.coerceAtLeast(1)), candles.size.coerceAtLeast(1))
+            visibleStartIndex = (visibleStartIndex + oldCount - next).coerceIn(0, (candles.size - next).coerceAtLeast(0))
             visibleCount = next
-            visibleStartIndex = (visibleStartIndex + (visibleCount - next)).coerceIn(0, (candles.size - next).coerceAtLeast(0))
             horizontalZoomFactor = candles.size.toFloat() / next
         }) { Text("＋ افقی") }
         TextButton(onClick = {
-            val next = (visibleCount * 1.25f).toInt().coerceIn(minOf(20, candles.size.coerceAtLeast(1)), candles.size.coerceAtLeast(1))
+            val oldCount = visibleCount
+            val next = (oldCount * 1.25f).toInt().coerceIn(minOf(20, candles.size.coerceAtLeast(1)), candles.size.coerceAtLeast(1))
+            visibleStartIndex = (visibleStartIndex + oldCount - next).coerceIn(0, (candles.size - next).coerceAtLeast(0))
             visibleCount = next
-            visibleStartIndex = (visibleStartIndex + visibleCount - next).coerceIn(0, (candles.size - next).coerceAtLeast(0))
             horizontalZoomFactor = candles.size.toFloat() / next
         }) { Text("－ افقی") }
         TextButton(onClick = { zoomFactor = 1f; verticalPan = 0f; visibleCount = candles.size.coerceAtLeast(1); visibleStartIndex = 0; horizontalZoomFactor = 1f }) { Text("بازنشانی") }
