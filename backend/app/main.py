@@ -286,9 +286,9 @@ def _aggregate_30m_from_15m(candles: list[Candle]) -> list[Candle]:
 def _trend_result(symbol: str, timeframe: str, label: str) -> dict:
     try:
         if timeframe == "30m":
-            candles = _aggregate_30m_from_15m(get_candles(symbol, "15m", 250))
+            candles = _aggregate_30m_from_15m(get_candles(symbol, "15m", 150))
         else:
-            candles = get_candles(symbol, timeframe, 250)
+            candles = get_candles(symbol, timeframe, 150)
         if len(candles) < 60:
             raise MarketDataUnavailable(f"برای محاسبه روند حداقل ۶۰ کندل بسته لازم است؛ موجود: {len(candles)}")
         closes = [item.close for item in candles]
@@ -366,7 +366,7 @@ def signal(symbol: str, timeframe: str = "1h"):
             ("ETHUSDT", "4h"): "ema_trend",
             ("EURUSD", "1d"): "donchian_atr_breakout",
         }.get((normalized_symbol, timeframe))
-        history_limit = 1000 if research_strategy else 250
+        history_limit = 1000 if research_strategy else 150
         data = get_candles(normalized_symbol, timeframe, history_limit)
         result = analyze(normalized_symbol, timeframe, data)
         if research_strategy and data_mode() == "live":
@@ -409,7 +409,7 @@ def signal(symbol: str, timeframe: str = "1h"):
         higher_age = None
         if higher_timeframe is not None:
             try:
-                higher_data = get_candles(normalized_symbol, higher_timeframe, 250)
+                higher_data = get_candles(normalized_symbol, higher_timeframe, 150)
                 higher_result = analyze(normalized_symbol, higher_timeframe, higher_data)
                 result = apply_higher_timeframe_confirmation(result, higher_result)
                 higher_age = assess_data_age(
