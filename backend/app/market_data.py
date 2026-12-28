@@ -56,7 +56,7 @@ def _cached_candles(symbol: str, timeframe: str, limit: int) -> list[Candle] | N
     expires_at, candles = cached
     if time.monotonic() >= expires_at or len(candles) < limit:
         return None
-    return list(candles[-limit:])
+    return list(candles[-effective_limit:])
 
 
 def _store_candles(symbol: str, timeframe: str, candles: list[Candle]) -> None:
@@ -572,17 +572,21 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
         raise MarketDataUnavailable("MARKET_DATA_MODE must be 'demo', 'live' or 'amarkets_mt5'.")
     provider_id = adapter_for(symbol).provider_id
     provider_limit = _BIQUOTE_LIMITS[timeframe] if provider_id == "BIQUOTE_CFD" else (5000 if provider_id in {"BINANCE_PUBLIC", "TWELVE_DATA", "YAHOO_FINANCE_FUTURES_PROXY"} else 500)
-    if not 50 <= limit <= provider_limit:
-        raise ValueError(f"{provider_id} history limit must be between 50 and {provider_limit} candles.")
+    if limit < 50:
+        raise ValueError("Market-data history limit must be at least 50 candles.")
+    # Biquote exposes a rolling window whose size differs by timeframe. Clamp
+    # oversized consumers (e.g. the signal route's 250-bar request) to the
+    # provider's documented available history instead of failing the request.
+    effective_limit = min(limit, provider_limit)
 
     # Serialize cache misses so simultaneous callers share one provider request.
     with _CACHE_LOCK:
-        cached = _cached_candles(symbol, timeframe, limit)
+        cached = _cached_candles(symbol, timeframe, effective_limit)
         if cached is not None:
             return cached
         # Provider choice is isolated behind the adapter registry. Candle
         # validation, closed-bar filtering and cache semantics remain shared.
-        candles = adapter_for(symbol).fetch(symbol, timeframe, limit)
+        candles = adapter_for(symbol).fetch(symbol, timeframe, effective_limit)
         # Provider feeds commonly include the currently-forming intraday bar.
         # Exclude it before caching so every downstream consumer sees closed bars only.
         candles = _exclude_forming_intraday_candles(
