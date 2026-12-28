@@ -30,7 +30,7 @@ def _fetch_json(url: str):
 
 def _fallback_items():
     return [
-        {"symbol": symbol, "market": details[0], "provider": "SYNTHETIC_DEMO" if settings.market_data_mode == "demo" else ("BINANCE_PUBLIC" if details[0] == "crypto" else "YAHOO_FINANCE_FUTURES_PROXY" if details[0] in {"commodities", "indices"} else "TWELVE_DATA"),
+        {"symbol": symbol, "market": details[0], "provider": "SYNTHETIC_DEMO" if settings.market_data_mode == "demo" else ("BINANCE_PUBLIC" if details[0] == "crypto" else "BIQUOTE_CFD" if symbol in {"XAUUSD", "US30", "NAS100"} else "YAHOO_FINANCE_FUTURES_PROXY" if details[0] in {"commodities", "indices"} else "TWELVE_DATA"),
          "status": "configured", "analysis_supported": (details[0] != "forex" or bool(settings.twelve_data_api_key)), "paper_supported": details[0] in {"crypto", "forex"}}
         for symbol, details in SYMBOLS.items()
     ]
@@ -133,7 +133,11 @@ def get_market_catalog(force_refresh: bool = False):
         # Keep configured FX and signal-only index/commodity proxies visible.
         known = {item["symbol"] for item in items}
         for symbol, details in SYMBOLS.items():
-            if details[0] == "forex" and symbol not in known:
+            if symbol in {"XAUUSD", "US30", "NAS100"} and symbol not in known:
+                items.append({"symbol": symbol, "market": details[0],
+                    "provider": "BIQUOTE_CFD", "status": "configured",
+                    "analysis_supported": True, "paper_supported": False})
+            elif details[0] == "forex" and symbol not in known:
                 items.append({"symbol": symbol, "market": "forex",
                     "provider": "TWELVE_DATA", "status": "configured",
                     "analysis_supported": bool(settings.twelve_data_api_key), "paper_supported": True})
@@ -141,8 +145,10 @@ def get_market_catalog(force_refresh: bool = False):
                 items.append({"symbol": symbol, "market": details[0],
                     "provider": "YAHOO_FINANCE_FUTURES_PROXY", "status": "configured",
                     "analysis_supported": True, "paper_supported": False})
-        if any(item["market"] in {"commodities", "indices"} for item in items):
-            warnings.append("Gold, WTI, Brent and index prices use futures proxies (GC=F, CL=F, BZ=F, YM=F, NQ=F), not exact broker CFD quotes.")
+        if any(item.get("provider") == "BIQUOTE_CFD" for item in items):
+            warnings.append("XAUUSD, NAS100 (USTEC) and US30 use Biquote indicative broker CFD data; it is not exchange-licensed, may be delayed or incomplete, and has no uptime SLA.")
+        if any(item.get("provider") == "YAHOO_FINANCE_FUTURES_PROXY" for item in items):
+            warnings.append("WTI and Brent remain futures proxies (CL=F, BZ=F), not exact broker CFD quotes.")
 
         if not items:
             raise MarketDataUnavailable("No instrument catalogue is available from configured providers.")
