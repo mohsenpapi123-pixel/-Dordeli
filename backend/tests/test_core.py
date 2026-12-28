@@ -66,11 +66,13 @@ def test_demo_signal_is_bounded_and_labeled():
     assert signal.demo_data is True
 
 
-def test_signal_engine_requires_minimum_history_for_each_timeframe():
-    with pytest.raises(ValueError, match="At least 120 closed candles"):
-        analyze("BTCUSDT", "1h", get_demo_candles("BTCUSDT", "1h", 119))
-    with pytest.raises(ValueError, match="At least 200 closed candles"):
-        analyze("BTCUSDT", "1m", get_demo_candles("BTCUSDT", "1m", 199))
+@pytest.mark.parametrize("timeframe", ["1m", "5m", "15m", "1h", "4h", "1d"])
+def test_signal_engine_uses_consistent_100_candle_minimum(timeframe):
+    with pytest.raises(ValueError, match="At least 100 closed candles"):
+        analyze("BTCUSDT", timeframe, get_demo_candles("BTCUSDT", timeframe, 99))
+
+    result = analyze("BTCUSDT", timeframe, get_demo_candles("BTCUSDT", timeframe, 100))
+    assert result.timeframe == timeframe
 
 
 @pytest.mark.parametrize("timeframe", ["15m", "1h", "4h"])
