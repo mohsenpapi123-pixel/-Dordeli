@@ -1955,12 +1955,36 @@ fun OrbitApp() {
                                 Text(watchlistStatus, color = TextMuted, fontSize = 10.sp)
                                 Text("به‌روزرسانی خودکار هر ۱۵ ثانیه هنگام باز بودن این صفحه",
                                     color = AccentCyan, fontSize = 10.sp)
-                                Button(
-                                    onClick = { selectedTab = "markets"; refreshMarkets() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0878D1))
-                                ) {
-                                    Text("＋ افزودن نماد از فهرست بازارها")
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { selectedTab = "markets"; refreshMarkets() },
+                                        modifier = Modifier.weight(1.2f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0878D1))
+                                    ) {
+                                        Text("＋ افزودن نماد", fontSize = 11.sp)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val symbols = watchlistSymbols.toList()
+                                            scope.launch {
+                                                watchlistStatus = "در حال دریافت دوباره قیمت‌ها…"
+                                                val quotes = withContext(Dispatchers.IO) {
+                                                    symbols.associateWith { symbol ->
+                                                        runCatching { Api.marketStatus(symbol, "1m") }.getOrNull()
+                                                    }
+                                                }
+                                                watchlistQuotes = quotes.filterValues { it != null }.mapValues { it.value!! }
+                                                watchlistStatus = when {
+                                                    symbols.isEmpty() -> "واچ‌لیست خالی است."
+                                                    watchlistQuotes.isEmpty() -> "قیمت تازه دریافت نشد؛ اتصال منبع داده را بررسی کن."
+                                                    else -> "قیمت ${watchlistQuotes.size} نماد تازه‌سازی شد."
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("↻ تازه‌سازی قیمت", fontSize = 11.sp)
+                                    }
                                 }
                             }
                         }
@@ -2001,8 +2025,9 @@ fun OrbitApp() {
                                         }, fontSize = 9.sp)
                                     }
                                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        val priceFormat = if (symbol in setOf("XAUUSD", "NAS100", "US30")) "%.2f" else "%.5f"
                                         Text(if (price.isFinite() && price > 0.0)
-                                            "%.5f".format(java.util.Locale.US, price) else "—",
+                                            priceFormat.format(java.util.Locale.US, price) else "—",
                                             color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                         TextButton(onClick = {
                                             selected = symbol
