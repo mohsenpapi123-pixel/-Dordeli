@@ -77,8 +77,10 @@ jobs:
               for tf in timeframes:
                   candles = fetch_history(symbol, tf)
                   timeframe = "1h" if tf == "H1" else "4h"
+                  # AlgoSpecial labels Nasdaq-100 as USTEC; ORBIT uses NAS100 internally.
+                  analysis_symbol = "NAS100" if symbol == "USTEC" else symbol
                   report = compare_strategies(
-                      symbol, timeframe, candles,
+                      analysis_symbol, timeframe, candles,
                       spread_bps=2.0, slippage_bps=1.0,
                       commission_bps=1.0, risk_pct=0.5,
                       train_fraction=0.6, strategies=STRATEGIES
