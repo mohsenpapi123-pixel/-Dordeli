@@ -333,6 +333,30 @@ fun OrbitApp() {
     fun toggleWatchlist(symbol: String) {
         persistWatchlist(if (symbol in watchlistSymbols) watchlistSymbols - symbol else watchlistSymbols + symbol)
     }
+
+    suspend fun refreshWatchlistQuotes(symbols: List<String>) {
+        if (symbols.isEmpty()) {
+            watchlistStatus = "واچ‌لیست خالی است."
+            watchlistQuotes = emptyMap()
+            return
+        }
+        watchlistStatus = "در حال دریافت قیمت‌ها…"
+        val fetched = withContext(Dispatchers.IO) {
+            symbols.distinct().associateWith { symbol ->
+                runCatching { Api.marketStatus(symbol, "1m") }.getOrNull()
+            }
+        }
+        val successful = fetched.filterValues { it != null }.mapValues { it.value!! }
+        // Keep the last known quote when a provider has a temporary outage.
+        // Remove only symbols the user has actually removed from the watchlist.
+        watchlistQuotes = watchlistQuotes.filterKeys { it in symbols.toSet() } + successful
+        watchlistStatus = when {
+            successful.isEmpty() -> "دریافت قیمت جدید ناموفق بود؛ آخرین قیمت‌های قبلی حفظ شدند."
+            successful.size < symbols.distinct().size ->
+                "قیمت ${successful.size} از ${symbols.distinct().size} نماد تازه شد؛ مقادیر قبلی بقیه حفظ شدند."
+            else -> "قیمت ${successful.size} نماد با موفقیت تازه شد."
+        }
+    }
     val filteredMarkets = marketItems.filter { instrument ->
         val query = marketSearch.trim().lowercase()
         val marketMatches = marketFilter == "ALL" ||
@@ -724,20 +748,7 @@ fun OrbitApp() {
             }
             while (true) {
                 val symbols = watchlistSymbols.toList()
-                if (symbols.isNotEmpty()) {
-                    watchlistStatus = "در حال به‌روزرسانی قیمت‌ها…"
-                    val quotes = withContext(Dispatchers.IO) {
-                        symbols.associateWith { symbol ->
-                            runCatching { Api.marketStatus(symbol, "1m") }.getOrNull()
-                        }
-                    }
-                    watchlistQuotes = quotes.filterValues { it != null }.mapValues { it.value!! }
-                    watchlistStatus = if (watchlistQuotes.isEmpty()) {
-                        "قیمت زنده فعلاً دریافت نشد؛ منبع داده را بررسی کن."
-                    } else {
-                        "آخرین دریافت قیمت‌ها • به‌روزرسانی خودکار هر ۱۵ ثانیه"
-                    }
-                }
+                refreshWatchlistQuotes(symbols)
                 delay(15_000)
             }
         }
@@ -1966,20 +1977,7 @@ fun OrbitApp() {
                                     OutlinedButton(
                                         onClick = {
                                             val symbols = watchlistSymbols.toList()
-                                            scope.launch {
-                                                watchlistStatus = "در حال دریافت دوباره قیمت‌ها…"
-                                                val quotes = withContext(Dispatchers.IO) {
-                                                    symbols.associateWith { symbol ->
-                                                        runCatching { Api.marketStatus(symbol, "1m") }.getOrNull()
-                                                    }
-                                                }
-                                                watchlistQuotes = quotes.filterValues { it != null }.mapValues { it.value!! }
-                                                watchlistStatus = when {
-                                                    symbols.isEmpty() -> "واچ‌لیست خالی است."
-                                                    watchlistQuotes.isEmpty() -> "قیمت تازه دریافت نشد؛ اتصال منبع داده را بررسی کن."
-                                                    else -> "قیمت ${watchlistQuotes.size} نماد تازه‌سازی شد."
-                                                }
-                                            }
+                                            scope.launch { refreshWatchlistQuotes(symbols) }
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {
