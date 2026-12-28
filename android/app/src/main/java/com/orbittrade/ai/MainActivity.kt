@@ -318,9 +318,24 @@ fun OrbitApp() {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
 
+    val defaultWatchlistSymbols = listOf("UKOIL", "XAUUSD", "NAS100", "US30", "EURUSD", "BTCUSDT")
+    val watchlistDisplayNames = mapOf(
+        "UKOIL" to "نفت برنت",
+        "XAUUSD" to "طلا",
+        "NAS100" to "نزدک",
+        "US30" to "داوجونز",
+        "EURUSD" to "یورو / دلار",
+        "BTCUSDT" to "بیت‌کوین"
+    )
     var watchlistSymbols by remember {
-        mutableStateOf(context.getSharedPreferences("orbit_watchlist", android.content.Context.MODE_PRIVATE)
-            .getStringSet("symbols", emptySet()).orEmpty().toSet())
+        mutableStateOf(run {
+            val prefs = context.getSharedPreferences("orbit_watchlist", android.content.Context.MODE_PRIVATE)
+            val saved = prefs.getStringSet("symbols", null).orEmpty().toSet()
+            if (saved.isEmpty()) {
+                prefs.edit().putStringSet("symbols", defaultWatchlistSymbols.toSet()).apply()
+                defaultWatchlistSymbols.toSet()
+            } else saved
+        })
     }
     var watchlistQuotes by remember { mutableStateOf<Map<String, JSONObject>>(emptyMap()) }
     var watchlistRequestId by remember { mutableIntStateOf(0) }
@@ -2008,7 +2023,10 @@ fun OrbitApp() {
                             }
                         }
                     } else {
-                        items(watchlistSymbols.toList().sorted(), key = { it }) { symbol ->
+                        items(watchlistSymbols.toList().sortedWith(
+                            compareBy<String> { defaultWatchlistSymbols.indexOf(it).let { index -> if (index < 0) Int.MAX_VALUE else index } }
+                                .thenBy { it }
+                        ), key = { it }) { symbol ->
                             val quote = watchlistQuotes[symbol]
                             val price = quote?.optDouble("last_price", Double.NaN) ?: Double.NaN
                             val fresh = quote?.optString("freshness_status").orEmpty()
@@ -2017,7 +2035,8 @@ fun OrbitApp() {
                                 Row(Modifier.fillMaxWidth().padding(13.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(symbol, color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                        Text(watchlistDisplayNames[symbol]?.let { "$it  •  $symbol" } ?: symbol,
+                                            color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                                         Text(quote?.optString("source_label")?.takeIf { it.isNotBlank() }
                                             ?: "در انتظار دریافت منبع قیمت", color = TextMuted, fontSize = 9.sp)
                                         val cachedStale = quote?.optBoolean("_orbit_cache_stale", false) == true
@@ -2035,7 +2054,7 @@ fun OrbitApp() {
                                         }, fontSize = 9.sp)
                                     }
                                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        val priceFormat = if (symbol in setOf("XAUUSD", "NAS100", "US30")) "%.2f" else "%.5f"
+                                        val priceFormat = if (symbol in setOf("XAUUSD", "NAS100", "US30", "UKOIL", "BTCUSDT")) "%.2f" else "%.5f"
                                         Text(if (price.isFinite() && price > 0.0)
                                             priceFormat.format(java.util.Locale.US, price) else "—",
                                             color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
