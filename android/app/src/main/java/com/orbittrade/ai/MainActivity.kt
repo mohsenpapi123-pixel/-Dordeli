@@ -331,10 +331,9 @@ fun OrbitApp() {
         mutableStateOf(run {
             val prefs = context.getSharedPreferences("orbit_watchlist", android.content.Context.MODE_PRIVATE)
             val saved = prefs.getStringSet("symbols", null).orEmpty().toSet()
-            if (saved.isEmpty()) {
-                prefs.edit().putStringSet("symbols", defaultWatchlistSymbols.toSet()).apply()
-                defaultWatchlistSymbols.toSet()
-            } else saved
+            val merged = saved + defaultWatchlistSymbols
+            if (merged != saved) prefs.edit().putStringSet("symbols", merged).apply()
+            merged
         })
     }
     var watchlistQuotes by remember { mutableStateOf<Map<String, JSONObject>>(emptyMap()) }
@@ -347,6 +346,7 @@ fun OrbitApp() {
             .edit().putStringSet("symbols", next.toSet()).apply()
     }
     fun toggleWatchlist(symbol: String) {
+        if (symbol in defaultWatchlistSymbols && symbol in watchlistSymbols) return
         persistWatchlist(if (symbol in watchlistSymbols) watchlistSymbols - symbol else watchlistSymbols + symbol)
     }
 
@@ -759,9 +759,12 @@ fun OrbitApp() {
     // This also recovers entries if the activity was recreated after adding them.
     LaunchedEffect(selectedTab) {
         if (selectedTab == "watchlist") {
-            val saved = context.getSharedPreferences("orbit_watchlist", android.content.Context.MODE_PRIVATE)
-                .getStringSet("symbols", emptySet()).orEmpty().toSet()
-            if (saved != watchlistSymbols) watchlistSymbols = saved
+            val prefs = context.getSharedPreferences("orbit_watchlist", android.content.Context.MODE_PRIVATE)
+            val saved = prefs.getStringSet("symbols", emptySet()).orEmpty().toSet() + defaultWatchlistSymbols
+            if (saved != watchlistSymbols) {
+                watchlistSymbols = saved
+                prefs.edit().putStringSet("symbols", saved).apply()
+            }
         }
     }
 
@@ -2063,8 +2066,12 @@ fun OrbitApp() {
                                             selectedTab = "analysis_detail"
                                             refreshSignal()
                                         }) { Text("تحلیل") }
-                                        TextButton(onClick = { toggleWatchlist(symbol) }) {
-                                            Text("حذف", color = Warning, fontSize = 10.sp)
+                                        if (symbol in defaultWatchlistSymbols) {
+                                            Text("ثابت", color = Mint, fontSize = 10.sp)
+                                        } else {
+                                            TextButton(onClick = { toggleWatchlist(symbol) }) {
+                                                Text("حذف", color = Warning, fontSize = 10.sp)
+                                            }
                                         }
                                     }
                                 }
