@@ -4296,6 +4296,7 @@ private fun CandleChart(
     var verticalPan by remember(candles.size) { mutableFloatStateOf(0f) }
     var visibleCount by remember(candles.size) { mutableIntStateOf(candles.size.coerceAtLeast(1)) }
     var visibleStartIndex by remember(candles.size) { mutableIntStateOf(0) }
+    var horizontalZoomFactor by remember(candles.size) { mutableFloatStateOf(1f) }
     val visibleRange = range / zoomFactor.toDouble()
     val midPrice = (minPrice + maxPrice) / 2.0
     val viewMinPrice = midPrice - visibleRange / 2.0 + verticalPan.toDouble()
@@ -4304,10 +4305,22 @@ private fun CandleChart(
     val axisGutterPx = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { zoomFactor = (zoomFactor * 1.25f).coerceAtMost(8f) }) { Text("＋ زوم") }
-        TextButton(onClick = { zoomFactor = (zoomFactor / 1.25f).coerceAtLeast(1f) }) { Text("－ زوم") }
-        TextButton(onClick = { zoomFactor = 1f; verticalPan = 0f; visibleCount = candles.size.coerceAtLeast(1); visibleStartIndex = 0 }) { Text("بازنشانی") }
-        Text("${String.format(java.util.Locale.US, "%.1f", zoomFactor)}× • ${visibleCount} کندل", color = TextMuted, fontSize = 10.sp)
+        TextButton(onClick = { zoomFactor = (zoomFactor * 1.25f).coerceAtMost(8f) }) { Text("＋ عمودی") }
+        TextButton(onClick = { zoomFactor = (zoomFactor / 1.25f).coerceAtLeast(1f) }) { Text("－ عمودی") }
+        TextButton(onClick = {
+            val next = (visibleCount / 1.25f).toInt().coerceIn(minOf(20, candles.size.coerceAtLeast(1)), candles.size.coerceAtLeast(1))
+            visibleCount = next
+            visibleStartIndex = (visibleStartIndex + (visibleCount - next)).coerceIn(0, (candles.size - next).coerceAtLeast(0))
+            horizontalZoomFactor = candles.size.toFloat() / next
+        }) { Text("＋ افقی") }
+        TextButton(onClick = {
+            val next = (visibleCount * 1.25f).toInt().coerceIn(minOf(20, candles.size.coerceAtLeast(1)), candles.size.coerceAtLeast(1))
+            visibleCount = next
+            visibleStartIndex = (visibleStartIndex + visibleCount - next).coerceIn(0, (candles.size - next).coerceAtLeast(0))
+            horizontalZoomFactor = candles.size.toFloat() / next
+        }) { Text("－ افقی") }
+        TextButton(onClick = { zoomFactor = 1f; verticalPan = 0f; visibleCount = candles.size.coerceAtLeast(1); visibleStartIndex = 0; horizontalZoomFactor = 1f }) { Text("بازنشانی") }
+        Text("${String.format(java.util.Locale.US, "%.1f", horizontalZoomFactor)}× افقی", color = TextMuted, fontSize = 10.sp)
     }
     Canvas(
         modifier = Modifier.fillMaxWidth().height(330.dp)
@@ -4339,7 +4352,7 @@ private fun CandleChart(
                     visibleCount = nextCount
                     visibleStartIndex = (nextStartFromZoom - horizontalBars)
                         .coerceIn(0, (candles.size - nextCount).coerceAtLeast(0))
-                    zoomFactor = (candles.size.toFloat() / nextCount.coerceAtLeast(1)).coerceIn(1f, 8f)
+                    horizontalZoomFactor = (candles.size.toFloat() / nextCount.coerceAtLeast(1)).coerceAtLeast(1f)
                     val currentRange = range / zoomFactor.toDouble()
                     verticalPan = (verticalPan + (pan.y / size.height.coerceAtLeast(1).toFloat()) * currentRange.toFloat())
                         .coerceIn((-range * 2.0).toFloat(), (range * 2.0).toFloat())
