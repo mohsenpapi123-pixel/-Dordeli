@@ -112,6 +112,11 @@ def provider_policy_for(symbol: str) -> dict[str, str | bool | None]:
             "commercial_redistribution": False,
             "policy_note": "Unofficial futures proxy; Yahoo/yfinance terms do not establish commercial redistribution rights. Do not use for a public/commercial feed without separate permission.",
         },
+        "BIQUOTE_CFD": {
+            "provider_id": provider, "usage_scope": "free_use_subject_to_provider_terms",
+            "commercial_redistribution": None,
+            "policy_note": "Indicative broker CFD quotes/candles; data may be delayed, interrupted, incomplete or incorrect. Not exchange-licensed data and no uptime SLA.",
+        },
     }
     return policies[provider]
 
@@ -146,20 +151,81 @@ class YahooFuturesProxyAdapter(MarketDataAdapter):
         return _yahoo_candles(symbol, timeframe, limit)
 
 
+class BiquoteCFDAdapter(MarketDataAdapter):
+    provider_id = "BIQUOTE_CFD"
+
+    def fetch(self, symbol: str, timeframe: str, limit: int) -> list[Candle]:
+        return _biquote_candles(symbol, timeframe, limit)
+
+
+_BIQUOTE_SYMBOLS = {"XAUUSD": "XAUUSD", "NAS100": "USTEC", "US30": "US30"}
+_BIQUOTE_INTERVALS = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d"}
+_BIQUOTE_LIMITS = {"1m": 300, "5m": 288, "15m": 192, "1h": 168, "4h": 180, "1d": 500}
+
+
 _ADAPTERS: dict[str, MarketDataAdapter] = {
     "crypto": BinancePublicAdapter(),
     "forex": TwelveDataAdapter(),
     "commodities": YahooFuturesProxyAdapter(),
     "indices": YahooFuturesProxyAdapter(),
 }
+_BIQUOTE_ADAPTER = BiquoteCFDAdapter()
 
 
 def adapter_for(symbol: str) -> MarketDataAdapter:
-    market = market_for(symbol)
+    normalized = symbol.strip().upper()
+    if normalized in _BIQUOTE_SYMBOLS:
+        return _BIQUOTE_ADAPTER
+    market = market_for(normalized)
     adapter = _ADAPTERS.get(market)
     if adapter is None:
         raise MarketDataUnavailable(f"No market-data adapter configured for market: {market}")
     return adapter
+
+
+def _biquote_candles(symbol: str, timeframe: str, limit: int) -> list[Candle]:
+    """Fetch Biquote indicative CFD OHLC; API returns bars newest-first."""
+    provider_symbol = _BIQUOTE_SYMBOLS.get(symbol.strip().upper())
+    if not provider_symbol:
+        raise MarketDataUnavailable(f"Biquote does not support configured symbol: {symbol}")
+    maximum = _BIQUOTE_LIMITS[timeframe]
+    if not 50 <= limit <= maximum:
+        raise ValueError(f"Biquote {timeframe} history limit must be between 50 and {maximum} candles.")
+    query = urlencode({"interval": _BIQUOTE_INTERVALS[timeframe], "limit": limit})
+    payload = _get_json(f"https://biquote.io/api/{provider_symbol}/ohlc?{query}")
+    try:
+        bars = payload["bars"]
+        if not isinstance(bars, list):
+            raise TypeError("bars is not a list")
+        closed = [bar for bar in bars if bar.get("isOpen") is False]
+        candles = []
+        for bar in closed:
+            stamp = datetime.fromisoformat(str(bar["openTime"]).replace("Z", "+00:00"))
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            else:
+                stamp = stamp.astimezone(timezone.utc)
+            opn, high, low, close = (float(bar[key]) for key in ("open", "high", "low", "close"))
+            volume = float(bar.get("tickVolume", bar.get("volume", 0)) or 0)
+            if (not all(math.isfinite(value) for value in (opn, high, low, close, volume))
+                    or min(opn, high, low, close) <= 0
+                    or high < max(opn, close, low)
+                    or low > min(opn, close, high)):
+                continue
+            candles.append(Candle(timestamp=stamp, open=opn, high=high, low=low,
+                                  close=close, volume=volume))
+        candles.sort(key=lambda candle: candle.timestamp)
+        unique = {candle.timestamp: candle for candle in candles}
+        result = [unique[stamp] for stamp in sorted(unique)]
+        if len(result) < 50:
+            raise MarketDataUnavailable(
+                f"Biquote returned fewer than 50 valid closed {timeframe} candles for {symbol}."
+            )
+        return result[-limit:]
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        if isinstance(exc, MarketDataUnavailable):
+            raise
+        raise MarketDataUnavailable(f"Biquote OHLC response invalid for {symbol} ({timeframe}): {exc}") from exc
 
 
 def get_demo_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Candle]:
@@ -505,7 +571,7 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
     if settings.market_data_mode != "live":
         raise MarketDataUnavailable("MARKET_DATA_MODE must be 'demo', 'live' or 'amarkets_mt5'.")
     provider_id = adapter_for(symbol).provider_id
-    provider_limit = 5000 if provider_id in {"BINANCE_PUBLIC", "TWELVE_DATA", "YAHOO_FINANCE_FUTURES_PROXY"} else 500
+    provider_limit = _BIQUOTE_LIMITS[timeframe] if provider_id == "BIQUOTE_CFD" else (5000 if provider_id in {"BINANCE_PUBLIC", "TWELVE_DATA", "YAHOO_FINANCE_FUTURES_PROXY"} else 500)
     if not 50 <= limit <= provider_limit:
         raise ValueError(f"{provider_id} history limit must be between 50 and {provider_limit} candles.")
 
@@ -520,7 +586,7 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
         # Provider feeds commonly include the currently-forming intraday bar.
         # Exclude it before caching so every downstream consumer sees closed bars only.
         candles = _exclude_forming_intraday_candles(
-            candles, timeframe, provider_id=adapter_for(symbol).provider_id
+            candles, timeframe, provider_id=provider_id
         )
         if len(candles) < 50:
             raise MarketDataUnavailable("Provider returned fewer than 50 complete candles; analysis refused.")
