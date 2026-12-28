@@ -4294,6 +4294,8 @@ private fun CandleChart(
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
     var zoomFactor by remember(candles.size) { mutableFloatStateOf(1f) }
     var verticalPan by remember(candles.size) { mutableFloatStateOf(0f) }
+    var visibleCount by remember(candles.size) { mutableIntStateOf(candles.size.coerceAtLeast(1)) }
+    var visibleStartIndex by remember(candles.size) { mutableIntStateOf(0) }
     val visibleRange = range / zoomFactor.toDouble()
     val midPrice = (minPrice + maxPrice) / 2.0
     val viewMinPrice = midPrice - visibleRange / 2.0 + verticalPan.toDouble()
@@ -4304,8 +4306,8 @@ private fun CandleChart(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { zoomFactor = (zoomFactor * 1.25f).coerceAtMost(8f) }) { Text("＋ زوم") }
         TextButton(onClick = { zoomFactor = (zoomFactor / 1.25f).coerceAtLeast(1f) }) { Text("－ زوم") }
-        TextButton(onClick = { zoomFactor = 1f; verticalPan = 0f }) { Text("بازنشانی") }
-        Text("${String.format(java.util.Locale.US, "%.1f", zoomFactor)}×", color = TextMuted, fontSize = 10.sp)
+        TextButton(onClick = { zoomFactor = 1f; verticalPan = 0f; visibleCount = candles.size.coerceAtLeast(1); visibleStartIndex = 0 }) { Text("بازنشانی") }
+        Text("${String.format(java.util.Locale.US, "%.1f", zoomFactor)}× • ${visibleCount} کندل", color = TextMuted, fontSize = 10.sp)
     }
     Canvas(
         modifier = Modifier.fillMaxWidth().height(330.dp)
@@ -4316,7 +4318,7 @@ private fun CandleChart(
                     val priceFraction = (tap.y / size.height.toFloat()).coerceIn(0f, 1f).toDouble()
                     val tappedPrice = viewMaxPrice - priceFraction * visibleRange
                     val candleFraction = (tap.x / (size.width.toFloat() - axisGutterPx).coerceAtLeast(size.width.toFloat() * 0.72f)).coerceIn(0f, 0.9999f)
-                    val candleIndex = (candleFraction * candles.size).toInt().coerceIn(0, candles.lastIndex)
+                    val candleIndex = (visibleStartIndex + candleFraction * visibleCount).toInt().coerceIn(0, candles.lastIndex)
                     when (interactionMode) {
                         "draw" -> onAddLevel(tappedPrice)
                         "trendline" -> onAddTrendPoint(candleIndex, tappedPrice)
@@ -4325,8 +4327,19 @@ private fun CandleChart(
                 }
             }
             .pointerInput(candles.size) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    zoomFactor = (zoomFactor * zoom).coerceIn(1f, 8f)
+                detectTransformGestures { centroid, pan, zoom, _ ->
+                    val oldCount = visibleCount.coerceAtLeast(1)
+                    val plotWidthForGesture = (size.width - axisGutterPx).coerceAtLeast(size.width * 0.72f)
+                    val anchorFraction = (centroid.x / plotWidthForGesture).coerceIn(0f, 1f)
+                    val anchorIndex = visibleStartIndex + anchorFraction * oldCount
+                    val nextCount = (oldCount.toFloat() / zoom)
+                        .toInt().coerceIn(minOf(20, candles.size.coerceAtLeast(1)), candles.size.coerceAtLeast(1))
+                    val nextStartFromZoom = (anchorIndex - anchorFraction * nextCount).toInt()
+                    val horizontalBars = (pan.x / plotWidthForGesture * nextCount).toInt()
+                    visibleCount = nextCount
+                    visibleStartIndex = (nextStartFromZoom - horizontalBars)
+                        .coerceIn(0, (candles.size - nextCount).coerceAtLeast(0))
+                    zoomFactor = (candles.size.toFloat() / nextCount.coerceAtLeast(1)).coerceIn(1f, 8f)
                     val currentRange = range / zoomFactor.toDouble()
                     verticalPan = (verticalPan + (pan.y / size.height.coerceAtLeast(1).toFloat()) * currentRange.toFloat())
                         .coerceIn((-range * 2.0).toFloat(), (range * 2.0).toFloat())
@@ -4334,7 +4347,11 @@ private fun CandleChart(
             }
     ) {
         val plotWidth = (size.width - axisGutterPx).coerceAtLeast(size.width * 0.72f)
-        val step = plotWidth / candles.size.coerceAtLeast(1)
+        val safeVisibleCount = visibleCount.coerceIn(1, candles.size.coerceAtLeast(1))
+        val safeStartIndex = visibleStartIndex.coerceIn(0, (candles.size - safeVisibleCount).coerceAtLeast(0))
+        val visibleEndIndex = (safeStartIndex + safeVisibleCount - 1).coerceAtMost(candles.lastIndex)
+        val step = plotWidth / safeVisibleCount
+        fun xForIndex(index: Int): Float = step * (index - safeStartIndex + 0.5f)
         val bodyWidth = (step * 0.58f).coerceAtLeast(2f)
         repeat(5) { index ->
             val yGrid = size.height * index / 4f
@@ -4345,7 +4362,7 @@ private fun CandleChart(
             drawLine(Color(0xFF1C3C60), Offset(xGrid, 0f), Offset(xGrid, size.height), 1f)
         }
         selectedCandleIndex?.takeIf { it in candles.indices }?.let { index ->
-            val selectedX = step * (index + 0.5f)
+            val selectedX = xForIndex(index)
             drawRect(
                 color = Color(0x3327B8FF),
                 topLeft = Offset(selectedX - step * 0.48f, 0f),
@@ -4394,8 +4411,8 @@ private fun CandleChart(
         structureMarkers.forEach { marker ->
             if (marker.startIndex in candles.indices && marker.endIndex in candles.indices && marker.price.isFinite()) {
                 val markerColor = if (marker.label.startsWith("SWEEP")) Color(0xFFB58CFF) else Color(0xFF55A7FF)
-                val startX = step * (marker.startIndex + 0.5f)
-                val endX = step * (marker.endIndex + 0.5f)
+                val startX = xForIndex(marker.startIndex)
+                val endX = xForIndex(marker.endIndex)
                 val markerY = y(marker.price)
                 drawLine(markerColor.copy(alpha = 0.82f), Offset(startX, markerY), Offset(endX, markerY), strokeWidth = 2.2f)
                 drawCircle(markerColor, radius = 4.5f, center = Offset(endX, markerY))
@@ -4408,8 +4425,11 @@ private fun CandleChart(
             if (zone.startIndex in candles.indices && zone.endIndex in candles.indices &&
                 zone.lowerPrice.isFinite() && zone.upperPrice.isFinite() &&
                 zone.upperPrice > zone.lowerPrice) {
-                val left = step * zone.startIndex.coerceIn(0, candles.lastIndex)
-                val right = step * (zone.endIndex.coerceIn(0, candles.lastIndex) + 1)
+                val clippedStart = zone.startIndex.coerceAtLeast(safeStartIndex)
+                val clippedEnd = zone.endIndex.coerceAtMost(visibleEndIndex)
+                if (clippedEnd < clippedStart) return@forEach
+                val left = step * (clippedStart - safeStartIndex)
+                val right = step * (clippedEnd - safeStartIndex + 1)
                 val top = y(zone.upperPrice)
                 val bottom = y(zone.lowerPrice)
                 val zoneColor = if (zone.bullish) Color(0xFF25C995) else Color(0xFFFF647C)
@@ -4424,7 +4444,8 @@ private fun CandleChart(
         }
 
         candles.forEachIndexed { index, candle ->
-            val x = step * (index + 0.5f)
+            if (index !in safeStartIndex..visibleEndIndex) return@forEachIndexed
+            val x = xForIndex(index)
             val open = candle.optDouble("open")
             val close = candle.optDouble("close")
             val high = candle.optDouble("high")
@@ -4457,8 +4478,8 @@ private fun CandleChart(
                 strokeWidth = 1.8f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(9f, 6f)))
         }
         trendLines.forEach { line ->
-            val startX = step * (line.startIndex.coerceIn(0, candles.lastIndex) + 0.5f)
-            val endX = step * (line.endIndex.coerceIn(0, candles.lastIndex) + 0.5f)
+            val startX = xForIndex(line.startIndex.coerceIn(safeStartIndex, visibleEndIndex))
+            val endX = xForIndex(line.endIndex.coerceIn(safeStartIndex, visibleEndIndex))
             val startY = y(line.startPrice)
             val endY = y(line.endPrice)
             drawLine(Color(0xFF42BFFF), Offset(startX, startY), Offset(endX, endY), strokeWidth = 2.5f)
@@ -4503,7 +4524,7 @@ private fun CandleChart(
             }
         }
         selectedCandleIndex?.takeIf { it in candles.indices }?.let { index ->
-            val candleX = step * (index + 0.5f)
+            val candleX = xForIndex(index)
             val closeY = y(candles[index].optDouble("close"))
             drawLine(Color(0xFF8BDFFF), Offset(candleX, 0f), Offset(candleX, size.height),
                 strokeWidth = 1.4f)
