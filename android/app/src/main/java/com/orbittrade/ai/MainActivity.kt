@@ -915,7 +915,7 @@ fun OrbitApp() {
             }
         ) {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
-            Column(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 colorStops = arrayOf(
                     0.0f to Color(0xFF09172B),
                     0.48f to Color(0xFF071226),
@@ -923,7 +923,7 @@ fun OrbitApp() {
                 )
             ))) {
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                modifier = Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 90.dp),
                 verticalArrangement = Arrangement.spacedBy(17.dp)
             ) {
                 item {
@@ -3537,7 +3537,7 @@ fun OrbitApp() {
                 }
             }
             NavigationBar(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)),
                 windowInsets = WindowInsets(0),
                 containerColor = Color(0xFF071226),
                 contentColor = Mint,
