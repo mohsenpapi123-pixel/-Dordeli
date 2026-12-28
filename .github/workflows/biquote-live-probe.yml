@@ -12,12 +12,12 @@ jobs:
   biquote-probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe live quotes and OHLC for ORBIT priority markets
+      - name: Validate live quotes and usable OHLC history
         run: |
           python - <<'PY'
           import json
           import urllib.request
-          import urllib.error
+          from datetime import datetime, timezone
 
           BASE = "https://biquote.io"
           SYMBOLS = ("XAUUSD", "USTEC", "US30")
@@ -25,43 +25,50 @@ jobs:
           failures = []
 
           def get_json(path):
-              url = BASE + path
-              req = urllib.request.Request(url, headers={
+              req = urllib.request.Request(BASE + path, headers={
                   "Accept": "application/json",
                   "User-Agent": "ORBIT-TRADE-AI-Biquote-Probe/1.0",
               })
               with urllib.request.urlopen(req, timeout=25) as response:
-                  raw = response.read().decode("utf-8")
-                  return response.status, json.loads(raw)
+                  return response.status, json.loads(response.read().decode("utf-8"))
 
           for symbol in SYMBOLS:
               try:
                   status, quote = get_json(f"/api/{symbol}")
-                  print(f"QUOTE {symbol} HTTP {status}:")
-                  print(json.dumps(quote, ensure_ascii=False)[:5000])
-                  if not isinstance(quote, dict) or not quote:
-                      raise RuntimeError("empty or non-object quote payload")
-                  for key in ("bid", "ask", "mid", "timestamp", "stale"):
-                      if key not in quote:
-                          print(f"NOTE {symbol}: quote field missing: {key}")
+                  mid = float(quote["mid"])
+                  age = int(quote.get("quoteAgeSeconds", 999999))
+                  stale = bool(quote.get("stale", True))
+                  print(f"QUOTE {symbol}: HTTP={status} mid={mid} source={quote.get('source')} age_s={age} stale={stale}")
+                  if status != 200 or mid <= 0 or stale or age > 120:
+                      raise RuntimeError(f"unusable quote: mid={mid}, age={age}, stale={stale}")
               except Exception as exc:
                   failures.append(f"{symbol} quote: {type(exc).__name__}: {exc}")
 
               for interval in INTERVALS:
                   try:
-                      status, candles = get_json(
+                      status, payload = get_json(
                           f"/api/{symbol}/ohlc?interval={interval}&limit=200"
                       )
-                      print(f"OHLC {symbol} {interval} HTTP {status}:")
-                      print(json.dumps(candles, ensure_ascii=False)[:8000])
-                      if candles is None or candles == {} or candles == []:
-                          raise RuntimeError("empty OHLC payload")
-                  except Exception as exc:
-                      failures.append(
-                          f"{symbol} {interval} OHLC: {type(exc).__name__}: {exc}"
+                      bars = payload.get("bars") if isinstance(payload, dict) else None
+                      if not isinstance(bars, list):
+                          raise RuntimeError(f"unexpected OHLC response: {str(payload)[:500]}")
+                      closed = [b for b in bars if b.get("isOpen") is False]
+                      timestamps = [datetime.fromisoformat(b["openTime"].replace("Z","+00:00")) for b in closed]
+                      ordered = timestamps == sorted(timestamps, reverse=True)
+                      valid = all(
+                          all(k in b and isinstance(b[k], (int,float)) for k in ("open","high","low","close"))
+                          and b["high"] >= max(b["open"],b["close"],b["low"])
+                          and b["low"] <= min(b["open"],b["close"],b["high"])
+                          for b in closed
                       )
+                      minimum = 50 if interval == "1h" else 30
+                      print(f"OHLC {symbol} {interval}: HTTP={status} total={len(bars)} closed={len(closed)} oldest={timestamps[-1].isoformat() if timestamps else 'none'} newest={timestamps[0].isoformat() if timestamps else 'none'} ordered={ordered} valid={valid}")
+                      if status != 200 or len(closed) < minimum or not ordered or not valid:
+                          raise RuntimeError(f"insufficient/invalid history: closed={len(closed)}, minimum={minimum}, ordered={ordered}, valid={valid}")
+                  except Exception as exc:
+                      failures.append(f"{symbol} {interval} OHLC: {type(exc).__name__}: {exc}")
 
           if failures:
-              raise SystemExit("BIQUOTE PROBE FAILED:\\n" + "\\n".join(failures))
-          print("BIQUOTE PROBE COMPLETED: inspect payloads above before adapter integration.")
+              raise SystemExit("BIQUOTE VALIDATION FAILED:\\n" + "\\n".join(failures))
+          print("BIQUOTE VALIDATION PASSED: all priority markets returned fresh quotes and minimum valid closed bars.")
           PY
