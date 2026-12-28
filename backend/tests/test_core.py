@@ -66,10 +66,19 @@ def test_demo_signal_is_bounded_and_labeled():
     assert signal.demo_data is True
 
 
-def test_signal_engine_requires_full_ema200_history():
-    from app.hybrid_engine import analyze
-    with pytest.raises(ValueError, match="At least 200 candles"):
-        analyze("BTCUSDT", "1h", get_demo_candles("BTCUSDT", "1h", 199))
+def test_signal_engine_requires_minimum_history_for_each_timeframe():
+    with pytest.raises(ValueError, match="At least 120 closed candles"):
+        analyze("BTCUSDT", "1h", get_demo_candles("BTCUSDT", "1h", 119))
+    with pytest.raises(ValueError, match="At least 200 closed candles"):
+        analyze("BTCUSDT", "1m", get_demo_candles("BTCUSDT", "1m", 199))
+
+
+@pytest.mark.parametrize("timeframe", ["15m", "1h", "4h"])
+def test_short_biquote_history_windows_are_analyzable(timeframe):
+    candles = get_demo_candles("XAUUSD", timeframe, 168)
+    result = analyze("XAUUSD", timeframe, candles)
+    assert result.timeframe == timeframe
+    assert any("EMA100" in reason for reason in result.reasons) or result.trend_direction == "mixed"
 
 
 def test_signal_engine_rejects_malformed_candle_data():
