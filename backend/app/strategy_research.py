@@ -20,6 +20,8 @@ STRATEGIES = (
     "donchian_atr_breakout",
     "orbit_structure_retest",
     "orbit_trend_reclaim",
+    "adx_range_expansion",
+    "keltner_trend_breakout",
 )
 
 
@@ -119,6 +121,42 @@ def _strategy_signal(strategy, symbol, timeframe, history):
                 side, score = 1, 73
             elif price < prior_low and medium < slow and strength >= 18 and minus_di > plus_di:
                 side, score = -1, 73
+    elif strategy == "adx_range_expansion":
+        # Index-oriented hypothesis: shorter Donchian expansion with a rising
+        # ADX regime filter and 50/200 trend alignment. The channel excludes
+        # the signal candle to avoid look-ahead.
+        if len(history) >= 205:
+            prior_high = max(c.high for c in history[-11:-1])
+            prior_low = min(c.low for c in history[-11:-1])
+            medium, slow = ema(closes, 50), ema(closes, 200)
+            strength, plus_di, minus_di = adx(highs, lows, closes)
+            prior_strength, _, _ = adx(highs[:-1], lows[:-1], closes[:-1])
+            rising_adx = strength >= 18 and strength > prior_strength
+            if price > prior_high and medium > slow and rising_adx and plus_di > minus_di:
+                side, score = 1, 74
+            elif price < prior_low and medium < slow and rising_adx and minus_di > plus_di:
+                side, score = -1, 74
+    elif strategy == "keltner_trend_breakout":
+        # Volatility-channel expansion in the direction of the 50/200 trend.
+        # Require a prior close inside the prior Keltner band and a current
+        # close outside the current band, plus directional ADX confirmation.
+        if len(history) >= 205:
+            from .indicators import atr as calc_atr
+            medium, slow = ema(closes, 50), ema(closes, 200)
+            current_atr = calc_atr(highs, lows, closes)
+            previous_atr = calc_atr(highs[:-1], lows[:-1], closes[:-1])
+            current_mid, previous_mid = ema(closes, 20), ema(closes[:-1], 20)
+            current_upper = current_mid + 1.5 * current_atr
+            current_lower = current_mid - 1.5 * current_atr
+            previous_upper = previous_mid + 1.5 * previous_atr
+            previous_lower = previous_mid - 1.5 * previous_atr
+            strength, plus_di, minus_di = adx(highs, lows, closes)
+            bullish = medium > slow and strength >= 16 and plus_di > minus_di
+            bearish = medium < slow and strength >= 16 and minus_di > plus_di
+            if bullish and closes[-2] <= previous_upper and price > current_upper:
+                side, score = 1, 74
+            elif bearish and closes[-2] >= previous_lower and price < current_lower:
+                side, score = -1, 74
     elif strategy == "orbit_structure_retest":
         # ORBIT Structure-Retest (OSR): trend + directional strength +
         # confirmed range break + first controlled retest + rejection close.
@@ -234,7 +272,7 @@ def _strategy_signal(strategy, symbol, timeframe, history):
     if strategy in {"orbit_structure_retest", "orbit_trend_reclaim"}:
         stop = structure_stop
         stop_distance = abs(price - stop)
-    tp1_multiple, tp2_multiple = (1.5, 2.5) if strategy in {"trend_pullback", "ema_macd_pullback", "donchian_atr_breakout", "orbit_structure_retest", "orbit_trend_reclaim"} else (1.0, 2.0)
+    tp1_multiple, tp2_multiple = (1.5, 2.5) if strategy in {"trend_pullback", "ema_macd_pullback", "donchian_atr_breakout", "adx_range_expansion", "keltner_trend_breakout", "orbit_structure_retest", "orbit_trend_reclaim"} else (1.0, 2.0)
     tp1 = price + side * stop_distance * tp1_multiple
     tp2 = price + side * stop_distance * tp2_multiple
     return SimpleNamespace(
