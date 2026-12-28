@@ -3969,6 +3969,65 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
     val patternAtr = recentRanges.takeLast(14).average().takeIf { it.isFinite() && it > 0.0 } ?: 0.0
     val breakoutBuffer = patternAtr * 0.12
 
+    // Head-and-shoulders: use three confirmed swing pivots and two intervening
+    // neckline pivots. Unconfirmed structures are labelled probable, not signals.
+    if (patternAtr > 0.0 && recentHighs.size == 3 && recentLows.size >= 2) {
+        val left = recentHighs[0]
+        val head = recentHighs[1]
+        val right = recentHighs[2]
+        val troughs = recentLows.filter { it.index in (left.index + 1) until right.index }
+        val firstTrough = troughs.firstOrNull { it.index < head.index }
+        val secondTrough = troughs.lastOrNull { it.index > head.index }
+        if (firstTrough != null && secondTrough != null &&
+            left.index < firstTrough.index && firstTrough.index < head.index &&
+            head.index < secondTrough.index && secondTrough.index < right.index) {
+            val shouldersSimilar = kotlin.math.abs(left.price - right.price) <=
+                maxOf(patternAtr * 0.75, maxOf(left.price, right.price) * 0.012)
+            val headHigher = head.price >= maxOf(left.price, right.price) + patternAtr * 0.35
+            val necklineSlope = (secondTrough.price - firstTrough.price) /
+                (secondTrough.index - firstTrough.index).coerceAtLeast(1)
+            val necklineNow = secondTrough.price + necklineSlope * (candles.lastIndex - secondTrough.index)
+            val invalidated = lastClose > head.price + breakoutBuffer
+            if (shouldersSimilar && headHigher && necklineNow > 0.0 && !invalidated) {
+                val confirmed = lastClose < necklineNow - breakoutBuffer
+                lines.add(ChartTrendLine(left.index, left.price, head.index, head.price))
+                lines.add(ChartTrendLine(head.index, head.price, right.index, right.price))
+                lines.add(ChartTrendLine(firstTrough.index, firstTrough.price, secondTrough.index, secondTrough.price))
+                labels.add("سر و شانه نزولی ${if (confirmed) "تأییدشده" else "احتمالی"}؛ خط گردن ${"%.5f".format(java.util.Locale.US, necklineNow)}. ${if (confirmed) "بسته‌شدن قیمت زیر خط گردن با حاشیه ATR ثبت شد." else "شکست معتبر خط گردن هنوز رخ نداده است."}")
+                if (confirmed) patternMarkers.add(ChartStructureMarker(right.index, candles.lastIndex, necklineNow, false, "H&S ↓"))
+            }
+        }
+    }
+
+    // Inverse head-and-shoulders mirrors the bearish structure around swing lows.
+    if (patternAtr > 0.0 && recentLows.size == 3 && recentHighs.size >= 2) {
+        val left = recentLows[0]
+        val head = recentLows[1]
+        val right = recentLows[2]
+        val peaks = recentHighs.filter { it.index in (left.index + 1) until right.index }
+        val firstPeak = peaks.firstOrNull { it.index < head.index }
+        val secondPeak = peaks.lastOrNull { it.index > head.index }
+        if (firstPeak != null && secondPeak != null &&
+            left.index < firstPeak.index && firstPeak.index < head.index &&
+            head.index < secondPeak.index && secondPeak.index < right.index) {
+            val shouldersSimilar = kotlin.math.abs(left.price - right.price) <=
+                maxOf(patternAtr * 0.75, maxOf(left.price, right.price) * 0.012)
+            val headLower = head.price <= minOf(left.price, right.price) - patternAtr * 0.35
+            val necklineSlope = (secondPeak.price - firstPeak.price) /
+                (secondPeak.index - firstPeak.index).coerceAtLeast(1)
+            val necklineNow = secondPeak.price + necklineSlope * (candles.lastIndex - secondPeak.index)
+            val invalidated = lastClose < head.price - breakoutBuffer
+            if (shouldersSimilar && headLower && necklineNow > 0.0 && !invalidated) {
+                val confirmed = lastClose > necklineNow + breakoutBuffer
+                lines.add(ChartTrendLine(left.index, left.price, head.index, head.price))
+                lines.add(ChartTrendLine(head.index, head.price, right.index, right.price))
+                lines.add(ChartTrendLine(firstPeak.index, firstPeak.price, secondPeak.index, secondPeak.price))
+                labels.add("سر و شانه معکوس صعودی ${if (confirmed) "تأییدشده" else "احتمالی"}؛ خط گردن ${"%.5f".format(java.util.Locale.US, necklineNow)}. ${if (confirmed) "بسته‌شدن قیمت بالای خط گردن با حاشیه ATR ثبت شد." else "شکست معتبر خط گردن هنوز رخ نداده است."}")
+                if (confirmed) patternMarkers.add(ChartStructureMarker(right.index, candles.lastIndex, necklineNow, true, "IHS ↑"))
+            }
+        }
+    }
+
     if (recentHighs.size == 3 && recentLows.size == 3 && patternAtr > 0.0) {
         val h0 = recentHighs[0]
         val h1 = recentHighs[1]
