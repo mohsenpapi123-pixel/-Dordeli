@@ -1,0 +1,88 @@
+name: AlgoSpecial Full-Year 2025 Validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mtf-backtest-stage-8
+    paths:
+      - ".github/workflows/algospecial-2025-full-year-validation.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate full 2025 H1 and H4 history for priority markets
+        run: |
+          python - <<'PY'
+          import datetime as dt
+          import json, math, urllib.parse, urllib.request
+
+          base = "https://www.algospecial.com/api/ohlc.php"
+          symbols = {"XAUUSD": "Gold", "USTEC": "Nasdaq 100", "US30": "Dow Jones"}
+          start, end = dt.date(2025, 1, 1), dt.date(2025, 12, 31)
+          expected = {"H1": 500, "H4": 200}
+          any_failed = False
+
+          for symbol, label in symbols.items():
+              for tf, minimum in expected.items():
+                  cursor, rows_all, failures = start, [], []
+                  while cursor <= end:
+                      chunk_end = min(cursor + dt.timedelta(days=30), end)
+                      params = urllib.parse.urlencode({
+                          "symbol": symbol, "tf": tf, "from": cursor.isoformat(),
+                          "to": chunk_end.isoformat(), "format": "json"
+                      })
+                      req = urllib.request.Request(
+                          f"{base}?{params}",
+                          headers={"User-Agent": "ORBIT-Trade-AI/2025-history-validation", "Accept": "application/json"}
+                      )
+                      try:
+                          with urllib.request.urlopen(req, timeout=40) as response:
+                              payload = json.loads(response.read().decode("utf-8"))
+                          batch = payload.get("data", [])
+                          if not isinstance(batch, list):
+                              raise ValueError("data field is not a list")
+                          rows_all.extend(batch)
+                          print({"symbol": symbol, "tf": tf, "window": f"{cursor}..{chunk_end}", "http": 200, "rows": len(batch)})
+                      except Exception as exc:
+                          failures.append({"window": f"{cursor}..{chunk_end}", "error": str(exc)})
+                      cursor = chunk_end + dt.timedelta(days=1)
+
+                  parsed, invalid = [], []
+                  for row in rows_all:
+                      try:
+                          stamp = dt.datetime.strptime(row["Timestamp"], "%Y.%m.%d %H:%M:%S")
+                          o, h, low, c = (float(row[k]) for k in ("Open", "High", "Low", "Close"))
+                          if not all(math.isfinite(x) and x > 0 for x in (o, h, low, c)):
+                              raise ValueError("non-positive/non-finite OHLC")
+                          if h < max(o, c, low) or low > min(o, c, h):
+                              raise ValueError("inconsistent high/low")
+                          parsed.append(stamp)
+                      except Exception as exc:
+                          invalid.append(str(exc))
+
+                  parsed.sort()
+                  unique = sorted(set(parsed))
+                  duplicates = len(parsed) - len(unique)
+                  step = dt.timedelta(hours=1 if tf == "H1" else 4)
+                  gaps = [((right-left).total_seconds()/3600, left, right)
+                          for left, right in zip(unique, unique[1:]) if right-left > step]
+                  summary = {
+                      "SUMMARY": True, "symbol": symbol, "market": label, "timeframe": tf,
+                      "rows": len(rows_all), "valid_ohlc": len(parsed),
+                      "unique_timestamps": len(unique), "duplicates": duplicates,
+                      "invalid_rows": len(invalid), "failed_windows": failures,
+                      "first": unique[0].isoformat() if unique else None,
+                      "last": unique[-1].isoformat() if unique else None,
+                      "gap_count": len(gaps),
+                      "largest_gaps_hours": sorted((round(x[0], 1) for x in gaps), reverse=True)[:5]
+                  }
+                  print(summary)
+                  failed = bool(failures or invalid or duplicates or len(unique) < minimum)
+                  any_failed = any_failed or failed
+                  if failed:
+                      print("QUALITY GATE FAILED", symbol, tf)
+          if any_failed:
+              raise SystemExit(1)
+          PY
