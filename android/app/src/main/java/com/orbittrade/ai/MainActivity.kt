@@ -346,10 +346,18 @@ fun OrbitApp() {
                 runCatching { Api.marketStatus(symbol, "1m") }.getOrNull()
             }
         }
-        val successful = fetched.filterValues { it != null }.mapValues { it.value!! }
-        // Keep the last known quote when a provider has a temporary outage.
-        // Remove only symbols the user has actually removed from the watchlist.
-        watchlistQuotes = watchlistQuotes.filterKeys { it in symbols.toSet() } + successful
+        val successful = fetched.filterValues { it != null }.mapValues { (_, quote) ->
+            JSONObject(quote!!.toString())
+                .put("_orbit_cache_stale", false)
+                .put("_orbit_received_at_ms", System.currentTimeMillis())
+        }
+        // Keep the last known quote during a provider outage, but explicitly mark
+        // it stale so the UI never presents cached data as a fresh live quote.
+        val retained = watchlistQuotes.filterKeys { it in symbols.toSet() }
+            .mapValues { (_, quote) ->
+                JSONObject(quote.toString()).put("_orbit_cache_stale", true)
+            }
+        watchlistQuotes = retained + successful
         watchlistStatus = when {
             successful.isEmpty() -> "دریافت قیمت جدید ناموفق بود؛ آخرین قیمت‌های قبلی حفظ شدند."
             successful.size < symbols.distinct().size ->
@@ -2011,14 +2019,17 @@ fun OrbitApp() {
                                         Text(symbol, color = AccentCyan, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                                         Text(quote?.optString("source_label")?.takeIf { it.isNotBlank() }
                                             ?: "در انتظار دریافت منبع قیمت", color = TextMuted, fontSize = 9.sp)
-                                        Text(when (fresh) {
-                                            "recent" -> "داده نسبتاً تازه"
-                                            "old" -> "قیمت قدیمی؛ زنده محسوب نمی‌شود"
-                                            "demo" -> "داده آزمایشی؛ قیمت زنده نیست"
+                                        val cachedStale = quote?.optBoolean("_orbit_cache_stale", false) == true
+                                        Text(when {
+                                            cachedStale -> "آخرین قیمت ذخیره‌شده؛ دریافت تازه ناموفق"
+                                            fresh == "recent" -> "داده نسبتاً تازه"
+                                            fresh == "old" -> "قیمت قدیمی؛ زنده محسوب نمی‌شود"
+                                            fresh == "demo" -> "داده آزمایشی؛ قیمت زنده نیست"
                                             else -> "قیمت هنوز دریافت نشده"
-                                        }, color = when (fresh) {
-                                            "recent" -> Mint
-                                            "old", "demo" -> Warning
+                                        }, color = when {
+                                            cachedStale -> Warning
+                                            fresh == "recent" -> Mint
+                                            fresh == "old" || fresh == "demo" -> Warning
                                             else -> TextMuted
                                         }, fontSize = 9.sp)
                                     }
