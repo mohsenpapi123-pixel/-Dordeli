@@ -604,6 +604,27 @@ fun OrbitApp() {
                 if (requestId == signalRequestId) {
                     status = "دریافت تحلیل ناموفق بود"
                     error = e.message ?: "Signal request failed"
+                    chartStatus = "تحلیل دریافت نشد؛ دریافت مستقل کندل‌ها در حال تلاش است…"
+                }
+                // The technical chart must not depend on the signal endpoint.
+                // Keep candle loading available even when analysis returns an error.
+                runCatching {
+                    val rawCandles = withContext(Dispatchers.IO) {
+                        Api.candles(requestedSymbol, requestedTimeframe, 100)
+                    }
+                    val candles = (0 until rawCandles.length()).mapNotNull { rawCandles.optJSONObject(it) }
+                    if (requestId == signalRequestId) {
+                        chartCandles = candles
+                        chartStatus = if (candles.isEmpty()) {
+                            "کندلی از منبع داده دریافت نشد"
+                        } else {
+                            "نمودار مستقل • ${candles.size} کندل • تحلیل سیگنال ناموفق بود"
+                        }
+                    }
+                }.onFailure { chartError ->
+                    if (requestId == signalRequestId) {
+                        chartStatus = "دریافت مستقل نمودار هم ناموفق بود: ${chartError.message ?: "خطای نامشخص"}"
+                    }
                 }
             } finally {
                 if (requestId == signalRequestId) signalBusy = false
