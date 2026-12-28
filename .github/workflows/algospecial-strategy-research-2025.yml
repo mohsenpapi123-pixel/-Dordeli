@@ -83,21 +83,25 @@ jobs:
                       commission_bps=1.0, risk_pct=0.5,
                       train_fraction=0.6, strategies=STRATEGIES
                   )
+                  baseline = next(
+                      item for item in report["strategies"]
+                      if item["strategy"] == "baseline_ensemble"
+                  )
                   summary = {
                       "symbol": symbol, "timeframe": timeframe,
-                      "candles": len(candles),
-                      "train_start": candles[0].timestamp.isoformat(),
+                      "candles": report["candle_count"],
+                      "train_end": report["train_end"],
+                      "holdout_start": report["holdout_start"],
                       "data_end": candles[-1].timestamp.isoformat(),
-                      "selected_winner": report.get("selected_winner"),
-                      "baseline": next(
-                          (item for item in report["results"] if item["strategy"] == "baseline_ensemble"),
-                          None
-                      ),
-                      "results": report["results"],
+                      "candidate_winner": report["candidate_winner"],
+                      "superior_alternatives": report["superior_alternatives"],
+                      "winner_rule": report["winner_rule"],
+                      "baseline": baseline,
+                      "results": report["strategies"],
                       "research_only": True,
                       "data_source": "AlgoSpecial historical OHLC",
                       "data_year": 2025,
-                      "cost_assumptions_bps": {"spread": 2.0, "slippage_per_side": 1.0, "commission_per_side": 1.0}
+                      "cost_assumptions_bps": report["costs_bps"]
                   }
                   all_summaries.append(summary)
                   print("RESEARCH_RESULT " + json.dumps(summary, default=str, separators=(",", ":")))
