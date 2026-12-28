@@ -12,9 +12,10 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe free historical OHLC for priority markets
+      - name: Probe six months of pre-2026 OHLC history
         run: |
           python - <<'PY'
+          import datetime as dt
           import json
           import urllib.error
           import urllib.parse
@@ -22,32 +23,58 @@ jobs:
 
           base = "https://www.algospecial.com/api/ohlc.php"
           symbols = {"XAUUSD": "Gold", "USTEC": "Nasdaq 100", "US30": "Dow Jones"}
-          start, end = "2026-09-30", "2026-10-30"
+          start = dt.date(2025, 5, 1)
+          end = dt.date(2025, 10, 30)
           for symbol, label in symbols.items():
               for tf in ("H1", "H4"):
-                  params = urllib.parse.urlencode({
-                      "symbol": symbol, "tf": tf, "from": start, "to": end,
-                      "format": "json",
-                  })
-                  request = urllib.request.Request(
-                      f"{base}?{params}",
-                      headers={"User-Agent": "ORBIT-Trade-AI/market-data-validation", "Accept": "application/json"},
-                  )
-                  try:
-                      with urllib.request.urlopen(request, timeout=30) as response:
-                          raw = response.read().decode("utf-8")
-                          payload = json.loads(raw)
-                      rows = payload.get("data", [])
-                      if not isinstance(rows, list):
-                          raise RuntimeError(f"response data is not a list: {raw[:500]}")
-                      print({
-                          "symbol": symbol, "market": label, "timeframe": tf,
-                          "http": 200, "rows": len(rows),
-                          "first": rows[0] if rows else None,
-                          "last": rows[-1] if rows else None,
+                  cursor = start
+                  all_rows = []
+                  failures = []
+                  while cursor <= end:
+                      chunk_end = min(cursor + dt.timedelta(days=30), end)
+                      params = urllib.parse.urlencode({
+                          "symbol": symbol, "tf": tf,
+                          "from": cursor.isoformat(), "to": chunk_end.isoformat(),
+                          "format": "json",
                       })
-                  except urllib.error.HTTPError as exc:
-                      body = exc.read().decode("utf-8", errors="replace")
-                      print({"symbol": symbol, "timeframe": tf, "http": exc.code, "body": body[:1000]})
-                      raise
+                      request = urllib.request.Request(
+                          f"{base}?{params}",
+                          headers={"User-Agent": "ORBIT-Trade-AI/market-data-validation", "Accept": "application/json"},
+                      )
+                      try:
+                          with urllib.request.urlopen(request, timeout=30) as response:
+                              payload = json.loads(response.read().decode("utf-8"))
+                          rows = payload.get("data", [])
+                          if not isinstance(rows, list):
+                              raise RuntimeError("response data is not a list")
+                          all_rows.extend(rows)
+                          print({
+                              "symbol": symbol, "timeframe": tf,
+                              "window": f"{cursor.isoformat()}..{chunk_end.isoformat()}",
+                              "http": 200, "rows": len(rows),
+                          })
+                      except Exception as exc:
+                          failures.append({"window": f"{cursor}..{chunk_end}", "error": str(exc)})
+                          print({"symbol": symbol, "timeframe": tf, "window": f"{cursor}..{chunk_end}", "error": str(exc)})
+                      cursor = chunk_end + dt.timedelta(days=1)
+
+                  # Preserve raw rows for validation; report candidate timestamp fields and unique rows.
+                  date_keys = ("time", "timestamp", "datetime", "date", "openTime", "t")
+                  observed_keys = sorted({key for row in all_rows if isinstance(row, dict) for key in row})
+                  unique = {}
+                  for index, row in enumerate(all_rows):
+                      if not isinstance(row, dict):
+                          continue
+                      stamp = next((str(row[k]) for k in date_keys if k in row), f"__row_{index}")
+                      unique[stamp] = row
+                  ordered = sorted(unique.values(), key=lambda row: next((str(row[k]) for k in date_keys if k in row), ""))
+                  print({
+                      "SUMMARY": True, "symbol": symbol, "market": label, "timeframe": tf,
+                      "total_rows": len(all_rows), "unique_rows": len(unique),
+                      "timestamp_keys": [k for k in date_keys if k in observed_keys],
+                      "fields": observed_keys,
+                      "first": ordered[0] if ordered else None,
+                      "last": ordered[-1] if ordered else None,
+                      "failed_windows": failures,
+                  })
           PY
