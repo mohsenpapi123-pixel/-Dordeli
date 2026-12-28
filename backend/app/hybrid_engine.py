@@ -6,10 +6,11 @@ from .models import Signal
 from .market_data import market_for, data_mode
 
 
-# Biquote's rolling history is shorter on M15/H1/H4 (192/168/180 bars).
-# Those frames use a 100-period long EMA with at least 120 closed bars;
-# frames with >=250 bars retain the full EMA200 calculation.
-MIN_ANALYSIS_CANDLES = 120
+# Biquote can occasionally return only 105–115 closed H4 bars after
+# excluding the forming candle. A 100-period long EMA is still calculable
+# with 100 bars; a 120-bar gate unnecessarily disables H4 and dependent M15/H1
+# signals. Frames with >=250 bars retain the full EMA200 calculation.
+MIN_ANALYSIS_CANDLES = 100
 FULL_EMA_WARMUP_CANDLES = 250
 
 HIGHER_TIMEFRAME_MAP = {
