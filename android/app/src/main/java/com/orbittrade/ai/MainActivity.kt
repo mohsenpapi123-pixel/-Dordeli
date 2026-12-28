@@ -4376,16 +4376,12 @@ private fun CandleChart(
             .map { s.optDouble(it) }
             .filter { it.isFinite() && it > 0.0 }
     } ?: emptyList()
-    // Include manually drawn trend-line anchors in the visible price scale.
-    val trendLinePrices = trendLines.flatMap { listOf(it.startPrice, it.endPrice) }
-    val zonePrices = zones.flatMap { listOf(it.lowerPrice, it.upperPrice) }
-    val structurePrices = listOfNotNull(supportLevel, resistanceLevel).filter { it.isFinite() && it > 0.0 }
-    val fibonacciPrices = fibonacciLevels.map { it.price }
-    // Hidden overlays must not distort the candle price scale.
-    val allPrices = lows + highs + signalPrices + levels + trendLinePrices + liquidityLevels + zonePrices + structurePrices + fibonacciPrices
-    val minPrice = (allPrices.minOrNull() ?: 0.0)
-    val maxPrice = (allPrices.maxOrNull() ?: 1.0)
-    val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: 1.0
+    // Base the viewport on actual candle prices only. Distant signal/indicator
+    // levels must never flatten the candles into an unreadable horizontal strip.
+    val candlePrices = (lows + highs).filter { it.isFinite() && it > 0.0 }
+    val minPrice = candlePrices.minOrNull() ?: 0.0
+    val maxPrice = candlePrices.maxOrNull() ?: 1.0
+    val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: (maxPrice * 0.002).coerceAtLeast(0.01)
     // Candle count alone is not a dataset identity: switching symbols/timeframes
     // can return the same number of bars and otherwise preserve an invalid viewport.
     val chartDataKey = "${candles.firstOrNull()?.toString().orEmpty()}|${candles.lastOrNull()?.toString().orEmpty()}|${candles.size}"
