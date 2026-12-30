@@ -28,7 +28,7 @@ class Signal(BaseModel):
     risk_reward: float | None = None
     probability_up_pct: int = Field(default=50, ge=0, le=100)
     probability_down_pct: int = Field(default=50, ge=0, le=100)
-    probability_basis: Literal["indicator_ensemble_uncalibrated"] = "indicator_ensemble_uncalibrated"
+    probability_basis: Literal["orbit_rule_confluence_uncalibrated"] = "orbit_rule_confluence_uncalibrated"
     created_at: datetime
     demo_data: bool = True
     signal_eligible: bool = False
