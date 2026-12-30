@@ -438,7 +438,7 @@ def signal(symbol: str, timeframe: str = "1h"):
             result.risk_reward = None
         else:
             result.reasons.append(
-                "درصدهای BUY/SELL میزان همگرایی قواعد همین استراتژی‌اند و هنوز احتمال برد یا سودِ کالیبره‌شده نیستند."
+                "درصدهای BUY/SELL فقط میزان همگرایی قواعد همین استراتژی‌اند؛ احتمال برد یا سودِ کالیبره‌نشده محسوب نمی‌شوند."
             )
         return result
     except ValueError as exc:
