@@ -84,10 +84,12 @@ def test_live_signal_fetches_and_reports_higher_timeframe_confirmation(monkeypat
 
     result = main.signal("BTCUSDT", "1h")
 
-    assert calls == ["1h", "4h"]
+    assert calls == ["1h", "15m", "15m", "1h", "4h", "1d"]
     assert result.higher_timeframe == "4h"
     assert result.higher_timeframe_action in {"buy", "sell", "hold"}
     assert result.timeframe_alignment in {"aligned", "conflict", "neutral"}
+    assert len(result.multi_timeframe) == 5
+    assert result.higher_timeframe == "4h"
 
 
 def test_stale_higher_timeframe_blocks_live_signal(monkeypatch):
@@ -108,7 +110,7 @@ def test_stale_higher_timeframe_blocks_live_signal(monkeypatch):
 
     assert result.action == "hold"
     assert result.signal_eligible is False
-    assert result.timeframe_alignment == "unavailable"
+    assert result.timeframe_alignment == "neutral"
     assert result.stop_loss is None
     assert result.take_profit_1 is None
 
@@ -151,7 +153,7 @@ def test_every_market_and_timeframe_uses_the_same_orbit_strategy_without_pair_ov
     # reaches the same production ORBIT BOS-Retest engine as every other pair.
     result = main.signal("BTCUSDT", "1d")
 
-    assert calls == [("BTCUSDT", "1d", 300)]
+    assert calls == [("BTCUSDT", "1d", 300), ("BTCUSDT", "15m", 150), ("BTCUSDT", "15m", 150), ("BTCUSDT", "1h", 150), ("BTCUSDT", "4h", 150), ("BTCUSDT", "1d", 150)]
     assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
     assert any("استراتژی واحد ORBIT" in reason for reason in result.reasons)
     assert not any("استراتژی پژوهشی موقت" in reason for reason in result.reasons)
