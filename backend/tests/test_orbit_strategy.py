@@ -39,9 +39,7 @@ def _setup(side):
 def test_orbit_strategy_requires_bos_retest_ema_and_adx(monkeypatch, side):
     import app.orbit_strategy as strategy
 
-    monkeypatch.setattr(strategy, "ema", lambda values, period: 130.0 if period == 50 and side == "buy" else
-                        120.0 if period == 200 and side == "buy" else
-                        110.0 if period == 50 else 120.0)
+    monkeypatch.setattr(strategy, "ema", lambda values, period: (130.0 if period == 50 else 120.0) if side == "buy" else (110.0 if period == 50 else 130.0))
     monkeypatch.setattr(strategy, "adx", lambda *args: (30.0, 35.0, 10.0))
     monkeypatch.setattr(strategy, "atr", lambda *args: 1.0)
 
