@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.orbittrade.ai"
+        applicationId = "com.orbittrade.ai.dd"
         minSdk = 26
         targetSdk = 35
         versionCode = orbitVersionCode
