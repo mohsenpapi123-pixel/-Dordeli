@@ -7,7 +7,13 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricPrompt
+import androidx.biometric.BiometricManager
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
@@ -52,6 +58,11 @@ import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import android.util.Base64
+import java.util.concurrent.Executor
 
 private val Navy = Color(0xFF071226)
 private val Panel = Color(0xFF0D1B32)
@@ -65,7 +76,7 @@ private val TextMain = Color(0xFFF0F6FF)
 private val TextMuted = Color(0xFFC7D8E9)
 private val Warning = Color(0xFFFFC15A)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Api.initialize(this)
@@ -73,6 +84,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
+
+private fun newOrbitSalt(): String { val bytes = ByteArray(16); SecureRandom().nextBytes(bytes); return Base64.encodeToString(bytes, Base64.NO_WRAP) }
+private fun hashOrbitPin(pin: String, salt: String): String {
+    val saltBytes = Base64.decode(salt, Base64.NO_WRAP)
+    val spec = PBEKeySpec(pin.toCharArray(), saltBytes, 120_000, 256)
+    return try { Base64.encodeToString(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded, Base64.NO_WRAP) } finally { spec.clearPassword() }
+}
+private fun constantTimeEquals(first: String, second: String): Boolean = java.security.MessageDigest.isEqual(first.toByteArray(Charsets.UTF_8), second.toByteArray(Charsets.UTF_8))
 
 @Composable
 private fun OrbitLaunchHost() {
@@ -478,6 +498,41 @@ private fun OrbitHomeDashboard(
 
 @Composable
 fun OrbitApp() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val securityPrefs = remember { context.getSharedPreferences("orbit_security", android.content.Context.MODE_PRIVATE) }
+    var pinHash by remember { mutableStateOf(securityPrefs.getString("pin_hash", null)) }
+    var pinSalt by remember { mutableStateOf(securityPrefs.getString("pin_salt", null)) }
+    var biometricEnabled by remember { mutableStateOf(securityPrefs.getBoolean("biometric_enabled", false)) }
+    var locked by remember { mutableStateOf(pinHash != null) }
+    var unlockPin by remember { mutableStateOf("") }
+    var lockError by remember { mutableStateOf("") }
+    var securityPin by remember { mutableStateOf("") }
+    var securityPinConfirm by remember { mutableStateOf("") }
+    var securityMessage by remember { mutableStateOf("") }
+    val activity = context as? FragmentActivity
+    val biometricExecutor = remember { ContextCompat.getMainExecutor(context) }
+    fun verifyPin(candidate: String): Boolean = runCatching { pinHash != null && pinSalt != null &&
+        constantTimeEquals(pinHash!!, hashOrbitPin(candidate, pinSalt!!)) }.getOrDefault(false)
+    fun promptBiometric() {
+        if (activity == null) { lockError = "احراز هویت زیستی در این دستگاه در دسترس نیست."; return }
+        val availability = BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+        if (availability != BiometricManager.BIOMETRIC_SUCCESS) { lockError = "اثر انگشت فعال یا ثبت نشده است؛ با رمز وارد شوید."; return }
+        val prompt = BiometricPrompt(activity, biometricExecutor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { locked = false; unlockPin = ""; lockError = "" }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { lockError = errString.toString() }
+            override fun onAuthenticationFailed() { lockError = "اثر انگشت تأیید نشد؛ دوباره تلاش کنید." }
+        })
+        val info = BiometricPrompt.PromptInfo.Builder().setTitle("قفل امنیتی ORBIT")
+            .setSubtitle("برای ورود اثر انگشت خود را تأیید کنید")
+            .setNegativeButtonText("استفاده از رمز").build()
+        prompt.authenticate(info)
+    }
+    DisposableEffect(lifecycleOwner, pinHash) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP && pinHash != null) locked = true }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var status by remember { mutableStateOf("در حال اتصال به سرور…") }
     var apiBaseUrl by remember { mutableStateOf(Api.currentBaseUrl()) }
     var apiToken by remember { mutableStateOf("") }
@@ -1008,7 +1063,34 @@ fun OrbitApp() {
     }
 
     LaunchedEffect(selectedTab) {
-        if (selectedTab == "accounts") {
+        if (selectedTab == "security") {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("امنیت و ورود", color = AccentCyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(if (pinHash == null) "برای فعال‌کردن قفل، یک رمز ۶ رقمی بسازید." else "قفل برنامه فعال است؛ برای ورود رمز یا اثر انگشت لازم است.", color = TextMuted, fontSize = 12.sp)
+                                OutlinedTextField(value = securityPin, onValueChange = { securityPin = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("رمز ۶ رقمی") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = securityPinConfirm, onValueChange = { securityPinConfirm = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("تکرار رمز") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Button(onClick = {
+                                    if (securityPin.length != 6 || securityPinConfirm.length != 6) securityMessage = "رمز باید دقیقاً ۶ رقم باشد."
+                                    else if (securityPin != securityPinConfirm) securityMessage = "دو رمز یکسان نیستند."
+                                    else { val salt = newOrbitSalt(); val hash = hashOrbitPin(securityPin, salt); securityPrefs.edit().putString("pin_salt", salt).putString("pin_hash", hash).apply(); pinSalt = salt; pinHash = hash; locked = false; securityPin = ""; securityPinConfirm = ""; securityMessage = "رمز با موفقیت ذخیره شد." }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (pinHash == null) "فعال‌سازی قفل" else "تغییر رمز") }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) { Text("ورود با اثر انگشت", color = TextMain, fontWeight = FontWeight.Bold); Text("در کنار رمز، به‌عنوان روش سریع ورود", color = TextMuted, fontSize = 10.sp) }
+                                    Switch(checked = biometricEnabled, enabled = pinHash != null, onCheckedChange = { enabled ->
+                                        if (!enabled) { biometricEnabled = false; securityPrefs.edit().putBoolean("biometric_enabled", false).apply() }
+                                        else { val can = BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS; if (can) { biometricEnabled = true; securityPrefs.edit().putBoolean("biometric_enabled", true).apply(); securityMessage = "ورود با اثر انگشت فعال شد." } else securityMessage = "ابتدا اثر انگشت را در تنظیمات گوشی ثبت کنید." }
+                                    })
+                                }
+                                if (pinHash != null) OutlinedButton(onClick = { locked = true; unlockPin = ""; lockError = ""; selectedTab = "signals" }, modifier = Modifier.fillMaxWidth()) { Text("قفل‌کردن برنامه همین حالا") }
+                                if (securityMessage.isNotBlank()) Text(securityMessage, color = if (securityMessage.contains("موفق") || securityMessage.contains("فعال شد")) Mint else Warning, fontSize = 11.sp)
+                                Text("رمز فقط به‌صورت مشتق‌شده و محلی روی دستگاه نگهداری می‌شود؛ هیچ رمزی به سرور ارسال نمی‌شود.", color = TextMuted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                if (selectedTab == "accounts") {
             while (true) {
                 refreshAccount()
                 delay(15_000)
@@ -1062,6 +1144,7 @@ fun OrbitApp() {
         "accounts" -> "حساب‌های من"
         "settings" -> "تنظیمات"
         "more" -> "مرکز امکانات ORBIT"
+        "security" -> "قفل امنیتی"
         else -> "ORBIT TRADE AI"
     }
     val pageSubtitle = when (selectedTab) {
@@ -1073,6 +1156,7 @@ fun OrbitApp() {
         "accounts" -> "نمای کلی حساب‌ها و وضعیت اتصال"
         "settings" -> "اتصال سرور، امنیت و ترجیحات"
         "more" -> "دسترسی سریع به بخش‌های برنامه"
+        "security" -> "رمز ورود و اثر انگشت"
         else -> "Your Personal Trading Partner"
     }
 
@@ -2387,6 +2471,7 @@ fun OrbitApp() {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OrbitMenuTile("▤", "گزارش‌ها", "آمار و آزمون تاریخی", Modifier.weight(1f)) { selectedTab = "reports" }
+                                OrbitMenuTile("🔒", "قفل امنیتی", "رمز ۶ رقمی و اثر انگشت", Modifier.weight(1f)) { selectedTab = "security" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OrbitMenuTile("▣", "حساب‌ها", "وضعیت اتصال حساب", Modifier.weight(1f)) { selectedTab = "accounts" }
@@ -3775,6 +3860,20 @@ fun OrbitApp() {
                                 TextButton(onClick = { selectedCandleIndex = null }) { Text("پاک‌کردن انتخاب", color = TextMuted) }
                                 TextButton(onClick = { chartFullscreen = false }) { Text("بازگشت به تحلیل", color = AccentCyan) }
                             }
+                        }
+                    }
+                }
+            }
+            if (locked && pinHash != null) {
+                androidx.compose.ui.window.Dialog(onDismissRequest = {}, properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+                    Card(Modifier.fillMaxWidth().padding(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1A30)), shape = RoundedCornerShape(26.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                            Text("🔒", fontSize = 38.sp); Text("ORBIT قفل است", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("برای ادامه رمز ۶ رقمی را وارد کنید.", color = TextMuted, fontSize = 12.sp)
+                            OutlinedTextField(value = unlockPin, onValueChange = { unlockPin = it.filter(Char::isDigit).take(6); lockError = "" }, label = { Text("رمز ورود") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Button(onClick = { if (unlockPin.length == 6 && verifyPin(unlockPin)) { locked = false; unlockPin = ""; lockError = "" } else { lockError = "رمز نادرست است."; unlockPin = "" } }, modifier = Modifier.fillMaxWidth()) { Text("ورود با رمز") }
+                            if (biometricEnabled) OutlinedButton(onClick = { promptBiometric() }, modifier = Modifier.fillMaxWidth()) { Text("ورود با اثر انگشت") }
+                            if (lockError.isNotBlank()) Text(lockError, color = Warning, fontSize = 11.sp)
                         }
                     }
                 }
