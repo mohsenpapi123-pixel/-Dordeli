@@ -2154,6 +2154,7 @@ fun OrbitApp() {
                     }
                 }
                 if (selectedTab == "settings") {
+                    item { OrbitPriceAlertsPanel(currentSymbol = selected) }
                     item { UpdateCard() }
                 }
                 if (selectedTab == "markets") {
