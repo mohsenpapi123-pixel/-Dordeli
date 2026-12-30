@@ -299,25 +299,60 @@ private fun OrbitHomeDashboard(
                 }
                 Box(Modifier.weight(0.95f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF172A42), Color(0xFF5B3B16), Color(0xFF101D32)))), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
-                        val gold = listOf(Color(0xFFFFE58A), Color(0xFFE6A91D), Color(0xFF9A5A08))
-                        fun bar(cx: Float, cy: Float, w: Float, h: Float) {
-                            val path = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(cx, cy); lineTo(cx+w, cy-h*0.18f); lineTo(cx+w, cy+h*0.62f); lineTo(cx, cy+h); close()
+                        val goldTop = listOf(Color(0xFFFFF3B0), Color(0xFFFFD75E), Color(0xFFD58A12))
+                        val goldFront = listOf(Color(0xFFFFD65A), Color(0xFFE6A51D), Color(0xFF9B5708))
+                        val goldSide = listOf(Color(0xFFE6A12A), Color(0xFF9A5208), Color(0xFF633405))
+                        val edge = Color(0xFFFFE7A0).copy(alpha = .82f)
+
+                        // Subtle warm halo and a grounded shadow make the bullion sit in the scene.
+                        drawCircle(Color(0xFFFFB52E).copy(alpha = .10f), size.minDimension * .34f,
+                            center = Offset(size.width * .55f, size.height * .48f))
+                        drawOval(Color(0xFF030914).copy(alpha = .62f),
+                            topLeft = Offset(size.width * .12f, size.height * .76f),
+                            size = Size(size.width * .78f, size.height * .13f))
+
+                        fun ingot(x: Float, y: Float, w: Float, h: Float) {
+                            val a = Offset(x, y)
+                            val b = Offset(x + w * .62f, y - h * .22f)
+                            val c = Offset(x + w * 1.30f, y + h * .02f)
+                            val d = Offset(x + w * .68f, y + h * .27f)
+                            val front = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(a.x, a.y); lineTo(d.x, d.y)
+                                lineTo(d.x, d.y + h * .70f); lineTo(x + w * .02f, y + h * .48f); close()
                             }
-                            drawPath(path, Brush.linearGradient(gold))
                             val side = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(cx+w, cy-h*0.18f); lineTo(cx+w*1.65f, cy); lineTo(cx+w*1.65f, cy+h*0.72f); lineTo(cx+w, cy+h*0.62f); close()
+                                moveTo(d.x, d.y); lineTo(c.x, c.y)
+                                lineTo(c.x - w * .02f, c.y + h * .48f)
+                                lineTo(d.x, d.y + h * .70f); close()
                             }
-                            drawPath(side, Brush.linearGradient(listOf(Color(0xFFFFD75C), Color(0xFF9C5C08))))
                             val top = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(cx,cy); lineTo(cx+w*0.65f,cy-h*0.28f); lineTo(cx+w*1.65f,cy); lineTo(cx+w,cy+h*0.18f); close()
+                                moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
                             }
-                            drawPath(top, Brush.linearGradient(listOf(Color(0xFFFFF0A5), Color(0xFFD18B12))))
+                            drawPath(front, Brush.linearGradient(goldFront, start = Offset(x, y), end = Offset(x, y + h)))
+                            drawPath(side, Brush.linearGradient(goldSide, start = Offset(d.x, y), end = Offset(c.x, y + h)))
+                            drawPath(top, Brush.linearGradient(goldTop, start = Offset(x, y), end = Offset(c.x, y + h * .2f)))
+                            // Beveled rim and polished highlights.
+                            drawLine(edge, a, b, 1.25.dp.toPx())
+                            drawLine(edge.copy(alpha = .65f), b, c, 1.1.dp.toPx())
+                            drawLine(Color(0xFF8A4B08).copy(alpha = .75f), d, c, 1.dp.toPx())
+                            drawLine(Color(0xFFFFE7A0).copy(alpha = .55f),
+                                Offset(x + w * .12f, y + h * .12f),
+                                Offset(d.x - w * .08f, d.y + h * .11f), 1.dp.toPx())
+                            // Small stamped hallmark on the upper face.
+                            val stamp = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(x + w * .40f, y + h * .025f)
+                                lineTo(x + w * .55f, y + h * .075f)
+                                lineTo(x + w * .70f, y + h * .02f)
+                            }
+                            drawPath(stamp, Color(0xFF9A620F).copy(alpha = .55f),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1.dp.toPx()))
                         }
-                        bar(size.width*.12f,size.height*.48f,size.width*.34f,size.height*.28f)
-                        bar(size.width*.30f,size.height*.36f,size.width*.38f,size.height*.34f)
-                        bar(size.width*.43f,size.height*.19f,size.width*.36f,size.height*.37f)
-                        repeat(6) { i -> val x=size.width*(.08f+i*.16f); drawLine(Color(0xFFFFB52E).copy(alpha=.45f), Offset(x,size.height*.08f), Offset(x,size.height*.92f), 2f) }
+
+                        val unit = size.width
+                        // Three separate ingots with staggered depth and perspective.
+                        ingot(unit * .10f, size.height * .57f, unit * .30f, size.height * .25f)
+                        ingot(unit * .31f, size.height * .43f, unit * .34f, size.height * .29f)
+                        ingot(unit * .43f, size.height * .27f, unit * .34f, size.height * .30f)
                     }
                 }
             }
