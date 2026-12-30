@@ -43,6 +43,7 @@ class Signal(BaseModel):
     higher_timeframe_trend: Literal["bullish", "bearish", "mixed"] | None = None
     higher_timeframe_adx: float | None = None
     timeframe_alignment: Literal["aligned", "conflict", "neutral", "unavailable", "not_applicable"] = "not_applicable"
+    multi_timeframe: list[dict] = Field(default_factory=list)
 
 class PaperOrderRequest(BaseModel):
     symbol: str
