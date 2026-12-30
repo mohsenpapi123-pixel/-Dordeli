@@ -937,10 +937,19 @@ fun OrbitApp() {
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OrbitLogoMark(Modifier.size(48.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+
+                                    Text("D&D", color = Color(0xFFFFD166), fontSize = 9.sp,
+
+                                        fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
+
                                     Text("ORBIT", color = Color.White, fontSize = 20.sp,
+
                                         fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+
                                     Text("TRADE AI  •  SMARTER TRADING", color = AccentCyan,
+
                                         fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
