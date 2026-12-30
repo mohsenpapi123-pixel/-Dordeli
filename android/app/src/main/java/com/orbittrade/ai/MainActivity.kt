@@ -264,10 +264,12 @@ private fun OrbitHomeDashboard(
         val prior = closes[closes.size - 1 - barsPerDay]
         if (prior > 0.0) ((closes.last() - prior) / prior) * 100.0 else null
     } else null
-    val up = (signal?.optInt("probability_up_pct", 50) ?: 50).coerceIn(0, 100)
-    val down = (signal?.optInt("probability_down_pct", 50) ?: 50).coerceIn(0, 100)
+    val up = signal?.takeIf { it.has("probability_up_pct") && !it.isNull("probability_up_pct") }
+        ?.optInt("probability_up_pct")?.takeIf { it in 0..100 }
+    val down = signal?.takeIf { it.has("probability_down_pct") && !it.isNull("probability_down_pct") }
+        ?.optInt("probability_down_pct")?.takeIf { it in 0..100 }
     val action = signal?.optString("directional_action", "unknown")?.lowercase() ?: "unknown"
-    val live = signal != null && !signal.optBoolean("demo_data", true)
+    val live = signal?.takeIf { it.has("demo_data") && !it.isNull("demo_data") }?.optBoolean("demo_data") == false
     val actionLabel = when (action) { "buy" -> "تمایل بازار: صعودی"; "sell" -> "تمایل بازار: نزولی"; else -> "وضعیت بازار: در حال ارزیابی" }
     val actionColor = when (action) { "buy" -> Color(0xFF39D6B0); "sell" -> Color(0xFFFF7185); else -> Color(0xFFFFC15A) }
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
@@ -317,16 +319,19 @@ private fun OrbitHomeDashboard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(Color(0xFF102945)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("قدرت خریداران", color = Color(0xFF8FB6D8), fontSize = 9.sp)
-                    Text("$up٪", color = Color(0xFF53D9B6), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(up?.let { "$it٪" } ?: "—", color = Color(0xFF53D9B6), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(Color(0xFF102945)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("قدرت فروشندگان", color = Color(0xFF8FB6D8), fontSize = 9.sp)
-                    Text("$down٪", color = Color(0xFFFF8290), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(down?.let { "$it٪" } ?: "—", color = Color(0xFFFF8290), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
             Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF284768))) {
-                if (up > 0) Box(Modifier.weight(up.toFloat()).fillMaxHeight().background(Color(0xFF39D6B0)))
-                if (down > 0) Box(Modifier.weight(down.toFloat()).fillMaxHeight().background(Color(0xFFFF7185)))
+                if (up != null && down != null) {
+                    val total = (up + down).coerceAtLeast(1)
+                    if (up > 0) Box(Modifier.weight(up.toFloat()).fillMaxHeight().background(Color(0xFF39D6B0)))
+                    if (down > 0) Box(Modifier.weight(down.toFloat()).fillMaxHeight().background(Color(0xFFFF7185)))
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(actionLabel, color = actionColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
