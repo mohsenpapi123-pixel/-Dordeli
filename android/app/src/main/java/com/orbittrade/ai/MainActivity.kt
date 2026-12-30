@@ -530,6 +530,7 @@ private fun OrbitHomeDashboard(
                 }
             }
         }
+        OrbitPatternInsightsCard(symbol = symbol, timeframe = timeframe, candles = candles)
         Card(Modifier.fillMaxWidth().clickable(onClick=onAnalyze), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color(0xFF0D1B32))) {
             Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
                 Text("◎", color=Color(0xFF42D9B0), fontSize=40.sp)
