@@ -2436,7 +2436,7 @@ fun OrbitApp() {
                         ) {
                             Text("بخش‌های برنامه", color = TextMain,
                                 fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("۵ ابزار فعال", color = AccentCyan, fontSize = 10.sp,
+                            Text("۶ ابزار فعال", color = AccentCyan, fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold)
                         }
                     }
@@ -3893,7 +3893,7 @@ fun OrbitApp() {
                     "technical" to ("تکنیکال" to "⌁"),
                     "more" to ("بیشتر" to "⋯")
                 )
-                val activeDestination = if (selectedTab in setOf("accounts", "settings")) "more" else selectedTab
+                val activeDestination = if (selectedTab in setOf("accounts", "settings", "security")) "more" else selectedTab
                 destinations.forEach { (key, labelAndIcon) ->
                     NavigationBarItem(
                         selected = activeDestination == key,
