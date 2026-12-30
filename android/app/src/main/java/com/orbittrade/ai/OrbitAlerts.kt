@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.orbittrade.ai.data.Api
@@ -87,10 +88,10 @@ fun OrbitPriceAlertsPanel(currentSymbol:String) {
  var revision by remember { mutableIntStateOf(0) }
  val items=remember(revision) { readAlerts(c).toList() }
  LaunchedEffect(Unit) { scheduleOrbitPriceAlerts(c) }
- Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=activeOrbitPalette.panelRaised)) {
+ Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF132946))) {
   Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-   Text("هشدارهای هوشمند قیمت",color=activeOrbitPalette.accent,style=MaterialTheme.typography.titleMedium)
-   Text("برای هر نماد، سطح قیمت دلخواه ثبت کن تا حتی در پس‌زمینه بررسی شود.",color=activeOrbitPalette.muted,style=MaterialTheme.typography.bodySmall)
+   Text("هشدارهای هوشمند قیمت",color=Color(0xFF62D9FF),style=MaterialTheme.typography.titleMedium)
+   Text("برای هر نماد، سطح قیمت دلخواه ثبت کن تا حتی در پس‌زمینه بررسی شود.",color=Color(0xFFC7D8E9),style=MaterialTheme.typography.bodySmall)
    OutlinedTextField(symbol,{symbol=it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch in "._-" }.take(20)},label={Text("نماد، مانند XAUUSD یا EURUSD")},singleLine=true,modifier=Modifier.fillMaxWidth())
    OutlinedTextField(target,{target=it.filter { ch -> ch.isDigit() || ch=='.' }},label={Text("قیمت هدف")},singleLine=true,modifier=Modifier.fillMaxWidth())
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -110,7 +111,7 @@ fun OrbitPriceAlertsPanel(currentSymbol:String) {
    items.forEach { a ->
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
      Column(Modifier.weight(1f)) {
-      Text("${a.optString("symbol")} • ${a.optString("target")}",color=activeOrbitPalette.text)
+      Text("${a.optString("symbol")} • ${a.optString("target")}",color=Color(0xFFF0F6FF))
       Text(if(a.optBoolean("enabled",true)) "فعال" else "اعلان ارسال شد / غیرفعال",color=activeOrbitPalette.muted,style=MaterialTheme.typography.bodySmall)
      }
      TextButton(onClick={saveAlerts(c,readAlerts(c).filterNot { it.optInt("id")==a.optInt("id") });revision++}){Text("حذف")}
