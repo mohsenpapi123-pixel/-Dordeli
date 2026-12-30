@@ -255,7 +255,7 @@ private fun orbitMarketFlag(market: String, symbol: String, baseAsset: String, q
 private fun OrbitHomeDashboard(
     symbol: String, timeframe: String, candles: List<JSONObject>,
     marketData: JSONObject?, signal: JSONObject?, dataStatus: String,
-    onAnalyze: () -> Unit, onRefresh: () -> Unit
+    onAnalyze: () -> Unit, onRefresh: () -> Unit, onTimeframeChange: (String) -> Unit
 ) {
     val closes = candles.mapNotNull { it.optDouble("close").takeIf { v -> v.isFinite() && v > 0.0 } }
     val price = marketData?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 } ?: closes.lastOrNull()
@@ -337,7 +337,20 @@ private fun OrbitHomeDashboard(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("نمودار قیمت زنده  ↗", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("1D   1W   1M   3M   1Y", color = Color(0xFF9EC7F3), fontSize = 11.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("1m", "5m", "15m", "1h", "4h", "1d").forEach { tf ->
+                            val active = timeframe.equals(tf, ignoreCase = true)
+                            Surface(
+                                color = if (active) Color(0xFF087BD2) else Color(0xFF173B60),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.clickable { onTimeframeChange(tf) }
+                            ) {
+                                Text(tf.uppercase(), color = Color.White, fontSize = 9.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp))
+                            }
+                        }
+                    }
                 }
                 Canvas(Modifier.fillMaxWidth().height(190.dp)) {
                     repeat(5) { i -> val y=size.height*i/4f; drawLine(Color(0xFF284767),Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
@@ -1392,7 +1405,8 @@ fun OrbitApp() {
                             symbol = selected, timeframe = chartTimeframe, candles = chartCandles,
                             marketData = marketDataInfo, signal = signal, dataStatus = status,
                             onAnalyze = { selectedTab = "analysis_detail"; if (signal == null) refreshSignal() },
-                            onRefresh = { refreshSignal() }
+                            onRefresh = { refreshSignal() },
+                            onTimeframeChange = { tf -> if (chartTimeframe != tf) chartTimeframe = tf }
                         )
                     }
                     item {
