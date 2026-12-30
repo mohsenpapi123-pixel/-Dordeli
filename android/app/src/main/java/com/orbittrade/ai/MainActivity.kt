@@ -64,16 +64,35 @@ import javax.crypto.spec.PBEKeySpec
 import android.util.Base64
 import java.util.concurrent.Executor
 
-private val Navy = Color(0xFF071226)
-private val Panel = Color(0xFF0D1B32)
-private val Mint = Color(0xFF18BDF5)
+private data class OrbitPalette(
+    val background: Color, val backgroundBottom: Color, val panel: Color,
+    val panelRaised: Color, val border: Color, val accent: Color,
+    val text: Color, val muted: Color
+)
+private fun orbitColorFromHex(raw: String, fallback: Color): Color = runCatching {
+    Color(android.graphics.Color.parseColor(if (raw.startsWith("#")) raw else "#$raw"))
+}.getOrDefault(fallback)
+private fun orbitPaletteFor(theme: String, customAccent: String): OrbitPalette {
+    val base = when (theme) {
+        "emerald" -> OrbitPalette(Color(0xFF071A18), Color(0xFF0B2823), Color(0xFF0D2925), Color(0xFF143A32), Color(0xFF28594E), Color(0xFF42D6A4), Color(0xFFF0FFF9), Color(0xFFB7D9CD))
+        "purple" -> OrbitPalette(Color(0xFF140F26), Color(0xFF201638), Color(0xFF241A3A), Color(0xFF30224A), Color(0xFF51406F), Color(0xFFB69CFF), Color(0xFFF7F1FF), Color(0xFFD0C3E8))
+        "graphite" -> OrbitPalette(Color(0xFF11151C), Color(0xFF1A2029), Color(0xFF1D2530), Color(0xFF293442), Color(0xFF3B4B5D), Color(0xFFFFB86B), Color(0xFFF5F7FA), Color(0xFFC2CCD8))
+        else -> OrbitPalette(Color(0xFF071226), Color(0xFF091D35), Color(0xFF0D1B32), Color(0xFF132946), Color(0xFF284768), Color(0xFF62D9FF), Color(0xFFF0F6FF), Color(0xFFC7D8E9))
+    }
+    val accent = if (customAccent.isBlank()) base.accent else orbitColorFromHex(customAccent, base.accent)
+    return base.copy(accent = accent)
+}
+private var activeOrbitPalette by mutableStateOf(orbitPaletteFor("midnight", ""))
+private val Navy: Color get() = activeOrbitPalette.background
+private val Panel: Color get() = activeOrbitPalette.panel
+private val Mint: Color get() = activeOrbitPalette.accent
 private val BlueDeep = Color(0xFFEAF4FF)
-private val AccentCyan = Color(0xFF62D9FF)
-private val PanelRaised = Color(0xFF132946)
-private val BorderBlue = Color(0xFF284768)
-private val BlueSoft = Color(0xFF173251)
-private val TextMain = Color(0xFFF0F6FF)
-private val TextMuted = Color(0xFFC7D8E9)
+private val AccentCyan: Color get() = activeOrbitPalette.accent
+private val PanelRaised: Color get() = activeOrbitPalette.panelRaised
+private val BorderBlue: Color get() = activeOrbitPalette.border
+private val BlueSoft: Color get() = activeOrbitPalette.panelRaised
+private val TextMain: Color get() = activeOrbitPalette.text
+private val TextMuted: Color get() = activeOrbitPalette.muted
 private val Warning = Color(0xFFFFC15A)
 
 class MainActivity : FragmentActivity() {
@@ -292,10 +311,10 @@ private fun OrbitHomeDashboard(
     val latestTime = candles.lastOrNull()?.optString("time")?.takeIf { !it.isNullOrBlank() && it != "null" } ?: "—"
     val fmt: (Double?) -> String = { v -> v?.let { String.format(java.util.Locale.US, "%,.2f", it) } ?: "—" }
     val positive = dailyChange?.let { it >= 0 } ?: false
-    val cyan = Color(0xFF08A9F2)
-    val navy = Color(0xFF061A39)
-    val panel = Color(0xFF08264B)
-    val bg = Brush.verticalGradient(listOf(Color(0xFF050D1B), Color(0xFF07172B), Color(0xFF091D35)))
+    val cyan = AccentCyan
+    val navy = PanelRaised
+    val panel = Panel
+    val bg = Brush.verticalGradient(listOf(Navy, activeOrbitPalette.backgroundBottom, PanelRaised))
     Column(Modifier.fillMaxWidth().background(bg).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("☰", color = Color(0xFFEAF2FF), fontSize = 26.sp, modifier = Modifier.clickable { onRefresh() })
@@ -500,6 +519,15 @@ private fun OrbitHomeDashboard(
 fun OrbitApp() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val themePrefs = remember { context.getSharedPreferences("orbit_appearance", android.content.Context.MODE_PRIVATE) }
+    var selectedTheme by remember { mutableStateOf(themePrefs.getString("theme", "midnight") ?: "midnight") }
+    var customAccentHex by remember { mutableStateOf(themePrefs.getString("custom_accent", "") ?: "") }
+    var customAccentInput by remember { mutableStateOf(customAccentHex) }
+    var themeMessage by remember { mutableStateOf("") }
+    LaunchedEffect(selectedTheme, customAccentHex) {
+        activeOrbitPalette = orbitPaletteFor(selectedTheme, customAccentHex)
+        themePrefs.edit().putString("theme", selectedTheme).putString("custom_accent", customAccentHex).apply()
+    }
     val securityPrefs = remember { context.getSharedPreferences("orbit_security", android.content.Context.MODE_PRIVATE) }
     var pinHash by remember { mutableStateOf(securityPrefs.getString("pin_hash", null)) }
     var pinSalt by remember { mutableStateOf(securityPrefs.getString("pin_salt", null)) }
@@ -1133,9 +1161,9 @@ fun OrbitApp() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = AccentCyan, secondary = Color(0xFF4F86BD), tertiary = Color(0xFF42D6C5),
-        background = Navy, surface = Panel, surfaceVariant = Color(0xFF0B1A30),
-        outline = Color(0xFF244568), onPrimary = Color.White,
+        primary = AccentCyan, secondary = AccentCyan, tertiary = Mint,
+        background = Navy, surface = Panel, surfaceVariant = PanelRaised,
+        outline = BorderBlue, onPrimary = Color(0xFF071226),
         onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = TextMuted
     )) {
         ModalNavigationDrawer(
@@ -1198,9 +1226,9 @@ fun OrbitApp() {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 colorStops = arrayOf(
-                    0.0f to Color(0xFF09172B),
-                    0.48f to Color(0xFF071226),
-                    1.0f to Color(0xFF0A1930)
+                    0.0f to Navy,
+                    0.48f to activeOrbitPalette.backgroundBottom,
+                    1.0f to PanelRaised
                 )
             ))) {
             LazyColumn(
@@ -2474,6 +2502,86 @@ fun OrbitApp() {
                                         fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text("ORBIT برای تحلیل و مشاهده طراحی شده و سفارش خرید یا فروش ارسال نمی‌کند.",
                                         color = TextMuted, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised),
+                            shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("ظاهر و رنگ برنامه", color = AccentCyan,
+                                    fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("پوسته دلخواه را انتخاب کن؛ تغییرات بلافاصله در برنامه اعمال و روی همین دستگاه ذخیره می‌شوند.",
+                                    color = TextMuted, fontSize = 11.sp)
+                                val themes = listOf(
+                                    Triple("midnight", "نیمه‌شب آبی", Color(0xFF62D9FF)),
+                                    Triple("emerald", "زمردی", Color(0xFF42D6A4)),
+                                    Triple("purple", "بنفش", Color(0xFFB69CFF)),
+                                    Triple("graphite", "ذغالی طلایی", Color(0xFFFFB86B))
+                                )
+                                themes.forEach { (key, label, swatch) ->
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                                        .background(if (selectedTheme == key) BorderBlue else Panel)
+                                        .clickable {
+                                            selectedTheme = key
+                                            customAccentHex = ""
+                                            customAccentInput = ""
+                                            themeMessage = "پوسته $label فعال شد."
+                                        }.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Row(verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Box(Modifier.size(25.dp).clip(RoundedCornerShape(8.dp))
+                                                .background(swatch))
+                                            Text(label, color = TextMain, fontWeight = FontWeight.SemiBold,
+                                                fontSize = 12.sp)
+                                        }
+                                        Text(if (selectedTheme == key) "✓ انتخاب‌شده" else "انتخاب",
+                                            color = if (selectedTheme == key) AccentCyan else TextMuted,
+                                            fontSize = 10.sp)
+                                    }
+                                }
+                                Divider(color = BorderBlue)
+                                Text("رنگ دلخواه", color = TextMain, fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp)
+                                Text("کد رنگ HEX وارد کن؛ نمونه: #FFB000", color = TextMuted,
+                                    fontSize = 10.sp)
+                                OutlinedTextField(value = customAccentInput,
+                                    onValueChange = { customAccentInput = it.take(7).uppercase() },
+                                    label = { Text("کد رنگ") }, singleLine = true,
+                                    modifier = Modifier.fillMaxWidth())
+                                Button(onClick = {
+                                    val normalized = customAccentInput.trim()
+                                    val valid = normalized.matches(Regex("^#?[0-9A-Fa-f]{6}$"))
+                                    if (valid) {
+                                        customAccentHex = if (normalized.startsWith("#")) normalized else "#$normalized"
+                                        selectedTheme = "midnight"
+                                        themeMessage = "رنگ دلخواه ذخیره و اعمال شد."
+                                    } else {
+                                        themeMessage = "کد رنگ معتبر نیست؛ مانند #FFB000 وارد کن."
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("اعمال رنگ دلخواه")
+                                }
+                                if (customAccentHex.isNotBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(Modifier.size(18.dp).clip(RoundedCornerShape(5.dp))
+                                            .background(orbitColorFromHex(customAccentHex, AccentCyan)))
+                                        Text("رنگ سفارشی فعال: $customAccentHex", color = TextMuted,
+                                            fontSize = 10.sp)
+                                        TextButton(onClick = {
+                                            customAccentHex = ""
+                                            customAccentInput = ""
+                                            themeMessage = "رنگ پیش‌فرض پوسته بازیابی شد."
+                                        }) { Text("بازنشانی") }
+                                    }
+                                }
+                                if (themeMessage.isNotBlank()) {
+                                    Text(themeMessage, color = AccentCyan, fontSize = 10.sp)
                                 }
                             }
                         }
