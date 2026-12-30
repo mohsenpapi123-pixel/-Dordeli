@@ -36,6 +36,7 @@ def _is_public_analysis_request(request: Request) -> bool:
         "/api/v1/markets",
         "/api/v1/market-status/",
         "/api/v1/candles/",
+        "/api/v1/trends/",
         "/api/v1/signals/",
     )
     # The mobile app has no client-side secret. AI explanations are public read-only
