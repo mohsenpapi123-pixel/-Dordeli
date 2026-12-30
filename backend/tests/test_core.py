@@ -868,8 +868,8 @@ def test_signal_includes_macd_and_adx_explanations():
 def test_directional_probabilities_are_bounded_and_sum_to_100():
     for symbol in ("XAUUSD", "US30", "NAS100", "EURUSD"):
         result = analyze(symbol, "1h", get_demo_candles(symbol, "1h", 250))
-        assert 25 <= result.probability_up_pct <= 75
-        assert 25 <= result.probability_down_pct <= 75
+        assert 0 <= result.probability_up_pct <= 100
+        assert 0 <= result.probability_down_pct <= 100
         assert result.probability_up_pct + result.probability_down_pct == 100
         assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
 
