@@ -92,7 +92,7 @@ def test_live_signal_fetches_and_reports_higher_timeframe_confirmation(monkeypat
     assert result.higher_timeframe == "4h"
 
 
-def test_stale_higher_timeframe_blocks_live_signal(monkeypatch):
+def test_stale_higher_timeframe_is_excluded_without_blocking_base_data_eligibility(monkeypatch):
     from app import main
     from app.market_data import get_demo_candles
 
@@ -109,14 +109,14 @@ def test_stale_higher_timeframe_blocks_live_signal(monkeypatch):
     result = main.signal("BTCUSDT", "1h")
 
     assert result.action == "hold"
-    assert result.signal_eligible is False
+    assert result.signal_eligible is True
     assert result.timeframe_alignment == "neutral"
     assert result.stop_loss is None
     assert result.take_profit_1 is None
 
 
 
-def test_missing_higher_timeframe_data_fails_closed(monkeypatch):
+def test_missing_nearest_higher_frame_does_not_discard_other_fresh_frames(monkeypatch):
     from app import main
     from app.market_data import MarketDataUnavailable, get_demo_candles
 
@@ -132,7 +132,7 @@ def test_missing_higher_timeframe_data_fails_closed(monkeypatch):
     result = main.signal("BTCUSDT", "1h")
 
     assert result.action == "hold"
-    assert result.signal_eligible is False
+    assert result.signal_eligible is True
     assert result.timeframe_alignment == "neutral"
     assert result.higher_timeframe == "4h"
     assert result.stop_loss is None
