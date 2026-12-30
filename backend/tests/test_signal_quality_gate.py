@@ -62,7 +62,7 @@ def test_fresh_live_data_is_marked_eligible_but_probability_is_disclosed_as_unca
 
     assert result.signal_eligible is True
     assert result.freshness_status == "recent"
-    assert result.probability_basis == "indicator_ensemble_uncalibrated"
+    assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
     assert result.probability_up_pct + result.probability_down_pct == 100
     assert any("کالیبره‌نشده" in reason for reason in result.reasons)
 
