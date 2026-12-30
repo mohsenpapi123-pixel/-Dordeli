@@ -339,14 +339,29 @@ private fun OrbitHomeDashboard(
                     Text("نمودار قیمت زنده  ↗", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("1D   1W   1M   3M   1Y", color = Color(0xFF9EC7F3), fontSize = 11.sp)
                 }
-                Canvas(Modifier.fillMaxWidth().height(175.dp)) {
-                    repeat(4) { i -> val y=size.height*i/3f; drawLine(Color(0xFF21466D),Offset(0f,y),Offset(size.width,y),1f) }
-                    val pts=closes.takeLast(80)
-                    if (pts.size>1) {
-                        val mn=pts.minOrNull()!!; val mx=pts.maxOrNull()!!; val r=(mx-mn).takeIf { it>0 }?:1.0
-                        val path=androidx.compose.ui.graphics.Path()
-                        pts.forEachIndexed { i,v -> val p=Offset(size.width*i/(pts.size-1),size.height-((v-mn)/r).toFloat()*size.height*.82f-size.height*.08f); if(i==0) path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y) }
-                        drawPath(path,Color(0xFF20C8FF),style=Stroke(width=3.dp.toPx()))
+                Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                    repeat(5) { i -> val y=size.height*i/4f; drawLine(Color(0xFF284767),Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
+                    val bars=candles.takeLast(48)
+                    if (bars.isNotEmpty()) {
+                        val lows=bars.mapNotNull { it.optDouble("low").takeIf { v -> v.isFinite() && v>0 } }
+                        val highs=bars.mapNotNull { it.optDouble("high").takeIf { v -> v.isFinite() && v>0 } }
+                        if(lows.isNotEmpty() && highs.isNotEmpty()) {
+                            val mn=lows.minOrNull()!!; val mx=highs.maxOrNull()!!
+                            val range=(mx-mn).takeIf { it>0 } ?: 1.0
+                            val slot=size.width/bars.size
+                            bars.forEachIndexed { i,b ->
+                                val o=b.optDouble("open",Double.NaN); val c=b.optDouble("close",Double.NaN)
+                                val h=b.optDouble("high",Double.NaN); val l=b.optDouble("low",Double.NaN)
+                                if(listOf(o,c,h,l).all { it.isFinite() && it>0 }) {
+                                    val x=slot*(i+.5f)
+                                    fun y(v:Double)=size.height-((v-mn)/range).toFloat()*size.height*.84f-size.height*.08f
+                                    val rising=c>=o; val color=if(rising) Color(0xFF25D6A0) else Color(0xFFFF6478)
+                                    drawLine(color,Offset(x,y(h)),Offset(x,y(l)),1.4.dp.toPx())
+                                    val top=minOf(y(o),y(c)); val bottom=maxOf(y(o),y(c))
+                                    drawRect(color,topLeft=Offset(x-slot*.27f,top),size=Size(slot*.54f,maxOf(bottom-top,2.dp.toPx())))
+                                }
+                            }
+                        }
                     }
                 }
             }
