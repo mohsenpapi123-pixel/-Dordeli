@@ -597,7 +597,6 @@ fun OrbitApp() {
     var accountBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    val context = LocalContext.current
 
     val defaultWatchlistSymbols = listOf("UKOIL", "XAUUSD", "NAS100", "US30", "EURUSD", "BTCUSDT")
     val watchlistDisplayNames = mapOf(
