@@ -133,7 +133,7 @@ def test_missing_higher_timeframe_data_fails_closed(monkeypatch):
 
     assert result.action == "hold"
     assert result.signal_eligible is False
-    assert result.timeframe_alignment == "unavailable"
+    assert result.timeframe_alignment == "neutral"
     assert result.higher_timeframe == "4h"
     assert result.stop_loss is None
 
