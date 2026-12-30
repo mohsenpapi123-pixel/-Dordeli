@@ -3153,6 +3153,25 @@ fun OrbitApp() {
                             Text(chartStatus, color = TextMuted, fontSize = 10.sp)
                             Text("به‌روزرسانی خودکار هر ۶۰ ثانیه؛ قیمت لحظه‌ای تیک‌به‌تیک نیست.",
                                 color = TextMuted, fontSize = 10.sp)
+                            val marketPatterns = remember(chartCandles, chartTimeframe) {
+                                analyzeOrbitMarketPatterns(chartCandles)
+                            }
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142D4A)),
+                                shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text("واگرایی RSI / MACD", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(marketPatterns.divergence, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(marketPatterns.divergenceDetail, color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                    Divider(color = BorderBlue)
+                                    Text("ردیاب تله خریداران و فروشندگان", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(marketPatterns.trap, color = if (marketPatterns.trap.contains("محتمل")) Warning else TextMain,
+                                        fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(marketPatterns.trapDetail, color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                    Text("بر پایه کندل‌های دریافت‌شده؛ نتیجه احتمالی است و به‌تنهایی سیگنال ورود صادر نمی‌کند.",
+                                        color = TextMuted, fontSize = 9.sp)
+                                }
+                            }
                             signal?.let { forecast ->
                                 val upPct = forecast.optInt("probability_up_pct", 50).coerceIn(0, 100)
                                 val downPct = forecast.optInt("probability_down_pct", 50).coerceIn(0, 100)
@@ -5334,6 +5353,83 @@ private fun tradingViewHtml(symbol: String, interval: String): String {
     """.trimIndent()
 }
 
+
+private data class OrbitMarketPattern(
+    val divergence: String, val divergenceDetail: String,
+    val trap: String, val trapDetail: String
+)
+
+private fun analyzeOrbitMarketPatterns(candles: List<JSONObject>): OrbitMarketPattern {
+    val bars = candles.mapNotNull { c ->
+        val o = c.optDouble("open", Double.NaN); val h = c.optDouble("high", Double.NaN)
+        val l = c.optDouble("low", Double.NaN); val close = c.optDouble("close", Double.NaN)
+        if (o.isFinite() && h.isFinite() && l.isFinite() && close.isFinite() &&
+            close > 0.0 && h >= l && l > 0.0) doubleArrayOf(o, h, l, close) else null
+    }
+    if (bars.size < 35) return OrbitMarketPattern(
+        "داده ناکافی", "برای بررسی واگرایی حداقل ۳۵ کندل معتبر لازم است.",
+        "داده ناکافی", "برای تشخیص تله، کندل‌های کافی در دسترس نیست."
+    )
+    val closes = bars.map { it[3] }
+    val gains = mutableListOf<Double>(); val losses = mutableListOf<Double>()
+    for (i in 1 until closes.size) {
+        val d = closes[i] - closes[i - 1]; gains += maxOf(d, 0.0); losses += maxOf(-d, 0.0)
+    }
+    val rsi = MutableList(closes.size) { Double.NaN }
+    var ag = gains.take(14).average(); var al = losses.take(14).average()
+    rsi[14] = if (al == 0.0) 100.0 else 100.0 - 100.0 / (1.0 + ag / al)
+    for (i in 15 until closes.size) {
+        ag = (ag * 13.0 + gains[i - 1]) / 14.0; al = (al * 13.0 + losses[i - 1]) / 14.0
+        rsi[i] = if (al == 0.0) 100.0 else 100.0 - 100.0 / (1.0 + ag / al)
+    }
+    fun ema(values: List<Double>, period: Int): List<Double> {
+        val out = MutableList(values.size) { Double.NaN }; if (values.size < period) return out
+        var e = values.take(period).average(); out[period - 1] = e
+        val alpha = 2.0 / (period + 1.0)
+        for (i in period until values.size) { e = values[i] * alpha + e * (1.0 - alpha); out[i] = e }
+        return out
+    }
+    val e12 = ema(closes, 12); val e26 = ema(closes, 26)
+    val macd = closes.indices.map { i -> if (e12[i].isFinite() && e26[i].isFinite()) e12[i] - e26[i] else Double.NaN }
+    val lows = (2 until bars.lastIndex).filter { i ->
+        bars[i][2] <= bars[i-1][2] && bars[i][2] < bars[i-2][2] &&
+            bars[i][2] <= bars[i+1][2] && bars[i][2] < bars[i+2][2]
+    }.takeLast(2)
+    val highs = (2 until bars.lastIndex).filter { i ->
+        bars[i][1] >= bars[i-1][1] && bars[i][1] > bars[i-2][1] &&
+            bars[i][1] >= bars[i+1][1] && bars[i][1] > bars[i+2][1]
+    }.takeLast(2)
+    var div = "واگرایی مشخصی تأیید نشد"
+    var divDetail = "در دو پیوت اخیر اختلاف روشن قیمت با RSI/MACD دیده نشد."
+    if (lows.size == 2) {
+        val a = lows[0]; val b = lows[1]
+        val pos = bars[b][2] < bars[a][2] &&
+            ((rsi[b].isFinite() && rsi[a].isFinite() && rsi[b] > rsi[a] + 2.0) ||
+             (macd[b].isFinite() && macd[a].isFinite() && macd[b] > macd[a]))
+        val hidden = bars[b][2] > bars[a][2] && rsi[b].isFinite() && rsi[a].isFinite() && rsi[b] < rsi[a] - 2.0
+        if (pos) { div = "واگرایی مثبت"; divDetail = "کف قیمت پایین‌تر و کف RSI یا MACD بالاتر است؛ تأیید کندل بعدی لازم است." }
+        else if (hidden) { div = "واگرایی مخفی مثبت"; divDetail = "کف قیمت بالاتر و کف RSI پایین‌تر است؛ احتمال ادامه روند، نه سیگنال قطعی." }
+    }
+    if (div == "واگرایی مشخصی تأیید نشد" && highs.size == 2) {
+        val a = highs[0]; val b = highs[1]
+        val neg = bars[b][1] > bars[a][1] &&
+            ((rsi[b].isFinite() && rsi[a].isFinite() && rsi[b] < rsi[a] - 2.0) ||
+             (macd[b].isFinite() && macd[a].isFinite() && macd[b] < macd[a]))
+        val hidden = bars[b][1] < bars[a][1] && rsi[b].isFinite() && rsi[a].isFinite() && rsi[b] > rsi[a] + 2.0
+        if (neg) { div = "واگرایی منفی"; divDetail = "سقف قیمت بالاتر و سقف RSI یا MACD پایین‌تر است؛ تأیید کندل بعدی لازم است." }
+        else if (hidden) { div = "واگرایی مخفی منفی"; divDetail = "سقف قیمت پایین‌تر و سقف RSI بالاتر است؛ احتمال ادامه روند نزولی، نه سیگنال قطعی." }
+    }
+    val last = bars.lastIndex; val prior = bars.subList((last - 20).coerceAtLeast(0), last)
+    val ph = prior.maxOfOrNull { it[1] } ?: Double.NaN; val pl = prior.minOfOrNull { it[2] } ?: Double.NaN
+    val x = bars[last]
+    val bearTrap = ph.isFinite() && x[1] > ph && x[3] < ph
+    val bullTrap = pl.isFinite() && x[2] < pl && x[3] > pl
+    val trap = when { bearTrap -> "تله خریداران محتمل (Bull Trap)"; bullTrap -> "تله فروشندگان محتمل (Bear Trap)"; else -> "تله‌ای در آخرین کندل دیده نشد" }
+    val trapDetail = when { bearTrap -> "سقف ۲۰ کندل قبلی شکسته شد اما کندل آخر زیر آن بسته شد؛ تأیید بعدی لازم است."
+        bullTrap -> "کف ۲۰ کندل قبلی شکسته شد اما کندل آخر بالای آن بسته شد؛ تأیید بعدی لازم است."
+        else -> "شکست سطح ۲۰ کندل قبلی و بازگشت قیمت در آخرین کندل ثبت نشد." }
+    return OrbitMarketPattern(div, divDetail, trap, trapDetail)
+}
 
 private fun formatPublishedAt(raw: String): String {
     if (raw.isBlank() || raw == "null") return "زمان انتشار نامشخص"
