@@ -275,16 +275,16 @@ private fun OrbitHomeDashboard(
     val cyan = Color(0xFF08A9F2)
     val navy = Color(0xFF061A39)
     val panel = Color(0xFF08264B)
-    val bg = Brush.verticalGradient(listOf(Color(0xFF06132E), Color(0xFFDCEBFF), Color(0xFFF4F8FF)))
+    val bg = Brush.verticalGradient(listOf(Color(0xFFF3F7FC), Color(0xFFEAF2FB), Color(0xFFF8FAFD)))
     Column(Modifier.fillMaxWidth().background(bg).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("☰", color = Color.White, fontSize = 26.sp, modifier = Modifier.clickable { onRefresh() })
+            Text("☰", color = Color(0xFF173451), fontSize = 26.sp, modifier = Modifier.clickable { onRefresh() })
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("◉  ORBIT TRADE AI", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                Text("تحلیل هوشمند بازارهای مالی", color = Color(0xFFD9E9FF), fontSize = 11.sp)
+                Text("◉  ORBIT TRADE AI", color = Color(0xFF102B49), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                Text("تحلیل هوشمند بازارهای مالی", color = Color(0xFF647B92), fontSize = 11.sp)
             }
-            Surface(color = Color(0xFF073C3A), shape = RoundedCornerShape(24.dp)) {
-                Text(if (live) "● بازار فعال" else "● بررسی داده", color = if (live) Color(0xFF35E6A1) else Color(0xFFFFC45B), fontSize = 10.sp, modifier = Modifier.padding(9.dp))
+            Surface(color = Color(0xFFE3F7EE), shape = RoundedCornerShape(24.dp)) {
+                Text(if (live) "● بازار فعال" else "● بررسی داده", color = if (live) Color(0xFF078653) else Color(0xFFB87912), fontSize = 10.sp, modifier = Modifier.padding(9.dp))
             }
         }
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = navy), modifier = Modifier.fillMaxWidth()) {
@@ -324,8 +324,8 @@ private fun OrbitHomeDashboard(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             @Composable fun stat(label: String, value: String, icon: String, color: Color = Color.White) {
-                Column(Modifier.weight(1f).height(78.dp).clip(RoundedCornerShape(14.dp)).background(Brush.verticalGradient(listOf(Color(0xFF124477), panel))).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(icon, color = cyan, fontSize = 17.sp); Text(label, color = Color(0xFFD7E9FF), fontSize = 9.sp, maxLines = 1); Text(value, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Column(Modifier.weight(1f).height(78.dp).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(icon, color = Color(0xFF0A9D82), fontSize = 17.sp); Text(label, color = Color(0xFF60758B), fontSize = 9.sp, maxLines = 1); Text(value, color = Color(0xFF173451), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             stat("آخرین به‌روزرسانی", latestTime.take(10), "◷")
@@ -333,19 +333,19 @@ private fun OrbitHomeDashboard(
             stat("پایین‌ترین امروز", fmt(low), "↓")
             stat("تغییر روزانه", dailyChange?.let { String.format(java.util.Locale.US,"%+.2f%%",it) } ?: "—", "▮", if (positive) Color(0xFF35E68B) else Color(0xFFFF7B88))
         }
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = panel), modifier = Modifier.fillMaxWidth()) {
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("نمودار قیمت زنده  ↗", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("نمودار قیمت زنده  ↗", color = Color(0xFF173451), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("1m", "5m", "15m", "1h", "4h", "1d").forEach { tf ->
                             val active = timeframe.equals(tf, ignoreCase = true)
                             Surface(
-                                color = if (active) Color(0xFF087BD2) else Color(0xFF173B60),
+                                color = if (active) Color(0xFF087BD2) else Color(0xFFEAF1F8),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.clickable { onTimeframeChange(tf) }
                             ) {
-                                Text(tf.uppercase(), color = Color.White, fontSize = 9.sp,
+                                Text(tf.uppercase(), color = if (active) Color.White else Color(0xFF526B83), fontSize = 9.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp))
                             }
@@ -353,7 +353,7 @@ private fun OrbitHomeDashboard(
                     }
                 }
                 Canvas(Modifier.fillMaxWidth().height(190.dp)) {
-                    repeat(5) { i -> val y=size.height*i/4f; drawLine(Color(0xFF284767),Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
+                    repeat(5) { i -> val y=size.height*i/4f; drawLine(Color(0xFFE5ECF3),Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
                     val bars=candles.takeLast(48)
                     if (bars.isNotEmpty()) {
                         val lows=bars.mapNotNull { it.optDouble("low").takeIf { v -> v.isFinite() && v>0 } }
@@ -380,9 +380,9 @@ private fun OrbitHomeDashboard(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Card(Modifier.weight(1.2f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=panel)) {
+            Card(Modifier.weight(1.2f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color.White)) {
                 Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("قدرت خریداران و فروشندگان", color=Color.White, fontSize=12.sp, fontWeight=FontWeight.Bold)
+                    Text("قدرت خریداران و فروشندگان", color=Color(0xFF173451), fontSize=12.sp, fontWeight=FontWeight.Bold)
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Canvas(Modifier.size(92.dp)) {
                             val stroke=14.dp.toPx()
@@ -390,31 +390,31 @@ private fun OrbitHomeDashboard(
                             drawArc(Color(0xFFFF6475),-90f+(up?.toFloat()?.times(3.6f)?:0f),down?.toFloat()?.times(3.6f)?:0f,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
                         }
                         Column(Modifier.padding(start=8.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                            Text("🟢 خریداران ${up?.let{"$it%"}?:"—"}", color=Color.White, fontSize=11.sp)
-                            Text("🔴 فروشندگان ${down?.let{"$it%"}?:"—"}", color=Color.White, fontSize=11.sp)
+                            Text("🟢 خریداران ${up?.let{"$it%"}?:"—"}", color=Color(0xFF173451), fontSize=11.sp)
+                            Text("🔴 فروشندگان ${down?.let{"$it%"}?:"—"}", color=Color(0xFF173451), fontSize=11.sp)
                         }
                     }
-                    Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF41546B))) {
+                    Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE7EDF3))) {
                         if(up!=null && down!=null) { if(up>0) Box(Modifier.weight(up.toFloat()).fillMaxHeight().background(Color(0xFF2DE58C))); if(down>0) Box(Modifier.weight(down.toFloat()).fillMaxHeight().background(Color(0xFFFF6475))) }
                     }
                 }
             }
-            Card(Modifier.weight(0.9f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=panel)) {
+            Card(Modifier.weight(0.9f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color.White)) {
                 Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Text("وضعیت بازار", color=Color.White, fontSize=13.sp, fontWeight=FontWeight.Bold)
+                    Text("وضعیت بازار", color=Color(0xFF173451), fontSize=13.sp, fontWeight=FontWeight.Bold)
                     val action=signal?.optString("directional_action","unknown")?.lowercase() ?: "unknown"
-                    Text("روند کلی", color=Color(0xFFBBD5F1), fontSize=10.sp)
+                    Text("روند کلی", color=Color(0xFF71869B), fontSize=10.sp)
                     Text(if(action=="buy") "صعودی" else if(action=="sell") "نزولی" else "نامشخص", color=if(action=="buy") Color(0xFF35E6A1) else if(action=="sell") Color(0xFFFF7587) else Color.LightGray, fontSize=13.sp, fontWeight=FontWeight.Bold)
-                    Text("قدرت روند", color=Color(0xFFBBD5F1), fontSize=10.sp)
-                    Text(signal?.optString("strength_label","نامشخص") ?: "نامشخص", color=Color.White, fontSize=12.sp)
-                    Text("نوسانات", color=Color(0xFFBBD5F1), fontSize=10.sp)
-                    Text("بر اساس دادهٔ موجود", color=Color.White, fontSize=10.sp)
+                    Text("قدرت روند", color=Color(0xFF71869B), fontSize=10.sp)
+                    Text(signal?.optString("strength_label","نامشخص") ?: "نامشخص", color=Color(0xFF173451), fontSize=12.sp)
+                    Text("نوسانات", color=Color(0xFF71869B), fontSize=10.sp)
+                    Text("بر اساس دادهٔ موجود", color=Color(0xFF173451), fontSize=10.sp)
                 }
             }
         }
-        Card(Modifier.fillMaxWidth().clickable(onClick=onAnalyze), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color(0xFFD5E6FF))) {
+        Card(Modifier.fillMaxWidth().clickable(onClick=onAnalyze), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color.White)) {
             Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
-                Text("◎", color=Color(0xFF087BD2), fontSize=40.sp)
+                Text("◎", color=Color(0xFF0B9D83), fontSize=40.sp)
                 Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
                     Text("تحلیل هوشمند ORBIT", color=Color(0xFF071A36), fontSize=17.sp, fontWeight=FontWeight.Black)
                     Text("بررسی روند، نقاط ورود و خروج و ارائه سیگنال دقیق", color=Color(0xFF132D50), fontSize=10.sp)
@@ -1630,7 +1630,7 @@ fun OrbitApp() {
                         }
                     }
                 }
-                if (selectedTab == "signals") {
+                if (selectedTab == "signals" && false) {
                     item {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Panel),
@@ -1647,7 +1647,7 @@ fun OrbitApp() {
                         }
                     }
                 }
-                if (selectedTab == "signals") {
+                if (selectedTab == "signals" && false) {
                     item {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Panel),
@@ -1743,7 +1743,7 @@ fun OrbitApp() {
                         }
                     }
                 }
-                if (selectedTab == "signals") {
+                if (selectedTab == "signals" && false) {
                     item {
                         when {
                             signalBusy && signal == null -> Card(
@@ -2780,7 +2780,7 @@ fun OrbitApp() {
                     }
     
                 } else {
-                if (selectedTab == "signals") {
+                if (selectedTab == "signals" && false) {
                 item {
                     val preferredInstruments = listOf(
                         Triple("XAUUSD", "طلا", "XAUUSD"),
@@ -3519,7 +3519,7 @@ fun OrbitApp() {
                         }
                     }
                 }
-                if (selectedTab == "signals") {
+                if (selectedTab == "signals" && false) {
                 item {
                     signal?.let { s ->
                         val action = s.optString("action").lowercase()
@@ -3742,7 +3742,6 @@ fun OrbitApp() {
                     "markets" to ("بازارها" to "◫"),
                     "watchlist" to ("واچ‌لیست" to "☆"),
                     "technical" to ("تکنیکال" to "⌁"),
-                    "reports" to ("گزارش‌ها" to "▤"),
                     "more" to ("بیشتر" to "⋯")
                 )
                 val activeDestination = if (selectedTab in setOf("accounts", "settings")) "more" else selectedTab
