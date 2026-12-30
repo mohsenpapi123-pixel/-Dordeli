@@ -358,50 +358,10 @@ def signal(symbol: str, timeframe: str = "1h"):
     """Return an explainable signal, refusing entries on demo or stale market data."""
     try:
         normalized_symbol = symbol.upper()
-        # Keep live indicator warm-up aligned with the research backtest's
-        # rolling 1,000-candle context for the exact provisional strategy pairs.
-        research_strategy = {
-            ("BTCUSDT", "1d"): "ema_trend",
-            ("ETHUSDT", "1d"): "ema_trend",
-            ("ETHUSDT", "4h"): "ema_trend",
-            ("EURUSD", "1d"): "donchian_atr_breakout",
-        }.get((normalized_symbol, timeframe))
-        history_limit = 1000 if research_strategy else 150
-        data = get_candles(normalized_symbol, timeframe, history_limit)
+        # EMA200 plus 40-bar structure and the next-bar retest require a full
+        # closed-candle history on every supported symbol/timeframe.
+        data = get_candles(normalized_symbol, timeframe, 300)
         result = analyze(normalized_symbol, timeframe, data)
-        if research_strategy and data_mode() == "live":
-            candidate = _strategy_signal(research_strategy, normalized_symbol, timeframe, data)
-            if candidate.action in {"buy", "sell"}:
-                result.action = candidate.action
-                result.directional_action = candidate.action
-                result.entry = candidate.entry
-                result.stop_loss = candidate.stop_loss
-                result.take_profit_1 = candidate.take_profit_1
-                result.take_profit_2 = candidate.take_profit_2
-                result.score = candidate.score
-                risk = abs(candidate.entry - candidate.stop_loss) if candidate.stop_loss is not None else 0
-                reward = abs(candidate.take_profit_1 - candidate.entry) if candidate.take_profit_1 is not None else 0
-                result.risk_reward = round(reward / risk, 2) if risk > 0 else None
-                result.reasons.append(
-                    f"استراتژی پژوهشی موقت {research_strategy} برای {normalized_symbol} در {timeframe} "
-                    "سیگنال داده است؛ این انتخاب فقط برای همین ترکیب فعال است و هنوز تأیید مستقل نهایی ندارد."
-                )
-            else:
-                # On an explicitly selected research pair, do not leak a
-                # baseline-engine entry through when the selected strategy has
-                # no setup. A no-trade decision is part of the strategy.
-                result.action = "hold"
-                result.directional_action = None
-                result.entry = data[-1].close
-                result.stop_loss = None
-                result.take_profit_1 = None
-                result.take_profit_2 = None
-                result.risk_reward = None
-                result.score = 0
-                result.reasons.append(
-                    f"استراتژی پژوهشی {research_strategy} در این کندل ورود را تأیید نکرد؛ "
-                    "برای جلوگیری از سیگنال متناقض، ورود پایه نیز در این ترکیب غیرفعال شد."
-                )
         demo = data_mode() == "demo"
         age = assess_data_age(data[-1], timeframe, market_for(normalized_symbol))
 
@@ -409,7 +369,7 @@ def signal(symbol: str, timeframe: str = "1h"):
         higher_age = None
         if higher_timeframe is not None:
             try:
-                higher_data = get_candles(normalized_symbol, higher_timeframe, 150)
+                higher_data = get_candles(normalized_symbol, higher_timeframe, 300)
                 higher_result = analyze(normalized_symbol, higher_timeframe, higher_data)
                 result = apply_higher_timeframe_confirmation(result, higher_result)
                 higher_age = assess_data_age(
@@ -478,7 +438,7 @@ def signal(symbol: str, timeframe: str = "1h"):
             result.risk_reward = None
         else:
             result.reasons.append(
-                "درصدهای جهت‌گیری، امتیاز یک مجموعه اندیکاتورِ هنوز کالیبره‌نشده‌اند؛ احتمال سود یا تضمین نتیجه نیستند."
+                "درصدهای BUY/SELL میزان همگرایی قواعد همین استراتژی‌اند و هنوز احتمال برد یا سودِ کالیبره‌شده نیستند."
             )
         return result
     except ValueError as exc:
