@@ -73,5 +73,5 @@ def test_orbit_strategy_does_not_enter_without_immediate_retest(monkeypatch):
 
 
 def test_orbit_strategy_requires_250_closed_candles():
-    with pytest.raises(ValueError, match="At least 250 closed candles"):
-        analyze_orbit("XAUUSD", "15m", _setup("buy")[:249])
+    with pytest.raises(ValueError, match="At least 200 closed candles"):
+        analyze_orbit("XAUUSD", "15m", _setup("buy")[:199])
