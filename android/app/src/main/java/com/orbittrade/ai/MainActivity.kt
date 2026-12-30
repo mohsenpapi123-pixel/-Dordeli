@@ -3900,10 +3900,11 @@ private fun EquityCurveChart(values: List<Double>) {
 private fun MultiTimeframeAlignmentPanel(trendData: JSONObject?) {
     val items = trendData?.optJSONArray("items") ?: return
     val expectedFrames = listOf("15m", "30m", "1h", "4h", "1d")
+    val liveFeed = trendData.optString("data_mode") != "demo"
     val byFrame = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
         .associateBy { it.optString("timeframe") }
     val fresh = expectedFrames.mapNotNull { byFrame[it] }
-        .filter { it.optString("status") == "available" && it.optString("freshness_status") == "recent" }
+        .filter { liveFeed && it.optString("status") == "available" && it.optString("freshness_status") == "recent" }
     val bullish = fresh.count { it.optString("direction") == "bullish" }
     val bearish = fresh.count { it.optString("direction") == "bearish" }
     val ranging = fresh.count { it.optString("direction") == "ranging" }
@@ -3932,9 +3933,10 @@ private fun MultiTimeframeAlignmentPanel(trendData: JSONObject?) {
         }
         expectedFrames.forEach { frame ->
             val item = byFrame[frame]
-            val usable = item?.optString("status") == "available" && item.optString("freshness_status") == "recent"
+            val usable = liveFeed && item?.optString("status") == "available" && item.optString("freshness_status") == "recent"
             val direction = item?.optString("direction") ?: "unavailable"
             val directionFa = when {
+                !liveFeed -> "داده آزمایشی"
                 item == null -> "داده دریافت نشد"
                 item.optString("status") != "available" -> "داده کافی نیست"
                 item.optString("freshness_status") != "recent" -> "داده قدیمی"
