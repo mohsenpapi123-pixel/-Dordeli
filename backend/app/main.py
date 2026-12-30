@@ -398,6 +398,15 @@ def signal(symbol: str, timeframe: str = "1h"):
         aligned_count = sum(1 for item in fresh_higher if item.get("direction") == base_direction)
         opposing_direction = "bearish" if base_direction == "bullish" else "bullish"
         opposing_count = sum(1 for item in fresh_higher if item.get("direction") == opposing_direction)
+        nearest_higher = fresh_higher[0] if fresh_higher else None
+        if nearest_higher is None and higher_items:
+            nearest_higher = higher_items[0]
+        if nearest_higher is not None:
+            result.higher_timeframe = nearest_higher["timeframe"]
+            direction = nearest_higher.get("direction")
+            result.higher_timeframe_action = "buy" if direction == "bullish" else "sell" if direction == "bearish" else "hold"
+            result.higher_timeframe_trend = direction if direction in {"bullish", "bearish"} else "mixed"
+            result.higher_timeframe_adx = nearest_higher.get("adx")
         if base_direction and opposing_count >= 2 and opposing_count > aligned_count:
             result.timeframe_alignment = "conflict"
             result.action = "hold"
@@ -425,8 +434,8 @@ def signal(symbol: str, timeframe: str = "1h"):
         result.multi_timeframe = mtf_items
         fresh = age["freshness_status"] == "recent"
         eligible = (
-            not demo and fresh and
-            result.timeframe_alignment not in {"conflict", "unavailable"}
+            not demo and fresh and result.action in {"buy", "sell"} and
+            result.timeframe_alignment != "conflict"
         )
 
         result.demo_data = demo
