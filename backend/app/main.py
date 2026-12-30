@@ -17,7 +17,7 @@ from .ai_explanation import explain_signal
 from . import mt5_feed
 from .indicators import ema, adx
 from .models import Candle
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 app = FastAPI(title=settings.app_name, version=settings.version,
               description="Market analysis and signal generation only. No order execution.")
@@ -259,7 +259,7 @@ _MTF_ORDER = ("15m", "30m", "1h", "4h", "1d")
 def _trend_freshness(candle: Candle, timeframe: str, market: str) -> dict:
     if timeframe != "30m":
         return assess_data_age(candle, timeframe, market)
-    completed_at = candle.timestamp.astimezone(timezone.utc) + __import__("datetime").timedelta(minutes=30)
+    completed_at = candle.timestamp.astimezone(timezone.utc) + timedelta(minutes=30)
     age = max(0, int((datetime.now(timezone.utc) - completed_at).total_seconds()))
     threshold = 2 * 3600 if market != "crypto" else 45 * 60
     return {
