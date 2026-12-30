@@ -22,7 +22,7 @@ def test_ethusdt_4h_uses_the_unified_orbit_strategy_without_ema_override(monkeyp
 
     result = main.signal("ETHUSDT", "4h")
 
-    assert candle_requests == [("ETHUSDT", "4h", 300)]
+    assert candle_requests == [("ETHUSDT", "4h", 300), ("ETHUSDT", "15m", 150), ("ETHUSDT", "15m", 150), ("ETHUSDT", "1h", 150), ("ETHUSDT", "4h", 150), ("ETHUSDT", "1d", 150)]
     assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
     assert any("استراتژی واحد ORBIT" in reason for reason in result.reasons)
     assert not any("استراتژی پژوهشی موقت" in reason for reason in result.reasons)
