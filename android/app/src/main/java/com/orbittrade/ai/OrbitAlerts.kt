@@ -54,7 +54,8 @@ fun scheduleOrbitPriceAlerts(c:Context) {
 class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
  override suspend fun doWork():Result {
   val items=readAlerts(applicationContext)
-  if(items.none { it.optBoolean("enabled",true) }) return Result.success()
+  val watched = prefs(applicationContext).getString("watched_symbol", "")?.uppercase().orEmpty()
+  if(items.none { it.optBoolean("enabled",true) } && watched.isBlank()) return Result.success()
   Api.initialize(applicationContext)
   var changed=false
   for(a in items) {
@@ -76,6 +77,40 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    } catch(_:Exception) { }
   }
   if(changed) saveAlerts(applicationContext,items)
+  if(watched.isNotBlank()) {
+   try {
+    val signal=Api.signal(watched,"1h")
+    val action=signal.optString("action","hold").lowercase()
+    val entry=signal.optDouble("entry",Double.NaN)
+    val sl=signal.optDouble("stop_loss",Double.NaN)
+    val tp1=signal.optDouble("take_profit_1",Double.NaN)
+    val tp2=signal.optDouble("take_profit_2",Double.NaN)
+    val fingerprint=listOf(action,entry,sl,tp1,tp2).joinToString("|")
+    val signalPrefs=prefs(applicationContext)
+    val old=signalPrefs.getString("signal_fingerprint_$watched","")
+    if(action in listOf("buy","sell") && signal.optBoolean("signal_eligible",false) && fingerprint!=old) {
+     notifyOrbit(applicationContext,"سیگنال جدید $watched", "سیگنال ${action.uppercase()} صادر شد. ورود: $entry • حد ضرر: $sl • هدف اول: $tp1", (watched.hashCode() xor 101))
+     signalPrefs.edit().putString("signal_fingerprint_$watched",fingerprint)
+      .putBoolean("near_entry_$watched",false).putBoolean("near_sl_$watched",false)
+      .putBoolean("near_tp1_$watched",false).putBoolean("near_tp2_$watched",false).apply()
+    }
+    val cs=Api.candles(watched,"1m",2)
+    val price=cs.optJSONObject(cs.length()-1)?.optDouble("close",Double.NaN) ?: Double.NaN
+    if(price.isFinite() && price>0 && action in listOf("buy","sell") && fingerprint==signalPrefs.getString("signal_fingerprint_$watched","")) {
+     val threshold=price*0.0015
+     fun near(key:String,level:Double,label:String) {
+      if(level.isFinite() && level>0 && kotlin.math.abs(price-level)<=threshold && !signalPrefs.getBoolean("$key$watched",false)) {
+       notifyOrbit(applicationContext,"نزدیک‌شدن قیمت $watched","قیمت به محدوده $label نزدیک شد. قیمت فعلی: $price • سطح: $level", watched.hashCode() xor key.hashCode())
+       signalPrefs.edit().putBoolean("$key$watched",true).apply()
+      }
+     }
+     near("near_entry_",entry,"ورود")
+     near("near_sl_",sl,"حد ضرر")
+     near("near_tp1_",tp1,"هدف اول")
+     near("near_tp2_",tp2,"هدف دوم")
+    }
+   } catch(_:Exception) { }
+  }
   return Result.success()
  }
 }
@@ -87,7 +122,7 @@ fun OrbitPriceAlertsPanel(currentSymbol:String) {
  var direction by remember { mutableStateOf("above") }
  var revision by remember { mutableIntStateOf(0) }
  val items=remember(revision) { readAlerts(c).toList() }
- LaunchedEffect(Unit) { scheduleOrbitPriceAlerts(c) }
+ LaunchedEffect(currentSymbol) { prefs(c).edit().putString("watched_symbol",currentSymbol).apply(); scheduleOrbitPriceAlerts(c) }
  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF132946))) {
   Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
    Text("هشدارهای هوشمند قیمت",color=Color(0xFF62D9FF),style=MaterialTheme.typography.titleMedium)
