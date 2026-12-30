@@ -1063,34 +1063,7 @@ fun OrbitApp() {
     }
 
     LaunchedEffect(selectedTab) {
-        if (selectedTab == "security") {
-                    item {
-                        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("امنیت و ورود", color = AccentCyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                                Text(if (pinHash == null) "برای فعال‌کردن قفل، یک رمز ۶ رقمی بسازید." else "قفل برنامه فعال است؛ برای ورود رمز یا اثر انگشت لازم است.", color = TextMuted, fontSize = 12.sp)
-                                OutlinedTextField(value = securityPin, onValueChange = { securityPin = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("رمز ۶ رقمی") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-                                OutlinedTextField(value = securityPinConfirm, onValueChange = { securityPinConfirm = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("تکرار رمز") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-                                Button(onClick = {
-                                    if (securityPin.length != 6 || securityPinConfirm.length != 6) securityMessage = "رمز باید دقیقاً ۶ رقم باشد."
-                                    else if (securityPin != securityPinConfirm) securityMessage = "دو رمز یکسان نیستند."
-                                    else { val salt = newOrbitSalt(); val hash = hashOrbitPin(securityPin, salt); securityPrefs.edit().putString("pin_salt", salt).putString("pin_hash", hash).apply(); pinSalt = salt; pinHash = hash; locked = false; securityPin = ""; securityPinConfirm = ""; securityMessage = "رمز با موفقیت ذخیره شد." }
-                                }, modifier = Modifier.fillMaxWidth()) { Text(if (pinHash == null) "فعال‌سازی قفل" else "تغییر رمز") }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Column(Modifier.weight(1f)) { Text("ورود با اثر انگشت", color = TextMain, fontWeight = FontWeight.Bold); Text("در کنار رمز، به‌عنوان روش سریع ورود", color = TextMuted, fontSize = 10.sp) }
-                                    Switch(checked = biometricEnabled, enabled = pinHash != null, onCheckedChange = { enabled ->
-                                        if (!enabled) { biometricEnabled = false; securityPrefs.edit().putBoolean("biometric_enabled", false).apply() }
-                                        else { val can = BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS; if (can) { biometricEnabled = true; securityPrefs.edit().putBoolean("biometric_enabled", true).apply(); securityMessage = "ورود با اثر انگشت فعال شد." } else securityMessage = "ابتدا اثر انگشت را در تنظیمات گوشی ثبت کنید." }
-                                    })
-                                }
-                                if (pinHash != null) OutlinedButton(onClick = { locked = true; unlockPin = ""; lockError = ""; selectedTab = "signals" }, modifier = Modifier.fillMaxWidth()) { Text("قفل‌کردن برنامه همین حالا") }
-                                if (securityMessage.isNotBlank()) Text(securityMessage, color = if (securityMessage.contains("موفق") || securityMessage.contains("فعال شد")) Mint else Warning, fontSize = 11.sp)
-                                Text("رمز فقط به‌صورت مشتق‌شده و محلی روی دستگاه نگهداری می‌شود؛ هیچ رمزی به سرور ارسال نمی‌شود.", color = TextMuted, fontSize = 10.sp)
-                            }
-                        }
-                    }
-                }
-                if (selectedTab == "accounts") {
+        if (selectedTab == "accounts") {
             while (true) {
                 refreshAccount()
                 delay(15_000)
@@ -2503,6 +2476,33 @@ fun OrbitApp() {
                                     Text("ORBIT برای تحلیل و مشاهده طراحی شده و سفارش خرید یا فروش ارسال نمی‌کند.",
                                         color = TextMuted, fontSize = 10.sp)
                                 }
+                            }
+                        }
+                    }
+                }
+                if (selectedTab == "security") {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("امنیت و ورود", color = AccentCyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(if (pinHash == null) "برای فعال‌کردن قفل، یک رمز ۶ رقمی بسازید." else "قفل برنامه فعال است؛ برای ورود رمز یا اثر انگشت لازم است.", color = TextMuted, fontSize = 12.sp)
+                                OutlinedTextField(value = securityPin, onValueChange = { securityPin = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("رمز ۶ رقمی") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = securityPinConfirm, onValueChange = { securityPinConfirm = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("تکرار رمز") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Button(onClick = {
+                                    if (securityPin.length != 6 || securityPinConfirm.length != 6) securityMessage = "رمز باید دقیقاً ۶ رقم باشد."
+                                    else if (securityPin != securityPinConfirm) securityMessage = "دو رمز یکسان نیستند."
+                                    else { val salt = newOrbitSalt(); val hash = hashOrbitPin(securityPin, salt); securityPrefs.edit().putString("pin_salt", salt).putString("pin_hash", hash).apply(); pinSalt = salt; pinHash = hash; locked = false; securityPin = ""; securityPinConfirm = ""; securityMessage = "رمز با موفقیت ذخیره شد." }
+                                }, modifier = Modifier.fillMaxWidth()) { Text(if (pinHash == null) "فعال‌سازی قفل" else "تغییر رمز") }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) { Text("ورود با اثر انگشت", color = TextMain, fontWeight = FontWeight.Bold); Text("در کنار رمز، به‌عنوان روش سریع ورود", color = TextMuted, fontSize = 10.sp) }
+                                    Switch(checked = biometricEnabled, enabled = pinHash != null, onCheckedChange = { enabled ->
+                                        if (!enabled) { biometricEnabled = false; securityPrefs.edit().putBoolean("biometric_enabled", false).apply() }
+                                        else { val can = BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS; if (can) { biometricEnabled = true; securityPrefs.edit().putBoolean("biometric_enabled", true).apply(); securityMessage = "ورود با اثر انگشت فعال شد." } else securityMessage = "ابتدا اثر انگشت را در تنظیمات گوشی ثبت کنید." }
+                                    })
+                                }
+                                if (pinHash != null) OutlinedButton(onClick = { locked = true; unlockPin = ""; lockError = ""; selectedTab = "signals" }, modifier = Modifier.fillMaxWidth()) { Text("قفل‌کردن برنامه همین حالا") }
+                                if (securityMessage.isNotBlank()) Text(securityMessage, color = if (securityMessage.contains("موفق") || securityMessage.contains("فعال شد")) Mint else Warning, fontSize = 11.sp)
+                                Text("رمز فقط به‌صورت مشتق‌شده و محلی روی دستگاه نگهداری می‌شود؛ هیچ رمزی به سرور ارسال نمی‌شود.", color = TextMuted, fontSize = 10.sp)
                             }
                         }
                     }
