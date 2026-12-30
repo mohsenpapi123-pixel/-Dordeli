@@ -257,94 +257,144 @@ private fun OrbitHomeDashboard(
     marketData: JSONObject?, signal: JSONObject?, dataStatus: String,
     onAnalyze: () -> Unit, onRefresh: () -> Unit
 ) {
-    val closes = candles.mapNotNull { it.optDouble("close").takeIf { value -> value.isFinite() && value > 0.0 } }
+    val closes = candles.mapNotNull { it.optDouble("close").takeIf { v -> v.isFinite() && v > 0.0 } }
     val price = marketData?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 } ?: closes.lastOrNull()
     val barsPerDay = when (timeframe) { "1m" -> 1440; "5m" -> 288; "15m" -> 96; "1h" -> 24; "4h" -> 6; "1d" -> 1; else -> 0 }
     val dailyChange = if (barsPerDay > 0 && closes.size > barsPerDay) {
         val prior = closes[closes.size - 1 - barsPerDay]
         if (prior > 0.0) ((closes.last() - prior) / prior) * 100.0 else null
     } else null
-    val up = signal?.takeIf { it.has("probability_up_pct") && !it.isNull("probability_up_pct") }
-        ?.optInt("probability_up_pct")?.takeIf { it in 0..100 }
-    val down = signal?.takeIf { it.has("probability_down_pct") && !it.isNull("probability_down_pct") }
-        ?.optInt("probability_down_pct")?.takeIf { it in 0..100 }
-    val action = signal?.optString("directional_action", "unknown")?.lowercase() ?: "unknown"
+    val up = signal?.takeIf { it.has("probability_up_pct") && !it.isNull("probability_up_pct") }?.optInt("probability_up_pct")?.takeIf { it in 0..100 }
+    val down = signal?.takeIf { it.has("probability_down_pct") && !it.isNull("probability_down_pct") }?.optInt("probability_down_pct")?.takeIf { it in 0..100 }
     val live = signal?.takeIf { it.has("demo_data") && !it.isNull("demo_data") }?.optBoolean("demo_data") == false
-    val actionLabel = when (action) { "buy" -> "تمایل بازار: صعودی"; "sell" -> "تمایل بازار: نزولی"; else -> "وضعیت بازار: در حال ارزیابی" }
-    val actionColor = when (action) { "buy" -> Color(0xFF39D6B0); "sell" -> Color(0xFFFF7185); else -> Color(0xFFFFC15A) }
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
-        Column(
-            Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF102E50), Color(0xFF0B1D35), Color(0xFF071326)))).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("ORBIT  /  LIVE MARKET", color = Color(0xFF78DFFF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-                    Text("نمای کلی بازار", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Surface(color = if (live) Color(0xFF123D3B) else Color(0xFF3B2E20), shape = RoundedCornerShape(10.dp)) {
-                    Text(if (live) "● LIVE" else if (signal == null) "● CONNECTING" else "● CHECK DATA",
-                        Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        color = if (live) Color(0xFF69E2C2) else Color(0xFFFFC15A), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                }
+    val high = candles.mapNotNull { it.optDouble("high").takeIf { v -> v.isFinite() && v > 0 } }.maxOrNull()
+    val low = candles.mapNotNull { it.optDouble("low").takeIf { v -> v.isFinite() && v > 0 } }.minOrNull()
+    val latestTime = candles.lastOrNull()?.optString("time")?.takeIf { !it.isNullOrBlank() && it != "null" } ?: "—"
+    val fmt: (Double?) -> String = { v -> v?.let { String.format(java.util.Locale.US, "%,.2f", it) } ?: "—" }
+    val positive = dailyChange?.let { it >= 0 } ?: false
+    val cyan = Color(0xFF08A9F2)
+    val navy = Color(0xFF061A39)
+    val panel = Color(0xFF08264B)
+    val bg = Brush.verticalGradient(listOf(Color(0xFF06132E), Color(0xFFDCEBFF), Color(0xFFF4F8FF)))
+    Column(Modifier.fillMaxWidth().background(bg).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("☰", color = Color.White, fontSize = 26.sp, modifier = Modifier.clickable { onRefresh() })
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("◉  ORBIT TRADE AI", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                Text("تحلیل هوشمند بازارهای مالی", color = Color(0xFFD9E9FF), fontSize = 11.sp)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (symbol == "XAUUSD") "طلا  •  XAUUSD" else symbol, color = Color(0xFFDAE9F8), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(price?.let { String.format(java.util.Locale.US, "%,.2f", it) } ?: "—", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
-                    Text("تایم‌فریم ${timeframe.uppercase()}  •  $dataStatus", color = Color(0xFF9BB9D6), fontSize = 9.sp)
-                }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("تغییر ۲۴ ساعت", color = Color(0xFF9BB9D6), fontSize = 9.sp)
-                    Text(dailyChange?.let { String.format(java.util.Locale.US, "%+.2f%%", it) } ?: "—",
-                        color = when { dailyChange == null -> Color(0xFF9BB9D6); dailyChange >= 0 -> Color(0xFF53D9B6); else -> Color(0xFFFF8290) },
-                        fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("بر پایه کندل‌های دریافتی", color = Color(0xFF7898B8), fontSize = 8.sp)
-                }
-            }
-            Canvas(Modifier.fillMaxWidth().height(116.dp)) {
-                val points = closes.takeLast(48)
-                if (points.size > 1) {
-                    val low = points.minOrNull() ?: 0.0
-                    val high = points.maxOrNull() ?: 0.0
-                    val range = (high - low).takeIf { it > 0.0 } ?: 1.0
-                    val coords = points.mapIndexed { index, value ->
-                        Offset(size.width * index / (points.size - 1).toFloat(),
-                            size.height - ((value - low) / range).toFloat() * (size.height * 0.82f) - size.height * 0.08f)
-                    }
-                    coords.zipWithNext().forEach { (a, b) -> drawLine(Color(0xFF38C9F4), a, b, strokeWidth = 2.8.dp.toPx()) }
-                    coords.lastOrNull()?.let { drawCircle(Color(0xFF8DEBFF), radius = 4.dp.toPx(), center = it) }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(Color(0xFF102945)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("قدرت خریداران", color = Color(0xFF8FB6D8), fontSize = 9.sp)
-                    Text(up?.let { "$it٪" } ?: "—", color = Color(0xFF53D9B6), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(Color(0xFF102945)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("قدرت فروشندگان", color = Color(0xFF8FB6D8), fontSize = 9.sp)
-                    Text(down?.let { "$it٪" } ?: "—", color = Color(0xFFFF8290), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-            Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF284768))) {
-                if (up != null && down != null) {
-                    val total = (up + down).coerceAtLeast(1)
-                    if (up > 0) Box(Modifier.weight(up.toFloat()).fillMaxHeight().background(Color(0xFF39D6B0)))
-                    if (down > 0) Box(Modifier.weight(down.toFloat()).fillMaxHeight().background(Color(0xFFFF7185)))
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(actionLabel, color = actionColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text("فقط تحلیل • بدون اجرای معامله", color = Color(0xFF9BB9D6), fontSize = 8.sp)
-            }
-            Button(onClick = onAnalyze, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF087FC4))) {
-                Text("ورود به تحلیل هوشمند  ←", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-            }
-            TextButton(onClick = onRefresh, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("↻ تازه‌سازی قیمت و تحلیل", color = Color(0xFF8DEBFF), fontSize = 10.sp)
+            Surface(color = Color(0xFF073C3A), shape = RoundedCornerShape(24.dp)) {
+                Text(if (live) "● بازار فعال" else "● بررسی داده", color = if (live) Color(0xFF35E6A1) else Color(0xFFFFC45B), fontSize = 10.sp, modifier = Modifier.padding(9.dp))
             }
         }
+        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = navy), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().height(188.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("🪙  XAUUSD", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    Text("طلا / دلار آمریکا", color = Color(0xFFD8E8FF), fontSize = 12.sp)
+                    Text(fmt(price), color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                    Text(dailyChange?.let { (if (positive) "▲ +" else "▼ ") + String.format(java.util.Locale.US, "%.2f%%", it) } ?: "تغییر روزانه: —",
+                        color = if (dailyChange == null) Color.LightGray else if (positive) Color(0xFF2EE68B) else Color(0xFFFF687A), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("تایم‌فریم ${timeframe.uppercase()}", color = Color(0xFFB7D3F2), fontSize = 10.sp)
+                }
+                Box(Modifier.weight(0.95f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF172A42), Color(0xFF5B3B16), Color(0xFF101D32)))), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val gold = listOf(Color(0xFFFFE58A), Color(0xFFE6A91D), Color(0xFF9A5A08))
+                        fun bar(cx: Float, cy: Float, w: Float, h: Float) {
+                            val path = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(cx, cy); lineTo(cx+w, cy-h*0.18f); lineTo(cx+w, cy+h*0.62f); lineTo(cx, cy+h); close()
+                            }
+                            drawPath(path, Brush.linearGradient(gold))
+                            val side = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(cx+w, cy-h*0.18f); lineTo(cx+w*1.65f, cy); lineTo(cx+w*1.65f, cy+h*0.72f); lineTo(cx+w, cy+h*0.62f); close()
+                            }
+                            drawPath(side, Brush.linearGradient(listOf(Color(0xFFFFD75C), Color(0xFF9C5C08))))
+                            val top = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(cx,cy); lineTo(cx+w*0.65f,cy-h*0.28f); lineTo(cx+w*1.65f,cy); lineTo(cx+w,cy+h*0.18f); close()
+                            }
+                            drawPath(top, Brush.linearGradient(listOf(Color(0xFFFFF0A5), Color(0xFFD18B12))))
+                        }
+                        bar(size.width*.12f,size.height*.48f,size.width*.34f,size.height*.28f)
+                        bar(size.width*.30f,size.height*.36f,size.width*.38f,size.height*.34f)
+                        bar(size.width*.43f,size.height*.19f,size.width*.36f,size.height*.37f)
+                        repeat(6) { i -> val x=size.width*(.08f+i*.16f); drawLine(Color(0xFFFFB52E).copy(alpha=.45f), Offset(x,size.height*.08f), Offset(x,size.height*.92f), 2f) }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            @Composable fun stat(label: String, value: String, icon: String, color: Color = Color.White) {
+                Column(Modifier.weight(1f).height(78.dp).clip(RoundedCornerShape(14.dp)).background(Brush.verticalGradient(listOf(Color(0xFF124477), panel))).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(icon, color = cyan, fontSize = 17.sp); Text(label, color = Color(0xFFD7E9FF), fontSize = 9.sp, maxLines = 1); Text(value, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+            stat("آخرین به‌روزرسانی", latestTime.take(10), "◷")
+            stat("بالاترین امروز", fmt(high), "↗")
+            stat("پایین‌ترین امروز", fmt(low), "↓")
+            stat("تغییر روزانه", dailyChange?.let { String.format(java.util.Locale.US,"%+.2f%%",it) } ?: "—", "▮", if (positive) Color(0xFF35E68B) else Color(0xFFFF7B88))
+        }
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = panel), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("نمودار قیمت زنده  ↗", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("1D   1W   1M   3M   1Y", color = Color(0xFF9EC7F3), fontSize = 11.sp)
+                }
+                Canvas(Modifier.fillMaxWidth().height(175.dp)) {
+                    repeat(4) { i -> val y=size.height*i/3f; drawLine(Color(0xFF21466D),Offset(0f,y),Offset(size.width,y),1f) }
+                    val pts=closes.takeLast(80)
+                    if (pts.size>1) {
+                        val mn=pts.minOrNull()!!; val mx=pts.maxOrNull()!!; val r=(mx-mn).takeIf { it>0 }?:1.0
+                        val path=androidx.compose.ui.graphics.Path()
+                        pts.forEachIndexed { i,v -> val p=Offset(size.width*i/(pts.size-1),size.height-((v-mn)/r).toFloat()*size.height*.82f-size.height*.08f); if(i==0) path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y) }
+                        drawPath(path,Color(0xFF20C8FF),style=Stroke(width=3.dp.toPx()))
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Card(Modifier.weight(1.2f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=panel)) {
+                Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("قدرت خریداران و فروشندگان", color=Color.White, fontSize=12.sp, fontWeight=FontWeight.Bold)
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Canvas(Modifier.size(92.dp)) {
+                            val stroke=14.dp.toPx()
+                            drawArc(Color(0xFF2DE58C),-90f,up?.toFloat()?.times(3.6f)?:0f,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                            drawArc(Color(0xFFFF6475),-90f+(up?.toFloat()?.times(3.6f)?:0f),down?.toFloat()?.times(3.6f)?:0f,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                        }
+                        Column(Modifier.padding(start=8.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            Text("🟢 خریداران ${up?.let{"$it%"}?:"—"}", color=Color.White, fontSize=11.sp)
+                            Text("🔴 فروشندگان ${down?.let{"$it%"}?:"—"}", color=Color.White, fontSize=11.sp)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF41546B))) {
+                        if(up!=null && down!=null) { if(up>0) Box(Modifier.weight(up.toFloat()).fillMaxHeight().background(Color(0xFF2DE58C))); if(down>0) Box(Modifier.weight(down.toFloat()).fillMaxHeight().background(Color(0xFFFF6475))) }
+                    }
+                }
+            }
+            Card(Modifier.weight(0.9f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=panel)) {
+                Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Text("وضعیت بازار", color=Color.White, fontSize=13.sp, fontWeight=FontWeight.Bold)
+                    val action=signal?.optString("directional_action","unknown")?.lowercase() ?: "unknown"
+                    Text("روند کلی", color=Color(0xFFBBD5F1), fontSize=10.sp)
+                    Text(if(action=="buy") "صعودی" else if(action=="sell") "نزولی" else "نامشخص", color=if(action=="buy") Color(0xFF35E6A1) else if(action=="sell") Color(0xFFFF7587) else Color.LightGray, fontSize=13.sp, fontWeight=FontWeight.Bold)
+                    Text("قدرت روند", color=Color(0xFFBBD5F1), fontSize=10.sp)
+                    Text(signal?.optString("strength_label","نامشخص") ?: "نامشخص", color=Color.White, fontSize=12.sp)
+                    Text("نوسانات", color=Color(0xFFBBD5F1), fontSize=10.sp)
+                    Text("بر اساس دادهٔ موجود", color=Color.White, fontSize=10.sp)
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth().clickable(onClick=onAnalyze), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color(0xFFD5E6FF))) {
+            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
+                Text("◎", color=Color(0xFF087BD2), fontSize=40.sp)
+                Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
+                    Text("تحلیل هوشمند ORBIT", color=Color(0xFF071A36), fontSize=17.sp, fontWeight=FontWeight.Black)
+                    Text("بررسی روند، نقاط ورود و خروج و ارائه سیگنال دقیق", color=Color(0xFF132D50), fontSize=10.sp)
+                }
+                Text("❯", color=Color(0xFF087BD2), fontSize=25.sp)
+            }
+        }
+        TextButton(onClick=onRefresh, modifier=Modifier.align(Alignment.CenterHorizontally)) { Text("↻ تازه‌سازی داده‌های بازار", color=Color(0xFF087FC4)) }
     }
 }
 
