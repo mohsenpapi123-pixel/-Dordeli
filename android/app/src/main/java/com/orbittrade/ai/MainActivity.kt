@@ -2594,6 +2594,7 @@ fun OrbitApp() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OrbitMenuTile("⇄", "همبستگی نمادها", "مقایسه مستقل دارایی‌ها", Modifier.weight(1f)) { selectedTab = "correlation" }
                                 OrbitMenuTile("◷", "ساعت‌های طلایی", "آمار ساعتی نوسان بازار", Modifier.weight(1f)) { selectedTab = "golden_hours" }
+                                OrbitMenuTile("◉", "احساسات بازار", "لحن تیترهای منابع رسمی", Modifier.weight(1f)) { selectedTab = "sentiment" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OrbitMenuTile("⌁", "تکنیکال", "نمودار داخلی و خطوط تحلیل", Modifier.weight(1f)) {
@@ -2624,6 +2625,7 @@ fun OrbitApp() {
                 }
                 if (selectedTab == "correlation") { item { OrbitCorrelationPage(symbol = selected, timeframe = chartTimeframe) } }
                 if (selectedTab == "golden_hours") { item { OrbitGoldenHoursPage(symbol = selected) } }
+                if (selectedTab == "sentiment") { item { OrbitMarketSentimentPage() } }
                 if (selectedTab == "security") {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
@@ -4061,7 +4063,7 @@ fun OrbitApp() {
                     "technical" to ("تکنیکال" to "⌁"),
                     "more" to ("بیشتر" to "⋯")
                 )
-                val activeDestination = if (selectedTab in setOf("accounts", "settings", "security")) "more" else selectedTab
+                val activeDestination = if (selectedTab in setOf("accounts", "settings", "security", "correlation", "golden_hours", "sentiment")) "more" else selectedTab
                 destinations.forEach { (key, labelAndIcon) ->
                     NavigationBarItem(
                         selected = activeDestination == key,
@@ -5613,6 +5615,74 @@ private fun OrbitCorrelationPage(symbol: String, timeframe: String) {
                 Divider(color=BorderBlue)
             }
             Text("همبستگی رابطه تاریخی است، نه تضمین آینده. EURUSD فقط نماینده غیرمستقیم دلار است؛ DXY رسمی در این نسخه موجود نیست.",color=TextMuted,fontSize=9.sp)
+        }
+    }
+}
+
+
+private data class OrbitSentimentItem(val title:String,val source:String,val publishedAt:String,val score:Int)
+
+@Composable
+private fun OrbitMarketSentimentPage() {
+    var items by remember { mutableStateOf<List<OrbitSentimentItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var message by remember { mutableStateOf("در حال دریافت تیترهای منابع رسمی…") }
+    var updatedAt by remember { mutableStateOf("") }
+    var sourceCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        loading = true
+        try {
+            val result = withContext(Dispatchers.IO) { Api.forexNews(limit = 100, refresh = true, topic = "all") }
+            val raw = result.optJSONArray("items") ?: org.json.JSONArray()
+            val positive = listOf("growth", "strong", "surge", "rise", "higher", "record", "beat", "improve", "resilient", "support", "easing", "cut", "stimulus", "optimism")
+            val negative = listOf("recession", "weak", "fall", "drop", "decline", "miss", "crisis", "risk", "uncertainty", "war", "sanction", "shock", "inflation", "hawkish", "tighten")
+            val parsed = (0 until raw.length()).mapNotNull { i ->
+                val row = raw.optJSONObject(i) ?: return@mapNotNull null
+                val title = row.optString("title").trim()
+                if (title.isBlank()) return@mapNotNull null
+                val normalized = title.lowercase()
+                val pos = positive.sumOf { word -> Regex("\\b" + Regex.escape(word) + "\\b").findAll(normalized).count() }
+                val neg = negative.sumOf { word -> Regex("\\b" + Regex.escape(word) + "\\b").findAll(normalized).count() }
+                OrbitSentimentItem(title, row.optString("source", "منبع رسمی"), row.optString("published_at"), (pos-neg).coerceIn(-3,3))
+            }
+            items = parsed
+            sourceCount = parsed.map { it.source }.distinct().size
+            updatedAt = result.optString("updated_at").takeIf { it.isNotBlank() && it != "null" } ?: ""
+            message = when {
+                result.optBoolean("stale", false) -> "هشدار: داده‌های ذخیره‌شده و قدیمی نمایش داده شده‌اند."
+                parsed.size < 5 || sourceCount < 2 -> "تعداد تیترها یا تنوع منابع برای برآورد احساسات کافی نیست."
+                else -> "برآورد لحن تیترهای خبری؛ نه سنجش مستقیم سفارش‌ها یا موقعیت معامله‌گران."
+            }
+        } catch (e: Exception) {
+            items = emptyList()
+            message = "داده احساسات در دسترس نیست: " + (e.message ?: "خطای نامشخص")
+        } finally { loading = false }
+    }
+    val score = items.sumOf { it.score }
+    val sufficient = items.size >= 5 && sourceCount >= 2
+    val tone = when {
+        !sufficient -> "داده کافی نیست"
+        score >= 3 -> "لحن خبری مثبت"
+        score <= -3 -> "لحن خبری منفی"
+        else -> "لحن خبری خنثی / ترکیبی"
+    }
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1D34)), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("سنجش احساسات بازار", color = AccentCyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            Text("تحلیل مستقل لحن تیترهای منابع رسمی بانک‌های مرکزی", color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(tone, color = if (!sufficient) Warning else if (score >= 3) Mint else if (score <= -3) Color(0xFFFF7888) else TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("تیترهای بررسی‌شده: " + items.size + "  •  منابع مستقل: " + sourceCount, color = TextMuted, fontSize = 10.sp)
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(message, color = TextMuted, fontSize = 10.sp)
+            if (updatedAt.isNotBlank()) Text("آخرین دریافت: " + updatedAt, color = TextMuted, fontSize = 9.sp)
+            items.take(12).forEach { item ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(item.title, color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text(item.source + if (item.publishedAt.isNotBlank()) " • " + item.publishedAt else "", color = TextMuted, fontSize = 9.sp)
+                }
+                Divider(color = BorderBlue)
+            }
+            Text("محدودیت روش: امتیاز از واژگان تیترها به‌دست می‌آید و جهت اثر اقتصادی خبر را نمی‌فهمد؛ این نتیجه احساسات واقعی خریداران/فروشندگان یا درصد احتمال قیمت نیست و در موتور سیگنال‌دهی استفاده نمی‌شود.", color = Warning, fontSize = 9.sp)
         }
     }
 }
