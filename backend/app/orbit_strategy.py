@@ -10,7 +10,7 @@ from .market_data import data_mode, market_for
 from .models import Signal
 
 
-MIN_CANDLES = 200
+MIN_CANDLES = 100
 LOOKBACK = 40
 ADX_MINIMUM = 25.0
 
@@ -18,7 +18,7 @@ ADX_MINIMUM = 25.0
 def analyze_orbit(symbol: str, timeframe: str, candles) -> Signal:
     if len(candles) < MIN_CANDLES:
         raise ValueError(
-            f"At least {MIN_CANDLES} closed candles are required for EMA200 and "
+            f"At least {MIN_CANDLES} closed candles are required to calculate EMA200 and "
             f"ORBIT BOS-Retest analysis on {timeframe}; received {len(candles)}."
         )
 
