@@ -247,14 +247,26 @@ def candles(symbol: str, timeframe: str = "1h", limit: int = Query(200, ge=50, l
 
 
 _TREND_FRAMES = [
-    ("1m", "۱ دقیقه"),
-    ("5m", "۵ دقیقه"),
-    ("15m", "۱۵ دقیقه"),
-    ("30m", "۳۰ دقیقه"),
-    ("1h", "۱ ساعت"),
-    ("4h", "۴ ساعت"),
-    ("1d", "روزانه"),
+    ("15m", "M15"),
+    ("30m", "M30"),
+    ("1h", "H1"),
+    ("4h", "H4"),
+    ("1d", "D1"),
 ]
+_MTF_ORDER = ("15m", "30m", "1h", "4h", "1d")
+
+
+def _trend_freshness(candle: Candle, timeframe: str, market: str) -> dict:
+    if timeframe != "30m":
+        return assess_data_age(candle, timeframe, market)
+    completed_at = candle.timestamp.astimezone(timezone.utc) + __import__("datetime").timedelta(minutes=30)
+    age = max(0, int((datetime.now(timezone.utc) - completed_at).total_seconds()))
+    threshold = 2 * 3600 if market != "crypto" else 45 * 60
+    return {
+        "data_age_seconds": age,
+        "freshness_threshold_seconds": threshold,
+        "freshness_status": "recent" if age <= threshold else "old",
+    }
 
 
 def _aggregate_30m_from_15m(candles: list[Candle]) -> list[Candle]:
@@ -310,6 +322,7 @@ def _trend_result(symbol: str, timeframe: str, label: str) -> dict:
             direction, regime = "bearish", "نزولی"
         else:
             direction, regime = "mixed", "ترکیبی / نامشخص"
+        freshness = _trend_freshness(candles[-1], timeframe, market_for(symbol))
         return {
             "timeframe": timeframe, "label": label,
             "direction": direction, "direction_fa": regime,
@@ -319,6 +332,9 @@ def _trend_result(symbol: str, timeframe: str, label: str) -> dict:
             "plus_di": round(plus_di, 2), "minus_di": round(minus_di, 2),
             "close": closes[-1],
             "latest_candle": candles[-1].timestamp.isoformat(),
+            "data_age_seconds": freshness["data_age_seconds"],
+            "freshness_threshold_seconds": freshness["freshness_threshold_seconds"],
+            "freshness_status": freshness["freshness_status"],
             "candles_used": len(candles), "status": "available",
         }
     except (ValueError, MarketDataUnavailable) as exc:
@@ -346,6 +362,7 @@ def multi_timeframe_trends(symbol: str):
             "available_timeframes": available,
             "total_timeframes": len(items),
             "method": "EMA20/EMA50 alignment + EMA20 slope + ADX(14); completed candles only",
+            "timeframe_order": list(_MTF_ORDER),
         }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -365,46 +382,51 @@ def signal(symbol: str, timeframe: str = "1h"):
         demo = data_mode() == "demo"
         age = assess_data_age(data[-1], timeframe, market_for(normalized_symbol))
 
-        higher_timeframe = higher_timeframe_for(timeframe)
-        higher_age = None
-        if higher_timeframe is not None:
-            try:
-                higher_data = get_candles(normalized_symbol, higher_timeframe, 300)
-                higher_result = analyze(normalized_symbol, higher_timeframe, higher_data)
-                result = apply_higher_timeframe_confirmation(result, higher_result)
-                higher_age = assess_data_age(
-                    higher_data[-1], higher_timeframe, market_for(normalized_symbol)
-                )
-                if higher_age["freshness_status"] != "recent":
-                    result.timeframe_alignment = "unavailable"
-                    result.action = "hold"
-                    result.stop_loss = None
-                    result.take_profit_1 = None
-                    result.take_profit_2 = None
-                    result.risk_reward = None
-                    result.reasons.append(
-                        f"کندل‌های تایم‌فریم بالاتر {higher_timeframe} تازه نیستند؛ "
-                        "فیلتر چندبازه‌ای برای جلوگیری از سیگنال نامعتبر، ورود را متوقف کرد."
-                    )
-            except (MarketDataUnavailable, ValueError) as higher_error:
-                result.timeframe_alignment = "unavailable"
-                result.higher_timeframe = higher_timeframe
-                result.action = "hold"
-                result.stop_loss = None
-                result.take_profit_1 = None
-                result.take_profit_2 = None
-                result.risk_reward = None
-                result.reasons.append(
-                    f"داده معتبر تایم‌فریم بالاتر {higher_timeframe} در دسترس نیست؛ "
-                    f"ورود متوقف شد ({higher_error})."
-                )
+        # Evaluate the fixed five-frame stack. Missing or stale higher frames are
+        # disclosed, but a single unavailable feed must not erase a valid base setup.
+        mtf_items = [_trend_result(normalized_symbol, frame, label) for frame, label in _TREND_FRAMES]
+        selected_index = _MTF_ORDER.index(timeframe) if timeframe in _MTF_ORDER else -1
+        higher_items = [
+            item for item in mtf_items
+            if selected_index >= 0 and _MTF_ORDER.index(item["timeframe"]) > selected_index
+        ]
+        fresh_higher = [
+            item for item in higher_items
+            if item.get("status") == "available" and item.get("freshness_status") == "recent"
+        ]
+        base_direction = "bullish" if result.action == "buy" else "bearish" if result.action == "sell" else None
+        aligned_count = sum(1 for item in fresh_higher if item.get("direction") == base_direction)
+        opposing_direction = "bearish" if base_direction == "bullish" else "bullish"
+        opposing_count = sum(1 for item in fresh_higher if item.get("direction") == opposing_direction)
+        if base_direction and opposing_count >= 2 and opposing_count > aligned_count:
+            result.timeframe_alignment = "conflict"
+            result.action = "hold"
+            result.stop_loss = None
+            result.take_profit_1 = None
+            result.take_profit_2 = None
+            result.risk_reward = None
+            result.reasons.append(
+                f"تعارض معتبر چندتایم‌فریمی: {opposing_count} تایم‌فریم بالاتر خلاف جهت سیگنال هستند؛ ورود مسدود شد."
+            )
+        elif base_direction and aligned_count >= 2 and opposing_count == 0:
+            result.timeframe_alignment = "aligned"
+            result.reasons.append(
+                f"همگرایی چندتایم‌فریمی: {aligned_count} تایم‌فریم بالاتر جهت سیگنال را تأیید می‌کنند."
+            )
+        elif higher_items:
+            result.timeframe_alignment = "neutral"
+            result.reasons.append(
+                f"همگرایی چندتایم‌فریمی کامل نیست؛ {len(fresh_higher)} از {len(higher_items)} تایم‌فریم بالاتر داده تازه دارند. "
+                "تا وقتی حداقل دو تایم‌فریم بالاتر مخالفت نکنند، ستاپ پایه حفظ می‌شود."
+            )
+        else:
+            result.timeframe_alignment = "not_applicable"
 
+        result.multi_timeframe = mtf_items
         fresh = age["freshness_status"] == "recent"
-        if higher_timeframe is not None:
-            fresh = fresh and higher_age is not None and higher_age["freshness_status"] == "recent"
         eligible = (
             not demo and fresh and
-            (higher_timeframe is None or result.timeframe_alignment in {"aligned", "neutral"})
+            result.timeframe_alignment not in {"conflict", "unavailable"}
         )
 
         result.demo_data = demo
@@ -418,7 +440,7 @@ def signal(symbol: str, timeframe: str = "1h"):
             result.directional_action = None
             result.probability_up_pct = 50
             result.probability_down_pct = 50
-            result.timeframe_alignment = "unavailable" if higher_timeframe is not None else "not_applicable"
+            result.timeframe_alignment = "unavailable" if higher_items else "not_applicable"
             result.reasons.append(
                 "ورودی از داده ساختگی آزمایشی است؛ این خروجی فقط برای آزمایش رابط است و سیگنال قابل استفاده نیست."
             )
