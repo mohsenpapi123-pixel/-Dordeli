@@ -2592,6 +2592,10 @@ fun OrbitApp() {
                                 OrbitMenuTile("◫", "بازارها", "فهرست نمادهای بروکر", Modifier.weight(1f)) { selectedTab = "markets"; refreshMarkets() }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OrbitMenuTile("⇄", "همبستگی نمادها", "مقایسه مستقل دارایی‌ها", Modifier.weight(1f)) { selectedTab = "correlation" }
+                                OrbitMenuTile("◷", "ساعت‌های طلایی", "آمار ساعتی نوسان بازار", Modifier.weight(1f)) { selectedTab = "golden_hours" }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OrbitMenuTile("⌁", "تکنیکال", "نمودار داخلی و خطوط تحلیل", Modifier.weight(1f)) {
                                     selectedTab = "technical"
                                     chartProvider = "orbit"
@@ -2618,6 +2622,8 @@ fun OrbitApp() {
                         }
                     }
                 }
+                if (selectedTab == "correlation") { item { OrbitCorrelationPage(symbol = selected, timeframe = chartTimeframe) } }
+                if (selectedTab == "golden_hours") { item { OrbitGoldenHoursPage(symbol = selected) } }
                 if (selectedTab == "security") {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
@@ -5534,6 +5540,134 @@ private fun OrbitMenuTile(icon: String, title: String, subtitle: String, modifie
                     Text(subtitle, color = TextMuted, fontSize = 9.sp, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+
+private data class OrbitCorrelationRow(val symbol: String, val correlation: Double?, val samples: Int)
+
+@Composable
+private fun OrbitCorrelationPage(symbol: String, timeframe: String) {
+    var rows by remember(symbol, timeframe) { mutableStateOf<List<OrbitCorrelationRow>>(emptyList()) }
+    var loading by remember(symbol, timeframe) { mutableStateOf(true) }
+    var message by remember(symbol, timeframe) { mutableStateOf("در حال دریافت داده‌ها…") }
+    LaunchedEffect(symbol, timeframe) {
+        loading = true; rows = emptyList()
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val rawBase = Api.candles(symbol, timeframe, 120)
+                val base = (0 until rawBase.length()).mapNotNull { rawBase.optJSONObject(it) }
+                val baseCloses = base.mapNotNull { c ->
+                    val stamp = c.optString("timestamp").ifBlank { c.optString("time") }
+                    val close = c.optDouble("close", Double.NaN)
+                    if (stamp.isNotBlank() && close.isFinite() && close > 0) stamp to close else null
+                }
+                val baseReturns = baseCloses.zipWithNext().associate { (a,b) -> b.first to (b.second/a.second-1.0) }
+                listOf("EURUSD","GBPUSD","USDJPY","USOIL","UKOIL","US30","NAS100","BTCUSDT").filter { it != symbol }.map { peer ->
+                    try {
+                        val raw = Api.candles(peer, timeframe, 120)
+                        val closes = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }.mapNotNull { c ->
+                            val stamp = c.optString("timestamp").ifBlank { c.optString("time") }
+                            val close = c.optDouble("close", Double.NaN)
+                            if (stamp.isNotBlank() && close.isFinite() && close > 0) stamp to close else null
+                        }
+                        val returns = closes.zipWithNext().associate { (a,b) -> b.first to (b.second/a.second-1.0) }
+                        val shared = baseReturns.keys.intersect(returns.keys).sorted()
+                        val x = shared.mapNotNull { baseReturns[it] }; val y = shared.mapNotNull { returns[it] }
+                        val n = minOf(x.size,y.size)
+                        val corr = if (n >= 20) {
+                            val mx=x.average(); val my=y.average()
+                            val dx=kotlin.math.sqrt(x.sumOf { (it-mx)*(it-mx) })
+                            val dy=kotlin.math.sqrt(y.sumOf { (it-my)*(it-my) })
+                            val cov=x.indices.sumOf { (x[it]-mx)*(y[it]-my) }
+                            if(dx>0 && dy>0) (cov/(dx*dy)).coerceIn(-1.0,1.0) else null
+                        } else null
+                        OrbitCorrelationRow(peer,corr,n)
+                    } catch (_: Exception) { OrbitCorrelationRow(peer,null,0) }
+                }.sortedByDescending { kotlin.math.abs(it.correlation ?: 0.0) }
+            }
+            rows=result
+            message=if(result.any { it.correlation != null }) "ضریب پیرسون از بازدهی کندل‌های هم‌زمان • " + timeframe else "داده هم‌زمان کافی برای محاسبه معتبر دریافت نشد."
+        } catch(e:Exception) { message="دریافت داده ناموفق بود: " + (e.message ?: "خطای نامشخص") }
+        finally { loading=false }
+    }
+    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D1D34)),shape=RoundedCornerShape(22.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text("موتور همبستگی نمادها",color=AccentCyan,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
+            Text("نماد مبنا: "+symbol+" • تایم‌فریم: "+timeframe,color=TextMain,fontSize=12.sp,fontWeight=FontWeight.Bold)
+            Text("محاسبه مستقل ضریب پیرسون از تغییرات قیمت در زمان‌های مشترک؛ این بخش سیگنال ورود را تغییر نمی‌دهد.",color=TextMuted,fontSize=10.sp)
+            if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(message,color=TextMuted,fontSize=10.sp)
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(row.symbol,color=TextMain,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                        Text(if(row.samples>0) "نمونه مشترک: "+row.samples else "داده هم‌زمان ناکافی",color=TextMuted,fontSize=9.sp)
+                    }
+                    val c=row.correlation
+                    val label=when { c==null -> "—"; c>=0.65 -> "هم‌جهت قوی"; c>=0.30 -> "هم‌جهت"; c<=-0.65 -> "خلاف‌جهت قوی"; c<=-0.30 -> "خلاف‌جهت"; else -> "ضعیف" }
+                    Text(if(c==null) label else String.format(java.util.Locale.US,"%.2f",c)+"  "+label,
+                        color=when { c==null -> TextMuted; c>=0.30 -> Mint; c<=-0.30 -> Warning; else -> TextMain },fontSize=10.sp,fontWeight=FontWeight.Bold)
+                }
+                Divider(color=BorderBlue)
+            }
+            Text("همبستگی رابطه تاریخی است، نه تضمین آینده. EURUSD فقط نماینده غیرمستقیم دلار است؛ DXY رسمی در این نسخه موجود نیست.",color=TextMuted,fontSize=9.sp)
+        }
+    }
+}
+
+private data class OrbitHourStat(val hour:Int,val avgMovePct:Double,val samples:Int)
+
+@Composable
+private fun OrbitGoldenHoursPage(symbol:String) {
+    var stats by remember(symbol) { mutableStateOf<List<OrbitHourStat>>(emptyList()) }
+    var loading by remember(symbol) { mutableStateOf(true) }
+    var message by remember(symbol) { mutableStateOf("در حال تحلیل تاریخچه یک‌ساعته…") }
+    LaunchedEffect(symbol) {
+        loading=true; stats=emptyList()
+        try {
+            val calculated=withContext(Dispatchers.IO) {
+                val raw=Api.candles(symbol,"1h",500)
+                val candles=(0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
+                val groups=mutableMapOf<Int,MutableList<Double>>()
+                candles.zipWithNext().forEach { (prev,current) ->
+                    val stamp=current.optString("timestamp").ifBlank { current.optString("time") }
+                    val close=current.optDouble("close",Double.NaN); val prior=prev.optDouble("close",Double.NaN)
+                    if(stamp.isBlank() || !close.isFinite() || !prior.isFinite() || close<=0 || prior<=0) return@forEach
+                    val instant=try { java.time.Instant.parse(stamp) } catch(_:Exception) {
+                        try { java.time.OffsetDateTime.parse(stamp).toInstant() } catch(_:Exception) { null }
+                    } ?: return@forEach
+                    val hour=instant.atZone(java.time.ZoneId.systemDefault()).hour
+                    groups.getOrPut(hour){mutableListOf()}.add(kotlin.math.abs((close/prior-1.0)*100.0))
+                }
+                groups.map { (h,m) -> OrbitHourStat(h,m.average(),m.size) }.filter { it.samples>=3 }.sortedByDescending { it.avgMovePct }
+            }
+            stats=calculated
+            message=if(calculated.isEmpty()) "تاریخچه کافی برای رتبه‌بندی ساعت‌ها وجود ندارد." else "نمونه‌های معتبر: "+calculated.sumOf { it.samples }+" • ساعت دستگاه"
+        } catch(e:Exception) { message="دریافت تاریخچه ناموفق بود: "+(e.message ?: "خطای نامشخص") }
+        finally { loading=false }
+    }
+    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D1D34)),shape=RoundedCornerShape(22.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text("تشخیص ساعت‌های طلایی بازار",color=AccentCyan,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
+            Text("نماد: "+symbol+" • کندل یک‌ساعته • منطقه زمانی دستگاه",color=TextMain,fontSize=11.sp,fontWeight=FontWeight.Bold)
+            Text("رتبه‌بندی مستقل ساعت‌ها بر اساس میانگین قدرمطلق تغییر قیمت؛ این آمار به معنی سودآوری یا نقدشوندگی قطعی نیست.",color=TextMuted,fontSize=10.sp)
+            if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(message,color=TextMuted,fontSize=10.sp)
+            stats.take(10).forEachIndexed { index,stat ->
+                Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                        Text((index+1).toString()+". "+String.format(java.util.Locale.US,"%02d:00",stat.hour),color=TextMain,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                        Text(String.format(java.util.Locale.US,"%.3f",stat.avgMovePct)+"٪ میانگین نوسان • "+stat.samples+" نمونه",color=AccentCyan,fontSize=10.sp)
+                    }
+                    Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1B3048))) {
+                        val max=stats.firstOrNull()?.avgMovePct ?: 1.0
+                        Box(Modifier.fillMaxWidth((stat.avgMovePct/max).toFloat().coerceIn(0f,1f)).fillMaxHeight().background(if(index<3) Mint else Color(0xFF3B83B9)))
+                    }
+                }
+            }
+            Text("ساعات بر اساس منطقه زمانی گوشی نمایش داده می‌شوند. رتبه‌بندی فقط از داده تاریخی همان نماد به‌دست می‌آید.",color=TextMuted,fontSize=9.sp)
         }
     }
 }
