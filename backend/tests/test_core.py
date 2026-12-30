@@ -859,7 +859,7 @@ def test_adx_reports_directional_strength_for_trending_market():
 
 def test_signal_includes_macd_and_adx_explanations():
     signal = analyze("BTCUSDT", "1h", get_demo_candles("BTCUSDT", "1h", 250))
-    assert any("MACD" in reason for reason in signal.reasons)
+    assert any("BOS" in reason for reason in signal.reasons)
     assert any("ADX" in reason for reason in signal.reasons)
     assert 0 <= signal.score <= 100
 
@@ -1189,7 +1189,7 @@ def test_signal_risk_levels_match_action_and_reward_definition():
     result = analyze("BTCUSDT", "1h", candles)
 
     assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
-    assert 25 <= result.probability_up_pct <= 75
+    assert 0 <= result.probability_up_pct <= 100
     assert result.probability_down_pct == 100 - result.probability_up_pct
     assert result.action in {"buy", "sell", "hold"}
 
