@@ -1,0 +1,77 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app.models import Candle
+from app.orbit_strategy import analyze_orbit
+
+
+def _setup(side):
+    start = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    rows = []
+    # 258 bars establish valid history; the following 40 bars form a fixed range.
+    for i in range(258):
+        close = 100.0 + i * 0.1
+        rows.append(Candle(
+            timestamp=start + timedelta(minutes=15 * i),
+            open=close - 0.05, high=close + 0.1,
+            low=close - 0.1, close=close, volume=10.0,
+        ))
+    for i in range(40):
+        rows.append(Candle(
+            timestamp=start + timedelta(minutes=15 * (258 + i)),
+            open=125.7, high=126.0, low=125.0, close=125.8, volume=10.0,
+        ))
+    if side == "buy":
+        rows.append(Candle(timestamp=start + timedelta(minutes=15 * 298),
+                           open=125.8, high=127.0, low=125.7, close=126.5, volume=10.0))
+        rows.append(Candle(timestamp=start + timedelta(minutes=15 * 299),
+                           open=126.1, high=126.7, low=125.9, close=126.4, volume=10.0))
+    else:
+        rows.append(Candle(timestamp=start + timedelta(minutes=15 * 298),
+                           open=125.8, high=125.9, low=124.0, close=124.5, volume=10.0))
+        rows.append(Candle(timestamp=start + timedelta(minutes=15 * 299),
+                           open=124.8, high=125.1, low=124.0, close=124.2, volume=10.0))
+    return rows
+
+
+@pytest.mark.parametrize("side", ["buy", "sell"])
+def test_orbit_strategy_requires_bos_retest_ema_and_adx(monkeypatch, side):
+    import app.orbit_strategy as strategy
+
+    monkeypatch.setattr(strategy, "ema", lambda values, period: 130.0 if period == 50 and side == "buy" else
+                        120.0 if period == 200 and side == "buy" else
+                        110.0 if period == 50 else 120.0)
+    monkeypatch.setattr(strategy, "adx", lambda *args: (30.0, 35.0, 10.0))
+    monkeypatch.setattr(strategy, "atr", lambda *args: 1.0)
+
+    result = analyze_orbit("XAUUSD", "15m", _setup(side))
+
+    assert result.action == side
+    assert result.score == 100
+    assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
+    assert result.probability_up_pct + result.probability_down_pct == 100
+    assert result.stop_loss is not None
+    assert result.take_profit_1 is not None
+    assert result.take_profit_2 is not None
+
+
+def test_orbit_strategy_does_not_enter_without_immediate_retest(monkeypatch):
+    import app.orbit_strategy as strategy
+
+    rows = _setup("buy")
+    rows[-1].low = 126.1  # Never revisits the broken resistance at 126.0.
+    monkeypatch.setattr(strategy, "ema", lambda values, period: 130.0 if period == 50 else 120.0)
+    monkeypatch.setattr(strategy, "adx", lambda *args: (30.0, 35.0, 10.0))
+    monkeypatch.setattr(strategy, "atr", lambda *args: 1.0)
+
+    result = analyze_orbit("XAUUSD", "15m", rows)
+
+    assert result.action == "hold"
+    assert result.stop_loss is None
+    assert result.take_profit_1 is None
+
+
+def test_orbit_strategy_requires_250_closed_candles():
+    with pytest.raises(ValueError, match="At least 250 closed candles"):
+        analyze_orbit("XAUUSD", "15m", _setup("buy")[:249])
