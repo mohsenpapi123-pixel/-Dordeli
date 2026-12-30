@@ -153,12 +153,12 @@ fun OrbitPriceAlertsPanel(currentSymbol:String) {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
      Column(Modifier.weight(1f)) {
       Text("${a.optString("symbol")} • ${a.optString("target")}",color=Color(0xFFF0F6FF))
-      Text(if(a.optBoolean("enabled",true)) "فعال" else "اعلان ارسال شد / غیرفعال",color=activeOrbitPalette.muted,style=MaterialTheme.typography.bodySmall)
+      Text(if(a.optBoolean("enabled",true)) "فعال" else "اعلان ارسال شد / غیرفعال",color=Color(0xFFC7D8E9),style=MaterialTheme.typography.bodySmall)
      }
      TextButton(onClick={saveAlerts(c,readAlerts(c).filterNot { it.optInt("id")==a.optInt("id") });revision++}){Text("حذف")}
     }
    }
-   Text("محدودیت اندروید: بررسی پس‌زمینه حداقل هر ۱۵ دقیقه و با تأخیر احتمالی باتری انجام می‌شود؛ هشدار لحظه‌ای تضمین نمی‌شود.",color=activeOrbitPalette.muted,style=MaterialTheme.typography.bodySmall)
+   Text("محدودیت اندروید: بررسی پس‌زمینه حداقل هر ۱۵ دقیقه و با تأخیر احتمالی باتری انجام می‌شود؛ هشدار لحظه‌ای تضمین نمی‌شود.",color=Color(0xFFC7D8E9),style=MaterialTheme.typography.bodySmall)
   }
  }
 }
