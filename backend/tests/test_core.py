@@ -80,7 +80,7 @@ def test_short_biquote_history_windows_are_analyzable(timeframe):
     candles = get_demo_candles("XAUUSD", timeframe, 168)
     result = analyze("XAUUSD", timeframe, candles)
     assert result.timeframe == timeframe
-    assert any("EMA100" in reason for reason in result.reasons) or result.trend_direction == "mixed"
+    assert any("EMA200" in reason for reason in result.reasons) and any("EMA50" in reason for reason in result.reasons)
 
 
 def test_signal_engine_rejects_malformed_candle_data():
