@@ -3899,81 +3899,75 @@ private fun EquityCurveChart(values: List<Double>) {
 @Composable
 private fun MultiTimeframeAlignmentPanel(trendData: JSONObject?) {
     val items = trendData?.optJSONArray("items") ?: return
-    val now = Instant.now()
-    val stale = mutableListOf<String>()
-    val available = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
-        .filter { item ->
-            val direction = item.optString("direction")
-            if (item.optString("status") != "available" ||
-                direction !in setOf("bullish", "bearish", "ranging", "mixed")) return@filter false
-            val timeframe = item.optString("timeframe")
-            val intervalSeconds = when (timeframe) {
-                "1m" -> 60L
-                "5m" -> 300L
-                "15m" -> 900L
-                "30m" -> 1800L
-                "1h" -> 3600L
-                "4h" -> 14400L
-                "1d" -> 86400L
-                else -> 0L
-            }
-            val timestamp = runCatching { Instant.parse(item.optString("latest_candle")) }.getOrNull()
-            val age = timestamp?.let { java.time.Duration.between(it, now).seconds }
-            val fresh = intervalSeconds > 0 && age != null && age >= 0L && age <= intervalSeconds * 3L
-            if (!fresh) stale.add(item.optString("label", timeframe))
-            fresh
-        }
-    if (available.isEmpty()) {
-        Text("همگرایی چندتایم‌فریمی: داده تازه و معتبر کافی نیست", color = Warning, fontSize = 10.sp)
-        if (stale.isNotEmpty()) Text("داده قدیمی: ${stale.joinToString("، ")}", color = TextMuted, fontSize = 9.sp)
-        return
-    }
-    val bullish = available.count { it.optString("direction") == "bullish" }
-    val bearish = available.count { it.optString("direction") == "bearish" }
-    val ranging = available.count { it.optString("direction") == "ranging" }
-    val mixed = available.count { it.optString("direction") == "mixed" }
-    val directional = bullish + bearish
+    val expectedFrames = listOf("15m", "30m", "1h", "4h", "1d")
+    val byFrame = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+        .associateBy { it.optString("timeframe") }
+    val fresh = expectedFrames.mapNotNull { byFrame[it] }
+        .filter { it.optString("status") == "available" && it.optString("freshness_status") == "recent" }
+    val bullish = fresh.count { it.optString("direction") == "bullish" }
+    val bearish = fresh.count { it.optString("direction") == "bearish" }
+    val ranging = fresh.count { it.optString("direction") == "ranging" }
+    val mixed = fresh.count { it.optString("direction") == "mixed" }
     val consensus = when {
-        directional == 0 && ranging > 0 && mixed == 0 -> "بازار رنج"
+        fresh.isEmpty() -> "داده تازه کافی نیست"
         bullish > bearish && mixed == 0 -> "تمایل صعودی"
         bearish > bullish && mixed == 0 -> "تمایل نزولی"
-        else -> "اجماع ضعیف / ترکیبی"
+        ranging >= maxOf(bullish, bearish) -> "بازار رنج"
+        else -> "اجماع ترکیبی"
     }
     val consensusColor = when {
         bullish > bearish && mixed == 0 -> Mint
         bearish > bullish && mixed == 0 -> Color(0xFFFF7185)
         else -> Warning
     }
+    val labels = mapOf("15m" to "M15", "30m" to "M30", "1h" to "H1", "4h" to "H4", "1d" to "D1")
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF10243D)).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("همگرایی تایم‌فریم‌ها", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            Text(consensus, color = consensusColor, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+            Text("تحلیل هم‌زمان پنج تایم‌فریم", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text(consensus, color = consensusColor, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
         }
-        Text("صعودی $bullish  •  نزولی $bearish  •  رنج $ranging  •  ترکیبی $mixed  •  تازه ${available.size} از ${items.length()}",
-            color = TextMuted, fontSize = 9.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            available.forEach { item ->
-                val direction = item.optString("direction")
-                val color = when (direction) {
-                    "bullish" -> Mint
-                    "bearish" -> Color(0xFFFF7185)
-                    else -> Warning
+        expectedFrames.forEach { frame ->
+            val item = byFrame[frame]
+            val usable = item?.optString("status") == "available" && item.optString("freshness_status") == "recent"
+            val direction = item?.optString("direction") ?: "unavailable"
+            val directionFa = when {
+                item == null -> "داده دریافت نشد"
+                item.optString("status") != "available" -> "داده کافی نیست"
+                item.optString("freshness_status") != "recent" -> "داده قدیمی"
+                else -> item.optString("direction_fa", "نامشخص")
+            }
+            val color = when {
+                !usable -> Warning
+                direction == "bullish" -> Mint
+                direction == "bearish" -> Color(0xFFFF7185)
+                else -> TextMuted
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF183452)).padding(horizontal = 9.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(labels[frame] ?: frame, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Text(directionFa, color = color, fontWeight = FontWeight.SemiBold, fontSize = 10.sp)
+                if (usable) {
+                    Text("ADX ${item?.optString("adx", "—")}", color = TextMuted, fontSize = 8.sp)
+                } else {
+                    Text("غیرقابل اتکا", color = Warning, fontSize = 8.sp)
                 }
-                Text(
-                    "${item.optString("label", item.optString("timeframe"))}: ${item.optString("direction_fa", direction)}",
-                    Modifier.weight(1f).clip(RoundedCornerShape(7.dp)).background(Color(0xFF183452)).padding(horizontal = 5.dp, vertical = 6.dp),
-                    color = color, fontSize = 8.sp, maxLines = 2
-                )
             }
         }
-        if (stale.isNotEmpty()) Text("کنار گذاشته‌شده به‌علت کهنگی داده: ${stale.joinToString("، ")}",
-            color = Warning, fontSize = 8.sp)
-        Text("منبع: ${trendData.optString("provider", "نامشخص")} • فقط کندل‌های بسته و تازه",
-            color = TextMuted, fontSize = 8.sp)
+        Text(
+            "هم‌جهتی داده‌های تازه: صعودی $bullish • نزولی $bearish • رنج $ranging • ترکیبی $mixed • معتبر ${fresh.size}/5",
+            color = TextMuted, fontSize = 9.sp
+        )
+        Text("جهت‌ها از EMA20/EMA50، شیب EMA20 و ADX محاسبه شده‌اند؛ فقط کندل‌های بسته و داده‌های تازه در اجماع شمرده می‌شوند.",
+            color = TextMuted, fontSize = 8.sp, lineHeight = 12.sp)
+        Text("منبع: ${trendData.optString("provider", "نامشخص")}", color = TextMuted, fontSize = 8.sp)
     }
 }
 
