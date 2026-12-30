@@ -871,7 +871,7 @@ def test_directional_probabilities_are_bounded_and_sum_to_100():
         assert 25 <= result.probability_up_pct <= 75
         assert 25 <= result.probability_down_pct <= 75
         assert result.probability_up_pct + result.probability_down_pct == 100
-        assert result.probability_basis == "indicator_ensemble_uncalibrated"
+        assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
 
 
 def test_directional_probability_defaults_are_neutral():
@@ -1188,7 +1188,7 @@ def test_signal_risk_levels_match_action_and_reward_definition():
     candles = get_demo_candles("BTCUSDT", "1h", 250)
     result = analyze("BTCUSDT", "1h", candles)
 
-    assert result.probability_basis == "indicator_ensemble_uncalibrated"
+    assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
     assert 25 <= result.probability_up_pct <= 75
     assert result.probability_down_pct == 100 - result.probability_up_pct
     assert result.action in {"buy", "sell", "hold"}
