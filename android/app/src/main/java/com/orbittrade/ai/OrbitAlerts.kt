@@ -122,7 +122,13 @@ fun OrbitPriceAlertsPanel(currentSymbol:String) {
  var direction by remember { mutableStateOf("above") }
  var revision by remember { mutableIntStateOf(0) }
  val items=remember(revision) { readAlerts(c).toList() }
- LaunchedEffect(currentSymbol) { prefs(c).edit().putString("watched_symbol",currentSymbol).apply(); scheduleOrbitPriceAlerts(c) }
+ LaunchedEffect(currentSymbol) {
+  prefs(c).edit().putString("watched_symbol",currentSymbol).apply()
+  scheduleOrbitPriceAlerts(c)
+  if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED && c is Activity) {
+   ActivityCompat.requestPermissions(c,arrayOf(Manifest.permission.POST_NOTIFICATIONS),7301)
+  }
+ }
  Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF132946))) {
   Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
    Text("هشدارهای هوشمند قیمت",color=Color(0xFF62D9FF),style=MaterialTheme.typography.titleMedium)
