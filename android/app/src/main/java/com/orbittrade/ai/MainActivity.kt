@@ -2072,6 +2072,86 @@ fun OrbitApp() {
                         }
                     }
                 }
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised),
+                            shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("ظاهر و رنگ برنامه", color = AccentCyan,
+                                    fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("پوسته دلخواه را انتخاب کن؛ تغییرات بلافاصله در برنامه اعمال و روی همین دستگاه ذخیره می‌شوند.",
+                                    color = TextMuted, fontSize = 11.sp)
+                                val themes = listOf(
+                                    Triple("midnight", "نیمه‌شب آبی", Color(0xFF62D9FF)),
+                                    Triple("emerald", "زمردی", Color(0xFF42D6A4)),
+                                    Triple("purple", "بنفش", Color(0xFFB69CFF)),
+                                    Triple("graphite", "ذغالی طلایی", Color(0xFFFFB86B))
+                                )
+                                themes.forEach { (key, label, swatch) ->
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                                        .background(if (selectedTheme == key) BorderBlue else Panel)
+                                        .clickable {
+                                            selectedTheme = key
+                                            customAccentHex = ""
+                                            customAccentInput = ""
+                                            themeMessage = "پوسته $label فعال شد."
+                                        }.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Row(verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Box(Modifier.size(25.dp).clip(RoundedCornerShape(8.dp))
+                                                .background(swatch))
+                                            Text(label, color = TextMain, fontWeight = FontWeight.SemiBold,
+                                                fontSize = 12.sp)
+                                        }
+                                        Text(if (selectedTheme == key) "✓ انتخاب‌شده" else "انتخاب",
+                                            color = if (selectedTheme == key) AccentCyan else TextMuted,
+                                            fontSize = 10.sp)
+                                    }
+                                }
+                                Divider(color = BorderBlue)
+                                Text("رنگ دلخواه", color = TextMain, fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp)
+                                Text("کد رنگ HEX وارد کن؛ نمونه: #FFB000", color = TextMuted,
+                                    fontSize = 10.sp)
+                                OutlinedTextField(value = customAccentInput,
+                                    onValueChange = { customAccentInput = it.take(7).uppercase() },
+                                    label = { Text("کد رنگ") }, singleLine = true,
+                                    modifier = Modifier.fillMaxWidth())
+                                Button(onClick = {
+                                    val normalized = customAccentInput.trim()
+                                    val valid = normalized.matches(Regex("^#?[0-9A-Fa-f]{6}$"))
+                                    if (valid) {
+                                        customAccentHex = if (normalized.startsWith("#")) normalized else "#$normalized"
+                                        selectedTheme = "midnight"
+                                        themeMessage = "رنگ دلخواه ذخیره و اعمال شد."
+                                    } else {
+                                        themeMessage = "کد رنگ معتبر نیست؛ مانند #FFB000 وارد کن."
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("اعمال رنگ دلخواه")
+                                }
+                                if (customAccentHex.isNotBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(Modifier.size(18.dp).clip(RoundedCornerShape(5.dp))
+                                            .background(orbitColorFromHex(customAccentHex, AccentCyan)))
+                                        Text("رنگ سفارشی فعال: $customAccentHex", color = TextMuted,
+                                            fontSize = 10.sp)
+                                        TextButton(onClick = {
+                                            customAccentHex = ""
+                                            customAccentInput = ""
+                                            themeMessage = "رنگ پیش‌فرض پوسته بازیابی شد."
+                                        }) { Text("بازنشانی") }
+                                    }
+                                }
+                                if (themeMessage.isNotBlank()) {
+                                    Text(themeMessage, color = AccentCyan, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
                 }
                 if (selectedTab == "settings") {
                     item { UpdateCard() }
@@ -2502,86 +2582,6 @@ fun OrbitApp() {
                                         fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text("ORBIT برای تحلیل و مشاهده طراحی شده و سفارش خرید یا فروش ارسال نمی‌کند.",
                                         color = TextMuted, fontSize = 10.sp)
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised),
-                            shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("ظاهر و رنگ برنامه", color = AccentCyan,
-                                    fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("پوسته دلخواه را انتخاب کن؛ تغییرات بلافاصله در برنامه اعمال و روی همین دستگاه ذخیره می‌شوند.",
-                                    color = TextMuted, fontSize = 11.sp)
-                                val themes = listOf(
-                                    Triple("midnight", "نیمه‌شب آبی", Color(0xFF62D9FF)),
-                                    Triple("emerald", "زمردی", Color(0xFF42D6A4)),
-                                    Triple("purple", "بنفش", Color(0xFFB69CFF)),
-                                    Triple("graphite", "ذغالی طلایی", Color(0xFFFFB86B))
-                                )
-                                themes.forEach { (key, label, swatch) ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                                        .background(if (selectedTheme == key) BorderBlue else Panel)
-                                        .clickable {
-                                            selectedTheme = key
-                                            customAccentHex = ""
-                                            customAccentInput = ""
-                                            themeMessage = "پوسته $label فعال شد."
-                                        }.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Row(verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Box(Modifier.size(25.dp).clip(RoundedCornerShape(8.dp))
-                                                .background(swatch))
-                                            Text(label, color = TextMain, fontWeight = FontWeight.SemiBold,
-                                                fontSize = 12.sp)
-                                        }
-                                        Text(if (selectedTheme == key) "✓ انتخاب‌شده" else "انتخاب",
-                                            color = if (selectedTheme == key) AccentCyan else TextMuted,
-                                            fontSize = 10.sp)
-                                    }
-                                }
-                                Divider(color = BorderBlue)
-                                Text("رنگ دلخواه", color = TextMain, fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp)
-                                Text("کد رنگ HEX وارد کن؛ نمونه: #FFB000", color = TextMuted,
-                                    fontSize = 10.sp)
-                                OutlinedTextField(value = customAccentInput,
-                                    onValueChange = { customAccentInput = it.take(7).uppercase() },
-                                    label = { Text("کد رنگ") }, singleLine = true,
-                                    modifier = Modifier.fillMaxWidth())
-                                Button(onClick = {
-                                    val normalized = customAccentInput.trim()
-                                    val valid = normalized.matches(Regex("^#?[0-9A-Fa-f]{6}$"))
-                                    if (valid) {
-                                        customAccentHex = if (normalized.startsWith("#")) normalized else "#$normalized"
-                                        selectedTheme = "midnight"
-                                        themeMessage = "رنگ دلخواه ذخیره و اعمال شد."
-                                    } else {
-                                        themeMessage = "کد رنگ معتبر نیست؛ مانند #FFB000 وارد کن."
-                                    }
-                                }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("اعمال رنگ دلخواه")
-                                }
-                                if (customAccentHex.isNotBlank()) {
-                                    Row(verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Box(Modifier.size(18.dp).clip(RoundedCornerShape(5.dp))
-                                            .background(orbitColorFromHex(customAccentHex, AccentCyan)))
-                                        Text("رنگ سفارشی فعال: $customAccentHex", color = TextMuted,
-                                            fontSize = 10.sp)
-                                        TextButton(onClick = {
-                                            customAccentHex = ""
-                                            customAccentInput = ""
-                                            themeMessage = "رنگ پیش‌فرض پوسته بازیابی شد."
-                                        }) { Text("بازنشانی") }
-                                    }
-                                }
-                                if (themeMessage.isNotBlank()) {
-                                    Text(themeMessage, color = AccentCyan, fontSize = 10.sp)
                                 }
                             }
                         }
