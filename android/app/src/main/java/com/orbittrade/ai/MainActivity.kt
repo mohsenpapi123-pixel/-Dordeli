@@ -3168,6 +3168,11 @@ fun OrbitApp() {
                                     Text(marketPatterns.trap, color = if (marketPatterns.trap.contains("محتمل")) Warning else TextMain,
                                         fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Text(marketPatterns.trapDetail, color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                                    Divider(color = BorderBlue)
+                                    Text("اعتبار شکست سطح", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(marketPatterns.breakout, color = if (marketPatterns.breakout.contains("جعلی")) Warning else TextMain,
+                                        fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text(marketPatterns.breakoutDetail, color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
                                     Text("بر پایه کندل‌های دریافت‌شده؛ نتیجه احتمالی است و به‌تنهایی سیگنال ورود صادر نمی‌کند.",
                                         color = TextMuted, fontSize = 9.sp)
                                 }
@@ -5356,7 +5361,8 @@ private fun tradingViewHtml(symbol: String, interval: String): String {
 
 private data class OrbitMarketPattern(
     val divergence: String, val divergenceDetail: String,
-    val trap: String, val trapDetail: String
+    val trap: String, val trapDetail: String,
+    val breakout: String, val breakoutDetail: String
 )
 
 private fun analyzeOrbitMarketPatterns(candles: List<JSONObject>): OrbitMarketPattern {
@@ -5368,7 +5374,8 @@ private fun analyzeOrbitMarketPatterns(candles: List<JSONObject>): OrbitMarketPa
     }
     if (bars.size < 35) return OrbitMarketPattern(
         "داده ناکافی", "برای بررسی واگرایی حداقل ۳۵ کندل معتبر لازم است.",
-        "داده ناکافی", "برای تشخیص تله، کندل‌های کافی در دسترس نیست."
+        "داده ناکافی", "برای تشخیص تله، کندل‌های کافی در دسترس نیست.",
+        "داده ناکافی", "برای ارزیابی شکست سطح، حداقل ۳۵ کندل معتبر لازم است."
     )
     val closes = bars.map { it[3] }
     val gains = mutableListOf<Double>(); val losses = mutableListOf<Double>()
@@ -5428,7 +5435,23 @@ private fun analyzeOrbitMarketPatterns(candles: List<JSONObject>): OrbitMarketPa
     val trapDetail = when { bearTrap -> "سقف ۲۰ کندل قبلی شکسته شد اما کندل آخر زیر آن بسته شد؛ تأیید بعدی لازم است."
         bullTrap -> "کف ۲۰ کندل قبلی شکسته شد اما کندل آخر بالای آن بسته شد؛ تأیید بعدی لازم است."
         else -> "شکست سطح ۲۰ کندل قبلی و بازگشت قیمت در آخرین کندل ثبت نشد." }
-    return OrbitMarketPattern(div, divDetail, trap, trapDetail)
+    // Classify the latest candle against the preceding 20-candle range.
+    // A wick through a level followed by a close back inside is a rejected (false) breakout.
+    val breakout = when {
+        bearTrap -> "شکست جعلی صعودی محتمل"
+        bullTrap -> "شکست جعلی نزولی محتمل"
+        x[3] > ph -> "شکست صعودی؛ هنوز نیازمند تأیید"
+        x[3] < pl -> "شکست نزولی؛ هنوز نیازمند تأیید"
+        else -> "شکست معتبری تأیید نشد"
+    }
+    val breakoutDetail = when {
+        bearTrap -> "قیمت از سقف ۲۰ کندل قبل عبور کرد اما زیر سطح بسته شد؛ احتمال برگشت به محدوده وجود دارد."
+        bullTrap -> "قیمت از کف ۲۰ کندل قبل پایین رفت اما بالای سطح بسته شد؛ احتمال برگشت به محدوده وجود دارد."
+        x[3] > ph -> "آخرین بسته‌شدن بالای سقف محدوده ۲۰ کندلی است؛ برای تأیید، بسته‌شدن کندل بعدی و بررسی تایم‌فریم بالاتر لازم است."
+        x[3] < pl -> "آخرین بسته‌شدن زیر کف محدوده ۲۰ کندلی است؛ برای تأیید، بسته‌شدن کندل بعدی و بررسی تایم‌فریم بالاتر لازم است."
+        else -> "آخرین بسته‌شدن داخل محدوده ۲۰ کندلی است و عبور و بازگشت واضحی در این کندل ثبت نشد."
+    }
+    return OrbitMarketPattern(div, divDetail, trap, trapDetail, breakout, breakoutDetail)
 }
 
 private fun formatPublishedAt(raw: String): String {
