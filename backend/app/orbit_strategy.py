@@ -10,7 +10,7 @@ from .market_data import data_mode, market_for
 from .models import Signal
 
 
-MIN_CANDLES = 250
+MIN_CANDLES = 200
 LOOKBACK = 40
 ADX_MINIMUM = 25.0
 
