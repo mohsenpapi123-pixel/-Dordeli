@@ -303,8 +303,29 @@ private fun OrbitHomeDashboard(
         val prior = closes[closes.size - 1 - barsPerDay]
         if (prior > 0.0) ((closes.last() - prior) / prior) * 100.0 else null
     } else null
-    val up = signal?.takeIf { it.has("probability_up_pct") && !it.isNull("probability_up_pct") }?.optInt("probability_up_pct")?.takeIf { it in 0..100 }
-    val down = signal?.takeIf { it.has("probability_down_pct") && !it.isNull("probability_down_pct") }?.optInt("probability_down_pct")?.takeIf { it in 0..100 }
+    // Buyer/seller strength is derived from candle-body pressure, not forecast probability.
+    // Spot FX volume is not centralized, so this intentionally does not claim order-flow volume.
+    val strengthBars = candles.takeLast(20)
+    val candlePressures = strengthBars.mapNotNull { bar ->
+        val high = bar.optDouble("high", Double.NaN)
+        val low = bar.optDouble("low", Double.NaN)
+        val open = bar.optDouble("open", Double.NaN)
+        val close = bar.optDouble("close", Double.NaN)
+        val range = high - low
+        if (high.isFinite() && low.isFinite() && open.isFinite() && close.isFinite() && range > 0.0) {
+            ((close - open) / range).coerceIn(-1.0, 1.0)
+        } else null
+    }
+    val pressureMean = candlePressures.takeIf { it.isNotEmpty() }?.average()
+    val buyerStrength = pressureMean?.let { ((50.0 + it * 50.0).toInt()).coerceIn(0, 100) }
+    val sellerStrength = buyerStrength?.let { 100 - it }
+    val pressureMagnitude = candlePressures.sumOf { kotlin.math.abs(it) }
+    val pressureConsistency = if (pressureMagnitude > 0.0) {
+        (kotlin.math.abs(candlePressures.sum()) / pressureMagnitude).coerceIn(0.0, 1.0)
+    } else 0.0
+    val calculationReliability = if (candlePressures.isNotEmpty()) {
+        ((candlePressures.size / 20.0) * 50.0 + pressureConsistency * 50.0).toInt().coerceIn(0, 100)
+    } else null
     val live = signal?.takeIf { it.has("demo_data") && !it.isNull("demo_data") }?.optBoolean("demo_data") == false
     val high = candles.mapNotNull { it.optDouble("high").takeIf { v -> v.isFinite() && v > 0 } }.maxOrNull()
     val low = candles.mapNotNull { it.optDouble("low").takeIf { v -> v.isFinite() && v > 0 } }.minOrNull()
@@ -475,17 +496,25 @@ private fun OrbitHomeDashboard(
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Canvas(Modifier.size(92.dp)) {
                             val stroke=14.dp.toPx()
-                            drawArc(Color(0xFF2DE58C),-90f,up?.toFloat()?.times(3.6f)?:0f,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
-                            drawArc(Color(0xFFFF6475),-90f+(up?.toFloat()?.times(3.6f)?:0f),down?.toFloat()?.times(3.6f)?:0f,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                            val buySweep = (buyerStrength ?: 0).toFloat() * 3.6f
+                            drawArc(Color(0xFF2DE58C),-90f,buySweep,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                            drawArc(Color(0xFFFF6475),-90f+buySweep,(sellerStrength ?: 0).toFloat()*3.6f,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
                         }
                         Column(Modifier.padding(start=8.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                            Text("🟢 خریداران ${up?.let{"$it%"}?:"—"}", color=Color(0xFFEAF2FF), fontSize=11.sp)
-                            Text("🔴 فروشندگان ${down?.let{"$it%"}?:"—"}", color=Color(0xFFEAF2FF), fontSize=11.sp)
+                            Text("🟢 خریداران ${buyerStrength?.let{"$it%"}?:"—"}", color=Color(0xFFEAF2FF), fontSize=11.sp)
+                            Text("🔴 فروشندگان ${sellerStrength?.let{"$it%"}?:"—"}", color=Color(0xFFEAF2FF), fontSize=11.sp)
                         }
                     }
                     Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1B3048))) {
-                        if(up!=null && down!=null) { if(up>0) Box(Modifier.weight(up.toFloat()).fillMaxHeight().background(Color(0xFF2DE58C))); if(down>0) Box(Modifier.weight(down.toFloat()).fillMaxHeight().background(Color(0xFFFF6475))) }
+                        if(buyerStrength!=null && sellerStrength!=null) {
+                            if(buyerStrength>0) Box(Modifier.weight(buyerStrength.toFloat()).fillMaxHeight().background(Color(0xFF2DE58C)))
+                            if(sellerStrength>0) Box(Modifier.weight(sellerStrength.toFloat()).fillMaxHeight().background(Color(0xFFFF6475)))
+                        }
                     }
+                    Text("ثبات محاسبه: ${calculationReliability?.let{"$it/100"}?:"داده ناکافی"} • ${candlePressures.size}/۲۰ کندل معتبر",
+                        color=Color(0xFF9FB5CE), fontSize=9.sp)
+                    Text("روش: میانگین نسبت بدنه به دامنه کندل‌های اخیر؛ تخمین فشار قیمتی، نه حجم واقعی سفارش‌ها یا احتمال برد.",
+                        color=Color(0xFF829BB7), fontSize=8.sp, lineHeight=11.sp)
                 }
             }
             Card(Modifier.weight(0.9f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color(0xFF0D1B32))) {
