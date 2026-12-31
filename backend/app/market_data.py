@@ -265,7 +265,13 @@ def _get_json(url: str) -> dict | list:
             payload = response.read().decode("utf-8")
         return json.loads(payload)
     except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
-        raise MarketDataUnavailable(f"Market data provider request failed: {exc}") from exc
+        # Provider URLs may contain credentials in query parameters (for example,
+        # Twelve Data's apikey). Never echo the raw exception/URL into API errors.
+        status = getattr(exc, "code", None)
+        reason = f"HTTP {status}" if status is not None else type(exc).__name__
+        raise MarketDataUnavailable(
+            f"Market data provider request failed ({reason})."
+        ) from exc
 
 
 def _binance_candles(symbol: str, timeframe: str, limit: int) -> list[Candle]:
