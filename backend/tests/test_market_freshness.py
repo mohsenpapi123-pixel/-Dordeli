@@ -157,3 +157,44 @@ def test_all_orbit_biquote_symbol_timeframe_pairs_have_open_session_limits(
     assert result["freshness_threshold_seconds"] == threshold
     assert result["data_age_seconds"] == 60
     assert result["freshness_status"] == "recent"
+
+
+
+def test_provider_json_retries_one_transient_network_failure(monkeypatch):
+    from urllib.error import URLError
+    from app import market_data
+
+    calls = []
+    class FakeResponse:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            return b'{"ok": true}'
+
+    def flaky_urlopen(request, timeout):
+        calls.append(request.full_url)
+        if len(calls) == 1:
+            raise URLError("temporary network reset")
+        return FakeResponse()
+
+    monkeypatch.setattr(market_data, "urlopen", flaky_urlopen)
+    monkeypatch.setattr(market_data.time, "sleep", lambda seconds: None)
+    assert market_data._get_json("https://example.test/market") == {"ok": True}
+    assert len(calls) == 2
+
+
+def test_provider_json_does_not_retry_permanent_http_client_errors(monkeypatch):
+    from urllib.error import HTTPError
+    from app import market_data
+
+    calls = []
+    def missing_urlopen(request, timeout):
+        calls.append(request.full_url)
+        raise HTTPError(request.full_url, 404, "not found", {}, None)
+
+    monkeypatch.setattr(market_data, "urlopen", missing_urlopen)
+    with pytest.raises(market_data.MarketDataUnavailable, match="HTTP 404"):
+        market_data._get_json("https://example.test/missing")
+    assert len(calls) == 1
