@@ -5,7 +5,7 @@ import hmac
 _AI_EXPLANATION_REQUESTS: dict[str, list[float]] = {}
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
-from .market_data import get_candles, get_gold_spot_reference, SYMBOLS, data_mode, provider_for, provider_policy_for, market_for, MarketDataUnavailable, assess_data_age
+from .market_data import get_candles, get_gold_spot_reference, get_biquote_market_state, SYMBOLS, data_mode, provider_for, provider_policy_for, market_for, MarketDataUnavailable, assess_data_age
 from .market_catalog import get_market_catalog
 from .news import get_forex_news
 from .hybrid_engine import analyze, higher_timeframe_for, apply_higher_timeframe_confirmation
@@ -141,7 +141,11 @@ def market_status(symbol: str, timeframe: str = "1h"):
                 mt5_quote = mt5_feed.get_status(symbol)
             except mt5_feed.MT5FeedUnavailable:
                 mt5_quote = None
-        age = assess_data_age(latest, timeframe, market_for(symbol))
+        quote_state = get_biquote_market_state(symbol) if provider == "BIQUOTE_CFD" else None
+        age = assess_data_age(
+            latest, timeframe, market_for(symbol), provider_id=provider,
+            market_state=quote_state["market_state"] if quote_state else None,
+        )
         provider_policy = provider_policy_for(symbol)
         note = f"{note} {provider_policy['policy_note']}"
         if mt5_mode and not mt5_quote:
@@ -156,6 +160,12 @@ def market_status(symbol: str, timeframe: str = "1h"):
         if demo:
             freshness_status = "demo"
             freshness_note = "داده آزمایشی است؛ وضعیت تازگی آن نشان‌دهنده قیمت زنده نیست."
+        elif quote_state and quote_state["market_state"] == "closed":
+            freshness_status = "closed"
+            freshness_note = "منبع داده بسته‌بودن بازار را گزارش کرده است؛ سیگنال ورود صادر نمی‌شود."
+        elif quote_state and (quote_state["quote_stale"] or quote_state["quote_age_seconds"] > 300):
+            freshness_status = "old"
+            freshness_note = "بازار باز است اما آخرین مظنه منبع داده قدیمی است؛ سیگنال ورود مسدود شد."
         elif age["freshness_status"] == "old":
             freshness_status = "old"
             freshness_note = "سن آخرین کندل از آستانه بررسی بیشتر است؛ ممکن است بازار بسته باشد یا منبع داده تأخیر داشته باشد."
@@ -174,6 +184,9 @@ def market_status(symbol: str, timeframe: str = "1h"):
             "is_mt5": mt5_mode,
             "last_price": latest.close,
             "last_candle_at": latest.timestamp,
+            "market_state": quote_state["market_state"] if quote_state else ("unknown" if provider == "BIQUOTE_CFD" else "not_applicable"),
+            "quote_age_seconds": quote_state["quote_age_seconds"] if quote_state else None,
+            "quote_stale": quote_state["quote_stale"] if quote_state else None,
             "last_bid": mt5_quote["bid"] if mt5_quote else None,
             "last_ask": mt5_quote["ask"] if mt5_quote else None,
             "last_tick_at": mt5_quote["tick_at"] if mt5_quote else None,
@@ -257,9 +270,14 @@ _TREND_FRAMES = [
 _MTF_ORDER = ("15m", "30m", "1h", "4h", "1d")
 
 
-def _trend_freshness(candle: Candle, timeframe: str, market: str) -> dict:
+def _trend_freshness(candle: Candle, timeframe: str, market: str, symbol: str) -> dict:
     if timeframe != "30m":
-        return assess_data_age(candle, timeframe, market)
+        provider = provider_for(symbol)
+        quote = get_biquote_market_state(symbol) if provider == "BIQUOTE_CFD" else None
+        return assess_data_age(
+            candle, timeframe, market, provider_id=provider,
+            market_state=quote["market_state"] if quote else None,
+        )
     completed_at = candle.timestamp.astimezone(timezone.utc) + timedelta(minutes=30)
     age = max(0, int((datetime.now(timezone.utc) - completed_at).total_seconds()))
     threshold = 2 * 3600 if market != "crypto" else 45 * 60
@@ -323,7 +341,7 @@ def _trend_result(symbol: str, timeframe: str, label: str) -> dict:
             direction, regime = "bearish", "نزولی"
         else:
             direction, regime = "mixed", "ترکیبی / نامشخص"
-        freshness = _trend_freshness(candles[-1], timeframe, market_for(symbol))
+        freshness = _trend_freshness(candles[-1], timeframe, market_for(symbol), symbol)
         return {
             "timeframe": timeframe, "label": label,
             "direction": direction, "direction_fa": regime,
@@ -381,7 +399,12 @@ def signal(symbol: str, timeframe: str = "1h"):
         data = get_candles(normalized_symbol, timeframe, 300)
         result = analyze(normalized_symbol, timeframe, data)
         demo = data_mode() == "demo"
-        age = assess_data_age(data[-1], timeframe, market_for(normalized_symbol))
+        provider = provider_for(normalized_symbol)
+        quote_state = get_biquote_market_state(normalized_symbol) if provider == "BIQUOTE_CFD" else None
+        age = assess_data_age(
+            data[-1], timeframe, market_for(normalized_symbol), provider_id=provider,
+            market_state=quote_state["market_state"] if quote_state else None,
+        )
 
         # Evaluate the fixed five-frame stack. Missing or stale higher frames are
         # disclosed, but a single unavailable feed must not erase a valid base setup.
@@ -432,7 +455,15 @@ def signal(symbol: str, timeframe: str = "1h"):
             result.timeframe_alignment = "not_applicable"
 
         result.multi_timeframe = mtf_items
-        fresh = age["freshness_status"] == "recent"
+        quote_open_and_fresh = (
+            quote_state is None or (
+                quote_state["market_state"] == "open"
+                and not quote_state["quote_stale"]
+                and quote_state["quote_age_seconds"] <= 300
+            )
+        )
+        market_closed = quote_state is not None and quote_state["market_state"] == "closed"
+        fresh = age["freshness_status"] == "recent" and quote_open_and_fresh and not market_closed
         # Eligibility means an actionable BUY/SELL entry, not merely fresh
         # market data. HOLD must never be marked as ready for entry.
         eligible = (
@@ -446,6 +477,9 @@ def signal(symbol: str, timeframe: str = "1h"):
         result.freshness_status = "demo" if demo else age["freshness_status"]
         result.data_age_seconds = age["data_age_seconds"]
         result.freshness_threshold_seconds = age["freshness_threshold_seconds"]
+        result.market_state = quote_state["market_state"] if quote_state else "not_applicable"
+        result.quote_age_seconds = quote_state["quote_age_seconds"] if quote_state else None
+        result.quote_stale = quote_state["quote_stale"] if quote_state else None
 
         if demo:
             result.action = "hold"
@@ -461,9 +495,16 @@ def signal(symbol: str, timeframe: str = "1h"):
             result.directional_action = None
             result.probability_up_pct = 50
             result.probability_down_pct = 50
-            result.reasons.append(
-                "آخرین کندل از آستانه تازگی این بازار/بازه زمانی قدیمی‌تر است؛ تا دریافت داده تازه سیگنال صادر نمی‌شود."
-            )
+            if market_closed:
+                result.freshness_status = "closed"
+                result.reasons.append("منبع داده بسته‌بودن بازار را تأیید کرده است؛ تا بازگشایی بازار سیگنال ورود صادر نمی‌شود.")
+            elif quote_state and (quote_state["quote_stale"] or quote_state["quote_age_seconds"] > 300):
+                result.freshness_status = "old"
+                result.reasons.append("بازار باز گزارش شده اما مظنه بیش از ۵ دقیقه قدیمی یا stale است؛ سیگنال ورود مسدود شد.")
+            else:
+                result.reasons.append(
+                    "آخرین کندل از آستانه تازگی این بازار/بازه زمانی قدیمی‌تر است؛ تا دریافت داده تازه سیگنال صادر نمی‌شود."
+                )
 
         if not eligible:
             result.stop_loss = None
