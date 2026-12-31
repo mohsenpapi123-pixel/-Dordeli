@@ -297,6 +297,19 @@ private fun OrbitHomeDashboard(
     onAnalyze: () -> Unit, onRefresh: () -> Unit, onTimeframeChange: (String) -> Unit,
     isRefreshing: Boolean
 ) {
+    val dashboardContext = LocalContext.current
+    var monitoredSignals by remember { mutableStateOf(listOf<JSONObject>()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val raw = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
+                .getString("multi_watch_signals", "[]") ?: "[]"
+            monitoredSignals = runCatching {
+                val array = org.json.JSONArray(raw)
+                List(array.length()) { index -> array.optJSONObject(index) ?: JSONObject() }
+            }.getOrDefault(emptyList())
+            delay(15_000)
+        }
+    }
     val closes = candles.mapNotNull { it.optDouble("close").takeIf { v -> v.isFinite() && v > 0.0 } }
     val price = marketData?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 } ?: closes.lastOrNull()
     val barsPerDay = when (timeframe) { "1m" -> 1440; "5m" -> 288; "15m" -> 96; "1h" -> 24; "4h" -> 6; "1d" -> 1; else -> 0 }
@@ -342,6 +355,44 @@ private fun OrbitHomeDashboard(
     val panel = Panel
     val bg = Brush.verticalGradient(listOf(Navy, activeOrbitPalette.backgroundBottom, PanelRaised))
     Column(Modifier.fillMaxWidth().background(bg).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF102A43)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("پایش خودکار بازارها", color = Color(0xFF8BD8FF), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Text("NAS100 • US30 • XAUUSD", color = Color(0xFFB7D3F2), fontSize = 9.sp)
+                }
+                if (monitoredSignals.isEmpty()) {
+                    Text("در حال بررسی ۳ نماد در ۶ تایم‌فریم؛ هنوز سیگنال معتبر و تازه‌ای ثبت نشده است.",
+                        color = Color(0xFFC7D8E9), fontSize = 11.sp)
+                } else {
+                    monitoredSignals.forEach { item ->
+                        val buy = item.optString("action") == "buy"
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF0B1D31)).padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("${item.optString("symbol")} • ${item.optString("timeframe").uppercase()}",
+                                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("ورود: ${item.optString("entry")}  |  SL: ${item.optString("stop_loss")}",
+                                    color = Color(0xFFB7D3F2), fontSize = 10.sp)
+                            }
+                            Text(if (buy) "خرید" else "فروش",
+                                color = if (buy) Color(0xFF42D9B0) else Color(0xFFFF7185),
+                                fontWeight = FontWeight.Black, fontSize = 13.sp)
+                        }
+                    }
+                }
+                Text("پایش پس‌زمینه دوره‌ای است و ممکن است محدودیت باتری اندروید باعث تأخیر اعلان شود.",
+                    color = Color(0xFF8FAAC5), fontSize = 9.sp)
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Surface(
                 color = if (isRefreshing) Color(0xFF18334B) else Color(0xFF123B35),
@@ -1107,8 +1158,14 @@ fun OrbitApp() {
         // have to open the alerts panel to activate background signal checks.
         context.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
             .edit().putString("watched_symbol", selected)
-            .putString("watched_timeframe", chartTimeframe).apply()
+            .putString("watched_timeframe", chartTimeframe)
+            .putBoolean("multi_watch_enabled", true).apply()
         scheduleOrbitPriceAlerts(context.applicationContext)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            context is android.app.Activity) {
+            context.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7301)
+        }
         refreshSignal()
         refreshMarkets()
     }
