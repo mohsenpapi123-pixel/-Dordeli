@@ -626,6 +626,7 @@ fun OrbitApp() {
     var monitoringSignals by remember { mutableStateOf(listOf<JSONObject>()) }
     var monitoringHistory by remember { mutableStateOf(listOf<JSONObject>()) }
     var monitoringStatus by remember { mutableStateOf("starting") }
+    var monitoringSuccessCount by remember { mutableIntStateOf(0) }
     var monitoringLastChecked by remember { mutableLongStateOf(0L) }
     val orbitDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val orbitScope = rememberCoroutineScope()
@@ -1161,6 +1162,7 @@ fun OrbitApp() {
                     (0 until json.length()).mapNotNull { json.optJSONObject(it) }.reversed().take(30)
                 }.getOrDefault(emptyList())
                 monitoringStatus = prefs.getString("multi_watch_status", "starting") ?: "starting"
+                monitoringSuccessCount = prefs.getInt("multi_watch_success_count", 0).coerceIn(0, 18)
                 monitoringLastChecked = prefs.getLong("multi_watch_checked_at", 0L)
                 delay(10_000)
             }
@@ -1439,6 +1441,8 @@ fun OrbitApp() {
                                 }
                                 Text(monitorLabel, color = if (monitoringStatus == "offline") Warning else Mint,
                                     fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Text("پوشش داده تازه: $monitoringSuccessCount از ۱۸ بررسی",
+                                    color = if (monitoringSuccessCount == 18) Mint else Warning, fontSize = 10.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf(
                                         "فرصت فعال" to monitoringSignals.size.toString(),
