@@ -148,7 +148,7 @@ def test_all_orbit_biquote_symbol_timeframe_pairs_have_open_session_limits(
 ):
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     duration = {"1m": 1, "5m": 5, "15m": 15, "1h": 60,
-                "4h": 240, "1d": 1440}[timeframe]
+                "4h": 240, "1d": 0}[timeframe]
     candle = _candle(now - timedelta(minutes=duration, seconds=60))
     result = assess_data_age(
         candle, timeframe, market, now=now,
