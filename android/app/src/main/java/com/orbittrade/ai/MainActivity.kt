@@ -304,47 +304,14 @@ private fun OrbitHomeDashboard(
     isRefreshing: Boolean
 ) {
     val dashboardContext = LocalContext.current
-    val scanLifecycleOwner = LocalLifecycleOwner.current
-    var monitoredSignals by remember { mutableStateOf(listOf<JSONObject>()) }
-    var recentSignalEvents by remember { mutableStateOf(listOf<JSONObject>()) }
-    var pendingSignalNotifications by remember { mutableIntStateOf(0) }
     var monitorStatus by remember { mutableStateOf("starting") }
     var monitorLastChecked by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
         while (true) {
-            val raw = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
-                .getString("multi_watch_signals", "[]") ?: "[]"
-            monitoredSignals = runCatching {
-                val array = org.json.JSONArray(raw)
-                List(array.length()) { index -> array.optJSONObject(index) ?: JSONObject() }
-            }.getOrDefault(emptyList())
-            monitorStatus = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
-                .getString("multi_watch_status", "starting") ?: "starting"
-            monitorLastChecked = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
-                .getLong("multi_watch_checked_at", 0L)
-            val eventRaw = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
-                .getString("multi_watch_event_history", "[]") ?: "[]"
-            recentSignalEvents = runCatching {
-                val array = org.json.JSONArray(eventRaw)
-                (0 until array.length()).mapNotNull { array.optJSONObject(it) }
-                    .sortedByDescending { it.optLong("detected_at", 0L) }.take(5)
-            }.getOrDefault(emptyList())
-            pendingSignalNotifications = runCatching {
-                org.json.JSONArray(dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
-                    .getString("multi_watch_pending_notifications", "[]") ?: "[]").length()
-            }.getOrDefault(0)
-            delay(15_000)
-        }
-    }
-    // While the dashboard is visible, request an expedited scan about every 30 seconds.
-    // WorkManager deduplicates requests while a scan is still running; Android may still
-    // defer execution under battery/network restrictions.
-    LaunchedEffect(scanLifecycleOwner) {
-        while (true) {
-            if (scanLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                requestOrbitImmediateScan(dashboardContext.applicationContext)
-            }
-            delay(30_000)
+            val prefs = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
+            monitorStatus = prefs.getString("multi_watch_status", "starting") ?: "starting"
+            monitorLastChecked = prefs.getLong("multi_watch_checked_at", 0L)
+            delay(60_000)
         }
     }
     val closes = candles.mapNotNull { it.optDouble("close").takeIf { v -> v.isFinite() && v > 0.0 } }
@@ -392,112 +359,82 @@ private fun OrbitHomeDashboard(
     val panel = Panel
     val bg = Brush.verticalGradient(listOf(Navy, activeOrbitPalette.backgroundBottom, PanelRaised))
     Column(Modifier.fillMaxWidth().background(bg).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF102A43)),
-            modifier = Modifier.fillMaxWidth()
+        val checkedAgoMinutes = if (monitorLastChecked > 0L)
+            ((System.currentTimeMillis() - monitorLastChecked).coerceAtLeast(0L) / 60_000L) else null
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF102A43),
+            shape = RoundedCornerShape(12.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("پایش خودکار بازارها", color = Color(0xFF8BD8FF), fontWeight = FontWeight.Black, fontSize = 14.sp)
-                    Text(if (monitorStatus == "ok") "پایش فعال • ۱۸ حالت" else if (monitorStatus == "partial") "پایش ناقص • در تلاش مجدد" else if (monitorStatus == "offline") "اتصال برقرار نیست" else "در انتظار نخستین بررسی", color = if (monitorStatus == "ok") Color(0xFF42D9B0) else Color(0xFFFFC15A), fontSize = 9.sp)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(
+                        if (monitorStatus == "ok") Color(0xFF42D9B0) else Color(0xFFFFC15A)
+                    ))
+                    Text("پایش خودکار", color = Color(0xFF8BD8FF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(
+                        when (monitorStatus) {
+                            "ok" -> "فعال"
+                            "partial" -> "در حال تکمیل"
+                            "offline" -> "قطع اتصال"
+                            else -> "در انتظار"
+                        },
+                        color = if (monitorStatus == "ok") Color(0xFF42D9B0) else Color(0xFFFFC15A),
+                        fontSize = 10.sp
+                    )
                 }
-                if (monitoredSignals.isEmpty()) {
-                    Text(if (monitorStatus == "offline") "ارتباط با سرور برقرار نشد؛ پایش در نوبت بعدی دوباره تلاش می‌کند." else "سه نماد در شش تایم‌فریم بررسی می‌شوند؛ فعلاً سیگنال معتبر و تازه‌ای وجود ندارد.",
-                        color = Color(0xFFC7D8E9), fontSize = 11.sp)
-                } else {
-                    monitoredSignals.forEach { item ->
-                        val buy = item.optString("action") == "buy"
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF0B1D31)).padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("${item.optString("symbol")} • ${item.optString("timeframe").uppercase()}",
-                                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("ورود: ${item.optString("entry")}  |  SL: ${item.optString("stop_loss")}  |  TP1: ${item.optString("take_profit_1")}",
-                                    color = Color(0xFFB7D3F2), fontSize = 10.sp)
-                                val opportunity = item.optString("opportunity_status")
-                                if (opportunity.isNotBlank()) {
-                                    val opportunityLabel = when (opportunity) {
-                                        "entry_ready" -> "قیمت به محدوده ورود رسیده"
-                                        "entry_missed" -> "ورود اولیه ازدست‌رفته؛ منتظر فرصت تازه"
-                                        else -> "در انتظار رسیدن به ورود"
-                                    }
-                                    Text(opportunityLabel,
-                                        color = if (opportunity == "entry_ready") Color(0xFF42D9B0) else Color(0xFFFFC15A),
-                                        fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                }
-                                if (item.optBoolean("stale", false)) {
-                                    Text("آخرین سیگنال معتبر؛ بررسی جدید ناموفق بود", color = Color(0xFFFFC15A), fontSize = 9.sp)
-                                }
-                            }
-                            Text(if (buy) "خرید" else "فروش",
-                                color = if (buy) Color(0xFF42D9B0) else Color(0xFFFF7185),
-                                fontWeight = FontWeight.Black, fontSize = 13.sp)
-                        }
-                    }
-                }
-                if (pendingSignalNotifications > 0) {
-                    Text("$pendingSignalNotifications اعلان سیگنال در انتظار ارسال است؛ مجوز اعلان و اتصال اینترنت را بررسی کنید.",
-                        color = Color(0xFFFFC15A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-                if (recentSignalEvents.isNotEmpty()) {
-                    Text("آخرین سیگنال‌های ثبت‌شده", color = Color(0xFF8BD8FF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    recentSignalEvents.forEach { event ->
-                        val eventBuy = event.optString("action") == "buy"
-                        val detectedAt = event.optLong("detected_at", 0L)
-                        val detectedLabel = if (detectedAt > 0L) {
-                            java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(detectedAt))
-                        } else "زمان نامشخص"
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                                .background(Color(0xFF0B1D31)).padding(horizontal = 9.dp, vertical = 7.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("${event.optString("symbol")} • ${event.optString("timeframe").uppercase()} • ${if (eventBuy) "خرید" else "فروش"}",
-                                    color = if (eventBuy) Color(0xFF42D9B0) else Color(0xFFFF7185), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                                Text("Entry: ${event.optString("entry")} • SL: ${event.optString("stop_loss")} • TP1: ${event.optString("take_profit_1")}",
-                                    color = Color(0xFFB7D3F2), fontSize = 9.sp)
-                            }
-                            Text(detectedLabel, color = Color(0xFF8FAAC5), fontSize = 8.sp)
-                        }
-                    }
-                }
-                val checkedAgoMinutes = if (monitorLastChecked > 0L)
-                    ((System.currentTimeMillis() - monitorLastChecked).coerceAtLeast(0L) / 60_000L) else null
-                Text(if (checkedAgoMinutes != null) "آخرین بررسی موفق: ${checkedAgoMinutes} دقیقه قبل • بررسی پس‌زمینه حداقل هر ۱۵ دقیقه است."
-                    else "پایش پس‌زمینه حداقل هر ۱۵ دقیقه انجام می‌شود؛ محدودیت باتری اندروید ممکن است تأخیر ایجاد کند.",
-                    color = Color(0xFF8FAAC5), fontSize = 9.sp)
+                Text(
+                    checkedAgoMinutes?.let { "آخرین بررسی: ${it} دقیقه قبل" } ?: "بررسی خودکار هر ۵ دقیقه",
+                    color = Color(0xFF9FB5CE), fontSize = 9.sp
+                )
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Surface(
-                color = if (isRefreshing) Color(0xFF18334B) else Color(0xFF123B35),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.clickable(enabled = !isRefreshing, onClick = onRefresh)
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(
+                "◉  ORBIT TRADE AI",
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                color = Color(0xFFF2F7FF), fontSize = 19.sp, fontWeight = FontWeight.Black
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = if (isRefreshing) Color(0xFF18334B) else Color(0xFF123B35),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.clickable(enabled = !isRefreshing, onClick = onRefresh)
                 ) {
-                    if (isRefreshing) CircularProgressIndicator(
-                        color = Color(0xFF8BD8FF), modifier = Modifier.size(15.dp), strokeWidth = 2.dp
-                    ) else Text("↻", color = Color(0xFF8BD8FF), fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text(if (isRefreshing) "در حال دریافت" else "تازه‌سازی", color = Color(0xFFEAF4FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (isRefreshing) CircularProgressIndicator(
+                            color = Color(0xFF8BD8FF), modifier = Modifier.size(14.dp), strokeWidth = 2.dp
+                        ) else Text("↻", color = Color(0xFF8BD8FF), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(if (isRefreshing) "در حال دریافت" else "تازه‌سازی",
+                            color = Color(0xFFEAF4FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("◉  ORBIT TRADE AI", color = Color(0xFFF2F7FF), fontSize = 20.sp, fontWeight = FontWeight.Black)
-                Text("تحلیل هوشمند بازارهای مالی", color = Color(0xFF9BB2CC), fontSize = 11.sp)
-            }
-            Surface(color = Color(0xFF123B35), shape = RoundedCornerShape(24.dp)) {
-                Text(if (demoFeed) "● داده آزمایشی" else if (freshFeed) "● داده تازه" else "● داده قدیمی", color = if (freshFeed) Color(0xFF42D9B0) else Color(0xFFFFC15A), fontSize = 10.sp, modifier = Modifier.padding(9.dp))
+                Surface(
+                    color = if (freshFeed) Color(0xFF123B35) else Color(0xFF3D3020),
+                    shape = RoundedCornerShape(24.dp)
+                ) {
+                    Row(Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(
+                            if (freshFeed) Color(0xFF42D9B0) else Color(0xFFFFC15A)
+                        ))
+                        Text(
+                            if (demoFeed) "داده آزمایشی" else if (freshFeed) "داده زنده" else "داده قدیمی",
+                            color = if (freshFeed) Color(0xFF42D9B0) else Color(0xFFFFC15A),
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = navy), modifier = Modifier.fillMaxWidth()) {
@@ -1243,6 +1180,12 @@ fun OrbitApp() {
             .putString("watched_timeframe", chartTimeframe)
             .putBoolean("multi_watch_enabled", true).apply()
         scheduleOrbitPriceAlerts(context.applicationContext)
+        // While the app is open, check the watched markets every five minutes.
+        // Android WorkManager periodic jobs remain at its 15-minute minimum in background.
+        while (true) {
+            delay(5 * 60_000L)
+            requestOrbitImmediateScan(context.applicationContext)
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
             context is android.app.Activity) {
@@ -1557,10 +1500,29 @@ fun OrbitApp() {
                                             else -> "انتظار • شرایط ورود کامل نیست"
                                         }, color = if (entryAction == "hold") Warning else Mint, fontWeight = FontWeight.Bold)
                                         Text("امتیاز تحلیل: ${detail.optInt("score", 0)} از 100 • تایم‌فریم: ${chartTimeframe.uppercase()}", color = TextMuted, fontSize = 11.sp)
-                                        Text("قیمت مرجع ورود: ${if (detail.isNull("entry")) "—" else detail.optString("entry")}", color = TextMain, fontSize = 12.sp)
-                                        Text("حد ضرر: ${if (detail.isNull("stop_loss")) "تعیین نشده" else detail.optString("stop_loss")} • هدف ۱: ${if (detail.isNull("take_profit_1")) "تعیین نشده" else detail.optString("take_profit_1")}", color = TextMain, fontSize = 11.sp)
-                                        Text("هدف ۲: ${if (detail.isNull("take_profit_2")) "تعیین نشده" else detail.optString("take_profit_2")}", color = TextMain, fontSize = 11.sp)
-                                        Text("هدف ۳: ${if (detail.isNull("take_profit_3")) "تعیین نشده" else detail.optString("take_profit_3")}", color = TextMain, fontSize = 11.sp)
+                                                                        Text("قیمت مرجع ورود: ${if (detail.isNull("entry")) "—" else detail.optString("entry")}", color = TextMain, fontSize = 12.sp)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            listOf("حد ضرر" to "stop_loss", "هدف ۱" to "take_profit_1").forEach { (label, key) ->
+                                                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                                    .background(Color(0xFF102A43)).padding(10.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text(label, color = TextMuted, fontSize = 10.sp)
+                                                    Text(if (detail.isNull(key)) "—" else detail.optString(key),
+                                                        color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            listOf("هدف ۲" to "take_profit_2", "هدف ۳" to "take_profit_3").forEach { (label, key) ->
+                                                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                                    .background(Color(0xFF102A43)).padding(10.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text(label, color = TextMuted, fontSize = 10.sp)
+                                                    Text(if (detail.isNull(key)) "—" else detail.optString(key),
+                                                        color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
                                         Text("مبنای درصدها: برآورد اندیکاتوری و کالیبره‌نشده؛ تضمین احتمال موفقیت نیست.", color = Warning, fontSize = 10.sp)
                                     }
                                 }
@@ -3966,13 +3928,34 @@ fun OrbitApp() {
                                             )
                                         }
                                         Text("${s.optString("symbol", selected)} • ${s.optString("timeframe", chartTimeframe).uppercase()}", color = TextMuted, fontSize = 10.sp)
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            listOf("ورود" to "entry", "حد ضرر" to "stop_loss", "هدف ۱" to "take_profit_1", "هدف ۲" to "take_profit_2", "هدف ۳" to "take_profit_3").forEach { (label, key) ->
-                                                val value = s.optDouble(key, Double.NaN)
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text(label, color = TextMuted, fontSize = 9.sp)
-                                                    Text(if (value.isFinite() && value > 0) "%.5f".format(java.util.Locale.US, value) else "—", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                                }
+                                        val signalSymbol = s.optString("symbol", selected).uppercase()
+                                        val signalDecimals = if (signalSymbol in setOf("EURUSD", "GBPUSD", "USDJPY")) 5 else 2
+                                        @Composable
+                                        fun priceLevel(label: String, key: String) {
+                                            val value = s.optDouble(key, Double.NaN)
+                                            Column(
+                                                Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                                                    .background(Color(0xFF183653)).padding(horizontal = 8.dp, vertical = 9.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Text(label, color = TextMuted, fontSize = 9.sp, maxLines = 1)
+                                                Text(
+                                                    if (value.isFinite() && value > 0)
+                                                        String.format(java.util.Locale.US, "%.${signalDecimals}f", value) else "—",
+                                                    color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                                                )
+                                            }
+                                        }
+                                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                priceLevel("ورود", "entry")
+                                                priceLevel("حد ضرر", "stop_loss")
+                                            }
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                priceLevel("هدف ۱", "take_profit_1")
+                                                priceLevel("هدف ۲", "take_profit_2")
+                                                priceLevel("هدف ۳", "take_profit_3")
                                             }
                                         }
                                         val reasons = s.optJSONArray("reasons")
