@@ -567,6 +567,7 @@ fun OrbitApp() {
     var lockError by remember { mutableStateOf("") }
     var securityPin by remember { mutableStateOf("") }
     var securityPinConfirm by remember { mutableStateOf("") }
+    var disablePinConfirm by remember { mutableStateOf("") }
     var securityMessage by remember { mutableStateOf("") }
     val activity = context as? FragmentActivity
     val biometricExecutor = remember { ContextCompat.getMainExecutor(context) }
@@ -2647,7 +2648,23 @@ fun OrbitApp() {
                                         else { val can = BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS; if (can) { biometricEnabled = true; securityPrefs.edit().putBoolean("biometric_enabled", true).apply(); securityMessage = "ورود با اثر انگشت فعال شد." } else securityMessage = "ابتدا اثر انگشت را در تنظیمات گوشی ثبت کنید." }
                                     })
                                 }
-                                if (pinHash != null) OutlinedButton(onClick = { locked = true; unlockPin = ""; lockError = ""; selectedTab = "signals" }, modifier = Modifier.fillMaxWidth()) { Text("قفل‌کردن برنامه همین حالا") }
+                                if (pinHash != null) {
+                                    Divider(color = BorderBlue)
+                                    Text("غیرفعال‌سازی قفل", color = Warning, fontWeight = FontWeight.Bold)
+                                    Text("برای حذف قفل، رمز فعلی ۶ رقمی را وارد کنید. با این کار ورود با اثر انگشت هم خاموش می‌شود.", color = TextMuted, fontSize = 10.sp)
+                                    OutlinedTextField(value = disablePinConfirm, onValueChange = { disablePinConfirm = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("رمز فعلی برای حذف قفل") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                                    OutlinedButton(onClick = {
+                                        if (disablePinConfirm.length != 6) securityMessage = "برای حذف قفل، رمز فعلی ۶ رقمی را وارد کنید."
+                                        else if (!verifyPin(disablePinConfirm)) { disablePinConfirm = ""; securityMessage = "رمز فعلی اشتباه است؛ قفل حذف نشد." }
+                                        else {
+                                            securityPrefs.edit().remove("pin_hash").remove("pin_salt").putBoolean("biometric_enabled", false).apply()
+                                            pinHash = null; pinSalt = null; biometricEnabled = false; locked = false
+                                            unlockPin = ""; disablePinConfirm = ""; securityPin = ""; securityPinConfirm = ""
+                                            securityMessage = "قفل برنامه با موفقیت غیرفعال شد."
+                                        }
+                                    }, modifier = Modifier.fillMaxWidth()) { Text("تأیید و حذف قفل امنیتی") }
+                                    OutlinedButton(onClick = { locked = true; unlockPin = ""; lockError = ""; selectedTab = "signals" }, modifier = Modifier.fillMaxWidth()) { Text("قفل‌کردن برنامه همین حالا") }
+                                }
                                 if (securityMessage.isNotBlank()) Text(securityMessage, color = if (securityMessage.contains("موفق") || securityMessage.contains("فعال شد")) Mint else Warning, fontSize = 11.sp)
                                 Text("رمز فقط به‌صورت مشتق‌شده و محلی روی دستگاه نگهداری می‌شود؛ هیچ رمزی به سرور ارسال نمی‌شود.", color = TextMuted, fontSize = 10.sp)
                             }
