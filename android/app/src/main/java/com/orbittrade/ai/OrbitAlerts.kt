@@ -64,7 +64,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   val items=readAlerts(applicationContext)
   val watched = prefs(applicationContext).getString("watched_symbol", "")?.uppercase().orEmpty()
   val watchedTimeframe = prefs(applicationContext).getString("watched_timeframe", "1h")?.lowercase()?.takeIf { it in setOf("1m", "5m", "15m", "1h", "4h", "1d") } ?: "1h"
-  if(items.none { it.optBoolean("enabled",true) } && watched.isBlank()) return Result.success()
+  if(items.none { it.optBoolean("enabled",true) } && watched.isBlank() && !prefs(applicationContext).getBoolean("multi_watch_enabled", false)) return Result.success()
   Api.initialize(applicationContext)
   var changed=false
   for(a in items) {
@@ -86,48 +86,49 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    } catch(_:Exception) { }
   }
   if(changed) saveAlerts(applicationContext,items)
-  if(watched.isNotBlank()) {
-   try {
-    val signal=Api.signal(watched,watchedTimeframe)
-    val action=signal.optString("action","hold").lowercase()
-    val entry=signal.optDouble("entry",Double.NaN)
-    val sl=signal.optDouble("stop_loss",Double.NaN)
-    val tp1=signal.optDouble("take_profit_1",Double.NaN)
-    val tp2=signal.optDouble("take_profit_2",Double.NaN)
-    val tp3=signal.optDouble("take_profit_3",Double.NaN)
-    val fingerprint=listOf(action,entry,sl,tp1,tp2,tp3).joinToString("|")
-    val watchKey="${watched}_$watchedTimeframe"
-    val signalPrefs=prefs(applicationContext)
-    val old=signalPrefs.getString("signal_fingerprint_$watchKey","")
-    if(action in listOf("buy","sell") && signal.optBoolean("signal_eligible",false) && fingerprint!=old) {
-     notifyOrbit(applicationContext,"سیگنال جدید $watched", "سیگنال ${action.uppercase()} صادر شد. ورود: $entry • حد ضرر: $sl • TP1: $tp1 • TP2: $tp2 • TP3: $tp3", (watchKey.hashCode() xor 101))
-     signalPrefs.edit().putString("signal_fingerprint_$watchKey",fingerprint)
-      .putBoolean("near_entry_$watchKey",false).putBoolean("near_sl_$watchKey",false)
-      .putBoolean("near_tp1_$watchKey",false).putBoolean("near_tp2_$watchKey",false)
-      .putBoolean("near_tp3_$watchKey",false).apply()
-    } else if(action !in listOf("buy","sell") || !signal.optBoolean("signal_eligible",false)) {
-     // A HOLD/stale/ineligible interval breaks the previous signal lifecycle.
-     // The same BUY/SELL setup must alert again if it becomes valid later.
-     signalPrefs.edit().remove("signal_fingerprint_$watchKey").apply()
-    }
-    val cs=Api.candles(watched,"1m",50)
-    val price=cs.optJSONObject(cs.length()-1)?.optDouble("close",Double.NaN) ?: Double.NaN
-    if(price.isFinite() && price>0 && action in listOf("buy","sell") && fingerprint==signalPrefs.getString("signal_fingerprint_$watchKey","")) {
-     val threshold=price*0.0015
-     fun near(key:String,level:Double,label:String) {
-      if(level.isFinite() && level>0 && kotlin.math.abs(price-level)<=threshold && !signalPrefs.getBoolean("$key$watchKey",false)) {
-       notifyOrbit(applicationContext,"نزدیک‌شدن قیمت $watched","قیمت به محدوده $label نزدیک شد. قیمت فعلی: $price • سطح: $level", watchKey.hashCode() xor key.hashCode())
-       signalPrefs.edit().putBoolean("$key$watchKey",true).apply()
+  // Scan all requested instruments across every supported chart timeframe.
+  val watchSymbols = listOf("NAS100", "US30", "XAUUSD")
+  val watchFrames = listOf("1m", "5m", "15m", "1h", "4h", "1d")
+  val signalPrefs = prefs(applicationContext)
+  val dashboardSignals = JSONArray()
+  for (watchSymbol in watchSymbols) {
+   for (watchFrame in watchFrames) {
+    val watchKey = "${watchSymbol}_$watchFrame"
+    try {
+     val signal = Api.signal(watchSymbol, watchFrame)
+     val action = signal.optString("action", "hold").lowercase()
+     val eligible = signal.optBoolean("signal_eligible", false) &&
+      signal.optBoolean("demo_data", false).not() &&
+      signal.optString("freshness_status") == "recent"
+     val entry = signal.optDouble("entry", Double.NaN)
+     val sl = signal.optDouble("stop_loss", Double.NaN)
+     val tp1 = signal.optDouble("take_profit_1", Double.NaN)
+     val tp2 = signal.optDouble("take_profit_2", Double.NaN)
+     val tp3 = signal.optDouble("take_profit_3", Double.NaN)
+     val fingerprint = listOf(action, entry, sl, tp1, tp2, tp3).joinToString("|")
+     if (action in listOf("buy", "sell") && eligible) {
+      dashboardSignals.put(JSONObject().put("symbol", watchSymbol).put("timeframe", watchFrame)
+       .put("action", action).put("entry", entry).put("stop_loss", sl)
+       .put("take_profit_1", tp1).put("take_profit_2", tp2).put("take_profit_3", tp3)
+       .put("score", signal.optInt("score", 0)).put("checked_at", System.currentTimeMillis()))
+      val old = signalPrefs.getString("signal_fingerprint_$watchKey", "")
+      if (fingerprint != old) {
+       notifyOrbit(applicationContext, "سیگنال جدید $watchSymbol",
+        "${action.uppercase()} • تایم‌فریم $watchFrame • ورود: $entry • حد ضرر: $sl • TP1: $tp1",
+        watchKey.hashCode() xor 101)
+       signalPrefs.edit().putString("signal_fingerprint_$watchKey", fingerprint)
+        .putBoolean("near_entry_$watchKey", false).putBoolean("near_sl_$watchKey", false)
+        .putBoolean("near_tp1_$watchKey", false).putBoolean("near_tp2_$watchKey", false)
+        .putBoolean("near_tp3_$watchKey", false).apply()
       }
+     } else {
+      signalPrefs.edit().remove("signal_fingerprint_$watchKey").apply()
      }
-     near("near_entry_",entry,"ورود")
-     near("near_sl_",sl,"حد ضرر")
-     near("near_tp1_",tp1,"هدف اول")
-     near("near_tp2_",tp2,"هدف دوم")
-     near("near_tp3_",tp3,"هدف سوم")
-    }
-   } catch(_:Exception) { }
+    } catch (_: Exception) { }
+   }
   }
+  signalPrefs.edit().putString("multi_watch_signals", dashboardSignals.toString())
+   .putLong("multi_watch_checked_at", System.currentTimeMillis()).apply()
   return Result.success()
  }
 }
