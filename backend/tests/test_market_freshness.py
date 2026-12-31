@@ -84,3 +84,47 @@ def test_biquote_closed_market_keeps_session_aware_general_thresholds():
     )
     assert result["freshness_threshold_seconds"] == 8 * 60 * 60
     assert result["freshness_status"] == "recent"
+
+
+
+def test_biquote_market_state_reads_provider_status_and_maps_index_symbol(monkeypatch):
+    from app import market_data
+
+    market_data._BIQUOTE_STATUS_CACHE.clear()
+    seen = []
+    def fake_get_json(url):
+        seen.append(url)
+        return {"marketState": "open", "stale": False, "quoteAgeSeconds": 12.2}
+    monkeypatch.setattr(market_data, "_get_json", fake_get_json)
+    result = market_data.get_biquote_market_state("NAS100")
+    assert result["market_state"] == "open"
+    assert result["quote_stale"] is False
+    assert result["quote_age_seconds"] == 13
+    assert result["provider_symbol"] == "USTEC"
+    assert seen == ["https://biquote.io/api/USTEC"]
+
+
+def test_biquote_market_state_distinguishes_closed_market(monkeypatch):
+    from app import market_data
+
+    market_data._BIQUOTE_STATUS_CACHE.clear()
+    monkeypatch.setattr(
+        market_data, "_get_json",
+        lambda url: {"marketState": "closed", "stale": True, "quoteAgeSeconds": 7200},
+    )
+    result = market_data.get_biquote_market_state("XAUUSD")
+    assert result["market_state"] == "closed"
+    assert result["quote_stale"] is True
+    assert result["quote_age_seconds"] == 7200
+
+
+def test_biquote_market_state_fails_closed_on_unknown_provider_payload(monkeypatch):
+    from app import market_data
+
+    market_data._BIQUOTE_STATUS_CACHE.clear()
+    monkeypatch.setattr(
+        market_data, "_get_json",
+        lambda url: {"marketState": "unknown", "stale": False, "quoteAgeSeconds": 1},
+    )
+    with pytest.raises(market_data.MarketDataUnavailable, match="unverified"):
+        market_data.get_biquote_market_state("US30")
