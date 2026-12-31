@@ -419,6 +419,18 @@ private fun OrbitHomeDashboard(
                                     drawRect(candleColor,topLeft=Offset(x-slot*.27f,top),size=Size(slot*.54f,maxOf(bottom-top,2.dp.toPx())))
                                 }
                             }
+                            price?.let { livePrice ->
+                                val liveY = size.height-((livePrice-mn)/range).toFloat()*size.height*.84f-size.height*.08f
+                                drawLine(Color(0xFFFFD166),Offset(0f,liveY),Offset(size.width,liveY),2.dp.toPx(),
+                                    pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f,5f)))
+                                drawCircle(Color(0xFFFFD166),4.dp.toPx(),Offset(size.width-2.dp.toPx(),liveY))
+                                val livePaint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                    color=android.graphics.Color.rgb(255,209,102); textSize=24f
+                                    textAlign=android.graphics.Paint.Align.RIGHT
+                                    typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD)
+                                }
+                                drawContext.canvas.nativeCanvas.drawText("LIVE",size.width-7.dp.toPx(),(liveY-6.dp.toPx()).coerceIn(18f,size.height-4f),livePaint)
+                            }
                         }
                     }
                     Column(Modifier.width(68.dp).fillMaxHeight(), verticalArrangement=Arrangement.SpaceBetween, horizontalAlignment=Alignment.End) {
@@ -1476,6 +1488,8 @@ fun OrbitApp() {
                                                 structureMarkers = detailChartStructure.structureMarkers,
                                                 fibonacciLevels = detailChartStructure.fibonacciLevels,
                                                 onChartTap = { chartFullscreen = true }
+                                            currentPrice = marketDataInfo?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+                                                currentPrice = marketDataInfo?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
                                             )
                                             OutlinedButton(onClick = { chartFullscreen = true }, modifier = Modifier.fillMaxWidth()) {
                                                 Text("بازکردن نمودار بزرگ و بررسی دقیق قیمت‌ها")
@@ -3329,7 +3343,8 @@ fun OrbitApp() {
                                     supportLevel = liveChartStructure.support,
                                     resistanceLevel = liveChartStructure.resistance,
                                     structureMarkers = liveChartStructure.structureMarkers,
-                                                fibonacciLevels = liveChartStructure.fibonacciLevels
+                                     fibonacciLevels = liveChartStructure.fibonacciLevels,
+                                     currentPrice = marketDataInfo?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
                                 )
                                 MultiTimeframeAlignmentPanel(if (trendLoadedSymbol == selected) trendData else null)
                                 signal?.let { analysis ->
@@ -4001,7 +4016,8 @@ fun OrbitApp() {
                                 resistanceLevel = if (showChartSupportResistance) fullStructure.resistance else null,
                                 structureMarkers = if (showChartStructure) fullStructure.structureMarkers else emptyList(),
                                 fibonacciLevels = if (showChartFibonacci) fullStructure.fibonacciLevels else emptyList(),
-                                chartHeight = 570.dp
+                                 currentPrice = marketDataInfo?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 },
+                                 chartHeight = 570.dp
                             )
                             Text("روی کندل بزن تا OHLC را ببینی؛ با دو انگشت زوم کن و با کشیدن نمودار جابه‌جا شو.", color = TextMuted, fontSize = 10.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -4949,6 +4965,7 @@ private fun CandleChart(
     fibonacciLevels: List<ChartFibLevel> = emptyList(),
     onAddTrendPoint: (Int, Double) -> Unit = { _, _ -> },
     onChartTap: (() -> Unit)? = null,
+    currentPrice: Double? = null,
     chartHeight: androidx.compose.ui.unit.Dp = 330.dp
 ) {
     val lows = candles.map { it.optDouble("low") }
@@ -5149,6 +5166,21 @@ private fun CandleChart(
             val height = maxOf(2.5f, kotlin.math.abs(y(open) - y(close)))
             drawRect(candleColor, Offset(x - bodyWidth / 2f, top),
                 Size(bodyWidth, height))
+        }
+        val livePrice = currentPrice?.takeIf { it.isFinite() && it > 0.0 }
+            ?: candles.lastOrNull()?.optDouble("close", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+        livePrice?.let { price ->
+            val lineY = y(price)
+            drawLine(Color(0xFFFFD166).copy(alpha = 0.95f), Offset(0f,lineY), Offset(plotWidth,lineY),
+                strokeWidth = 2f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f,6f)))
+            drawCircle(Color(0xFFFFD166),4.5f,Offset(plotWidth,lineY))
+            val tagPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color=android.graphics.Color.rgb(255,209,102); textSize=22f
+                textAlign=android.graphics.Paint.Align.LEFT
+                typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD)
+            }
+            val priceText=String.format(java.util.Locale.US,"%.5f",price).trimEnd('0').trimEnd('.')
+            drawContext.canvas.nativeCanvas.drawText(priceText,plotWidth+5f,lineY.coerceIn(18f,size.height-4f),tagPaint)
         }
         levels.forEach { level ->
             val lineY = y(level)
