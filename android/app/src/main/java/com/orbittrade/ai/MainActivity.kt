@@ -357,7 +357,12 @@ private fun OrbitHomeDashboard(
                         color = if (dailyChange == null) Color.LightGray else if (positive) Color(0xFF2EE68B) else Color(0xFFFF687A), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("تایم‌فریم ${timeframe.uppercase()}", color = Color(0xFFB7D3F2), fontSize = 10.sp)
                 }
-                Box(Modifier.weight(0.95f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF172A42), Color(0xFF244765), Color(0xFF101D32)))), contentAlignment = Alignment.Center) {\n                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {\n                        Text(when (symbol.uppercase()) { "XAUUSD" -> "Au"; "NAS100" -> "NDX"; "US30" -> "DJI"; "UKOIL", "USOIL" -> "OIL"; "EURUSD", "GBPUSD", "USDJPY" -> "FX"; "BTCUSDT" -> "₿"; "ETHUSDT" -> "Ξ"; else -> symbol.take(5) }, color = Color(0xFF8BD8FF), fontSize = 34.sp, fontWeight = FontWeight.Black)\n                        Text(symbol.uppercase(), color = Color(0xFFD8E8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)\n                    }\n                }
+                Box(Modifier.weight(0.95f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF172A42), Color(0xFF244765), Color(0xFF101D32)))), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Text(when (symbol.uppercase()) { "XAUUSD" -> "Au"; "NAS100" -> "NDX"; "US30" -> "DJI"; "UKOIL", "USOIL" -> "OIL"; "EURUSD", "GBPUSD", "USDJPY" -> "FX"; "BTCUSDT" -> "₿"; "ETHUSDT" -> "Ξ"; else -> symbol.take(5) }, color = Color(0xFF8BD8FF), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                        Text(symbol.uppercase(), color = Color(0xFFD8E8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
