@@ -105,8 +105,23 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    if (sent) {
     val watchKey = event.optString("watch_key")
     val fingerprint = event.optString("fingerprint")
+    val eventId = event.optString("event_id")
     if (watchKey.isNotBlank() && fingerprint.isNotBlank()) {
      pendingPrefs.edit().putString("signal_fingerprint_$watchKey", fingerprint).apply()
+    }
+    if (eventId.isNotBlank()) {
+     val history = runCatching {
+      JSONArray(pendingPrefs.getString("multi_watch_event_history", "[]") ?: "[]")
+     }.getOrElse { JSONArray() }
+     for (historyIndex in 0 until history.length()) {
+      val saved = history.optJSONObject(historyIndex) ?: continue
+      if (saved.optString("event_id") == eventId) {
+       saved.put("notification_delivered", true)
+        .put("notification_delivered_at", System.currentTimeMillis())
+       break
+      }
+     }
+     pendingPrefs.edit().putString("multi_watch_event_history", history.toString()).apply()
     }
    } else stillPending.put(event)
   }
