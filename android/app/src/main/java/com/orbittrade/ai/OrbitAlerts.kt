@@ -357,6 +357,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   val allSignalScansFailed = successfulScans == 0
   if (allSignalScansFailed) {
    signalPrefs.edit().putLong("multi_watch_attempt_at", System.currentTimeMillis())
+    .putInt("multi_watch_success_count", 0)
     .putString("multi_watch_status", "offline").apply()
   }
   // Evaluate active signal levels against the latest one-minute candle.
