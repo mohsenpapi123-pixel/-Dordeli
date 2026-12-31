@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.Constraints
 import androidx.work.NetworkType
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -68,15 +69,19 @@ private fun notifyOrbit(c: Context,title:String,body:String,id:Int): Boolean {
  NotificationManagerCompat.from(c).notify(id,builder.build())
  return true
 }
+fun requestOrbitImmediateScan(c:Context) {
+ val constraints=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+ val immediate=OneTimeWorkRequestBuilder<OrbitPriceAlertWorker>()
+  .setConstraints(constraints)
+  .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+  .setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS)
+  .addTag("orbit-price-alerts").addTag("orbit-price-alerts-immediate").build()
+ WorkManager.getInstance(c).enqueueUniqueWork("orbit-price-alerts-immediate",ExistingWorkPolicy.KEEP,immediate)
+}
 fun scheduleOrbitPriceAlerts(c:Context) {
  val manager=WorkManager.getInstance(c)
+ requestOrbitImmediateScan(c)
  val constraints=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
- // Run one scan immediately on app start / alert setup; periodic work remains the
- // battery-friendly fallback when the app is closed.
- val immediate=OneTimeWorkRequestBuilder<OrbitPriceAlertWorker>()
-  .setConstraints(constraints).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS)
-  .addTag("orbit-price-alerts").addTag("orbit-price-alerts-immediate").build()
- manager.enqueueUniqueWork("orbit-price-alerts-immediate",ExistingWorkPolicy.KEEP,immediate)
  val req=PeriodicWorkRequestBuilder<OrbitPriceAlertWorker>(15,TimeUnit.MINUTES)
   .setConstraints(constraints).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS)
   .addTag("orbit-price-alerts").build()
@@ -211,7 +216,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
            }
            signalPrefs.edit().putString("multi_watch_pending_notifications", remaining.toString())
             .putString("signal_fingerprint_$watchKey", fingerprint)
-            .putBoolean("near_entry_$watchKey", false).putBoolean("near_sl_$watchKey", false)
+            .putBoolean("near_entry_$watchKey", false).putBoolean("entry_touched_$watchKey", false).putBoolean("near_sl_$watchKey", false)
             .putBoolean("near_tp1_$watchKey", false).putBoolean("near_tp2_$watchKey", false)
             .putBoolean("near_tp3_$watchKey", false).apply()
           }
@@ -277,16 +282,32 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    val tp3 = item.optDouble("take_profit_3", Double.NaN)
    if (action !in listOf("buy", "sell") || !entry.isFinite() || !sl.isFinite() ||
        !tp1.isFinite() || entry <= 0 || sl <= 0 || tp1 <= 0) continue
-   val candle = latestPriceCandles[symbol] ?: runCatching {
+   val priceCandles = latestPriceCandles[symbol] ?: runCatching {
     val candles = Api.candles(symbol, "1m", 50)
-    candles.optJSONObject(candles.length() - 1)
+    val recent = (maxOf(0, candles.length() - 15) until candles.length())
+     .mapNotNull { candles.optJSONObject(it) }
+    if (recent.isEmpty()) null else JSONObject()
+     .put("close", recent.last().optDouble("close", Double.NaN))
+     .put("high", recent.maxOf { it.optDouble("high", Double.NaN) })
+     .put("low", recent.minOf { it.optDouble("low", Double.NaN) })
+     .put("bars_checked", recent.size)
    }.getOrNull()?.also { latestPriceCandles[symbol] = it } ?: continue
-   val price = candle.optDouble("close", Double.NaN)
-   val high = candle.optDouble("high", price)
-   val low = candle.optDouble("low", price)
+   val price = priceCandles.optDouble("close", Double.NaN)
+   val high = priceCandles.optDouble("high", price)
+   val low = priceCandles.optDouble("low", price)
    if (!price.isFinite() || price <= 0 || !high.isFinite() || !low.isFinite()) continue
    val buy = action == "buy"
+   // Use the last 15 one-minute bars so a brief touch is less likely to be
+   // missed between background executions.
+   val entryTouched = low <= entry && high >= entry
    val nearEntry = kotlin.math.abs(price - entry) <= entry * 0.001
+   val opportunityStatus = when {
+    entryTouched || nearEntry -> "entry_ready"
+    buy && price > entry * 1.001 -> "entry_missed"
+    !buy && price < entry * 0.999 -> "entry_missed"
+    else -> "waiting_for_entry"
+   }
+   item.put("opportunity_status", opportunityStatus)
    val nearSl = kotlin.math.abs(price - sl) <= sl * 0.001
    val nearTp1 = kotlin.math.abs(price - tp1) <= tp1 * 0.001
    val nearTp2 = tp2.isFinite() && tp2 > 0 && kotlin.math.abs(price - tp2) <= tp2 * 0.001
@@ -299,7 +320,8 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
      }
     }
    }
-   if (nearEntry) alertOnce("near_entry", "قیمت به ورود نزدیک شد • $symbol", "قیمت فعلی: $price • Entry: $entry • ${action.uppercase()} • ${item.optString("timeframe")}")
+   if (entryTouched) alertOnce("entry_touched", "قیمت به محدوده ورود رسید • $symbol", "${action.uppercase()} • ${item.optString("timeframe")} • Entry: $entry • قیمت فعلی: $price")
+   else if (nearEntry) alertOnce("near_entry", "قیمت به ورود نزدیک شد • $symbol", "قیمت فعلی: $price • Entry: $entry • ${action.uppercase()} • ${item.optString("timeframe")}")
    if (nearSl) alertOnce("near_sl", "هشدار نزدیک‌شدن به حد ضرر • $symbol", "قیمت فعلی: $price • SL: $sl")
    if (nearTp1) alertOnce("near_tp1", "قیمت به هدف اول نزدیک شد • $symbol", "قیمت فعلی: $price • TP1: $tp1")
    if (nearTp2) alertOnce("near_tp2", "قیمت به هدف دوم نزدیک شد • $symbol", "قیمت فعلی: $price • TP2: $tp2")
