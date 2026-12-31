@@ -47,3 +47,40 @@ def test_market_data_age_rejects_unknown_timeframe():
     now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
     with pytest.raises(ValueError, match="Unsupported timeframe"):
         assess_data_age(_candle(now), "3m", "crypto")
+
+
+
+def test_biquote_open_market_uses_tight_intraday_freshness_thresholds():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    candle = _candle(now - timedelta(minutes=8))
+    result = assess_data_age(
+        candle, "5m", "indices", now=now,
+        provider_id="BIQUOTE_CFD", market_state="open",
+    )
+    # The candle closed 3 minutes ago; open-session limit is 7 minutes.
+    assert result["data_age_seconds"] == 3 * 60
+    assert result["freshness_threshold_seconds"] == 7 * 60
+    assert result["freshness_status"] == "recent"
+
+
+def test_biquote_open_one_minute_data_expires_after_two_minutes():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    candle = _candle(now - timedelta(minutes=4))
+    result = assess_data_age(
+        candle, "1m", "indices", now=now,
+        provider_id="BIQUOTE_CFD", market_state="open",
+    )
+    assert result["data_age_seconds"] == 3 * 60
+    assert result["freshness_threshold_seconds"] == 120
+    assert result["freshness_status"] == "old"
+
+
+def test_biquote_closed_market_keeps_session_aware_general_thresholds():
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    candle = _candle(now - timedelta(hours=5))
+    result = assess_data_age(
+        candle, "1h", "indices", now=now,
+        provider_id="BIQUOTE_CFD", market_state="closed",
+    )
+    assert result["freshness_threshold_seconds"] == 8 * 60 * 60
+    assert result["freshness_status"] == "recent"
