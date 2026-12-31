@@ -301,34 +301,8 @@ private fun OrbitHomeDashboard(
     symbol: String, timeframe: String, candles: List<JSONObject>,
     marketData: JSONObject?, signal: JSONObject?, dataStatus: String,
     onAnalyze: () -> Unit, onRefresh: () -> Unit, onTimeframeChange: (String) -> Unit,
-    isRefreshing: Boolean
+    onOpenMonitoring: () -> Unit, isRefreshing: Boolean
 ) {
-    val dashboardContext = LocalContext.current
-    val scanLifecycleOwner = LocalLifecycleOwner.current
-    var monitoredSignalCount by remember { mutableIntStateOf(0) }
-    var monitorStatus by remember { mutableStateOf("starting") }
-    var monitorLastChecked by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            val prefs = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
-            val raw = prefs.getString("multi_watch_signals", "[]") ?: "[]"
-            monitoredSignalCount = runCatching { org.json.JSONArray(raw).length() }.getOrDefault(0)
-            monitorStatus = prefs.getString("multi_watch_status", "starting") ?: "starting"
-            monitorLastChecked = prefs.getLong("multi_watch_checked_at", 0L)
-            delay(15_000)
-        }
-    }
-    // While the dashboard is visible, request an expedited scan about every 30 seconds.
-    // WorkManager deduplicates requests while a scan is still running; Android may still
-    // defer execution under battery/network restrictions.
-    LaunchedEffect(scanLifecycleOwner) {
-        while (true) {
-            if (scanLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                requestOrbitImmediateScan(dashboardContext.applicationContext)
-            }
-            delay(30_000)
-        }
-    }
     val closes = candles.mapNotNull { it.optDouble("close").takeIf { v -> v.isFinite() && v > 0.0 } }
     val price = marketData?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 } ?: closes.lastOrNull()
     val barsPerDay = when (timeframe) { "1m" -> 1440; "5m" -> 288; "15m" -> 96; "1h" -> 24; "4h" -> 6; "1d" -> 1; else -> 0 }
@@ -658,6 +632,10 @@ fun OrbitApp() {
     var connectionStatus by remember { mutableStateOf("نشانی سرور را بررسی کنید.") }
     var selected by remember { mutableStateOf("XAUUSD") }
     var selectedTab by remember { mutableStateOf("signals") }
+    var monitoringSignals by remember { mutableStateOf(listOf<JSONObject>()) }
+    var monitoringHistory by remember { mutableStateOf(listOf<JSONObject>()) }
+    var monitoringStatus by remember { mutableStateOf("starting") }
+    var monitoringLastChecked by remember { mutableLongStateOf(0L) }
     val orbitDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val orbitScope = rememberCoroutineScope()
     var signal by remember { mutableStateOf<JSONObject?>(null) }
@@ -715,6 +693,7 @@ fun OrbitApp() {
     var accountBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
+    val activityLifecycleOwner = LocalLifecycleOwner.current
 
     val defaultWatchlistSymbols = listOf("UKOIL", "XAUUSD", "NAS100", "US30", "EURUSD", "BTCUSDT")
     val watchlistDisplayNames = mapOf(
@@ -1168,6 +1147,35 @@ fun OrbitApp() {
         refreshMarkets()
     }
 
+    // Foreground scans continue independently of the selected page.
+    LaunchedEffect(activityLifecycleOwner) {
+        while (true) {
+            if (activityLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                requestOrbitImmediateScan(context.applicationContext)
+            }
+            delay(30_000)
+        }
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == "monitoring") {
+            while (true) {
+                val prefs = context.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
+                monitoringSignals = runCatching {
+                    val json = org.json.JSONArray(prefs.getString("multi_watch_signals", "[]") ?: "[]")
+                    (0 until json.length()).mapNotNull { json.optJSONObject(it) }
+                }.getOrDefault(emptyList())
+                monitoringHistory = runCatching {
+                    val json = org.json.JSONArray(prefs.getString("multi_watch_event_history", "[]") ?: "[]")
+                    (0 until json.length()).mapNotNull { json.optJSONObject(it) }.reversed().take(30)
+                }.getOrDefault(emptyList())
+                monitoringStatus = prefs.getString("multi_watch_status", "starting") ?: "starting"
+                monitoringLastChecked = prefs.getLong("multi_watch_checked_at", 0L)
+                delay(10_000)
+            }
+        }
+    }
+
     // Re-read persisted symbols whenever the watchlist page is opened.
     // This also recovers entries if the activity was recreated after adding them.
     LaunchedEffect(selectedTab) {
@@ -1242,6 +1250,7 @@ fun OrbitApp() {
     val pageTitle = when (selectedTab) {
         "signals" -> "خانه و تحلیل بازار"
         "analysis_detail" -> "تحلیل نماد $selected"
+        "monitoring" -> "پایش خودکار بازارها"
         "markets" -> "بازارهای جهانی"
         "watchlist" -> "واچ‌لیست قیمت زنده"
         "technical" -> "تحلیل تکنیکال"
@@ -1255,6 +1264,7 @@ fun OrbitApp() {
     val pageSubtitle = when (selectedTab) {
         "signals" -> "تحلیل هوشمند • طلا • نزدک • داوجونز"
         "analysis_detail" -> "تحلیل زنده • امتیاز • سیگنال • دلایل"
+        "monitoring" -> "اسکن پیوسته • فرصت‌های فعال • تاریخچه • هشدارهای قیمت"
         "markets" -> "فهرست نمادها و دسته‌بندی بازارها"
         "technical" -> "نمودار حرفه‌ای • اندیکاتورها • ابزارهای ترسیم"
         "reports" -> "عملکرد، آمار و آزمون تاریخی"
@@ -1292,6 +1302,7 @@ fun OrbitApp() {
                         Text("منوی اصلی", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         val drawerItems = listOf(
                             Triple("signals", "خانه و تحلیل", "⌂"),
+                            Triple("monitoring", "پایش خودکار", "◉"),
                             Triple("markets", "بازارهای جهانی", "◫"),
                             Triple("watchlist", "واچ‌لیست من", "★"),
                             Triple("technical", "تحلیل تکنیکال", "⌁"),
@@ -1412,6 +1423,103 @@ fun OrbitApp() {
                                     Text("وضعیت سامانه", color = TextMuted, fontSize = 10.sp)
                                     Text(status, color = if (error == null) AccentCyan else Warning,
                                         fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (selectedTab == "monitoring") {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised),
+                            shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("پایش خودکار ORBIT", color = AccentCyan, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text("سه بازار اصلی • شش تایم‌فریم • اسکن خودکار", color = TextMuted, fontSize = 10.sp)
+                                    }
+                                    Text("◉", color = Mint, fontSize = 28.sp)
+                                }
+                                val monitorLabel = when (monitoringStatus) {
+                                    "ok" -> "پایش فعال و داده‌های تازه"
+                                    "partial" -> "پایش فعال؛ بخشی از نمادها پاسخ نداده‌اند"
+                                    "offline" -> "اتصال برقرار نیست؛ تلاش مجدد خودکار"
+                                    else -> "در انتظار نخستین نتیجه اسکن"
+                                }
+                                Text(monitorLabel, color = if (monitoringStatus == "offline") Warning else Mint,
+                                    fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        "فرصت فعال" to monitoringSignals.size.toString(),
+                                        "تاریخچه" to monitoringHistory.size.toString(),
+                                        "آخرین بررسی" to if (monitoringLastChecked > 0L) java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(monitoringLastChecked)) else "—"
+                                    ).forEach { (label, value) ->
+                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF102541)).padding(10.dp)) {
+                                            Text(label, color = TextMuted, fontSize = 9.sp)
+                                            Text(value, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                                Text("پایش در پس‌زمینه نیز با زمان‌بندی اندروید ادامه می‌یابد؛ ممکن است محدودیت باتری یا اینترنت باعث تأخیر شود.",
+                                    color = TextMuted, fontSize = 9.sp, lineHeight = 14.sp)
+                                OutlinedButton(onClick = { requestOrbitImmediateScan(context.applicationContext) },
+                                    modifier = Modifier.fillMaxWidth()) { Text("درخواست اسکن فوری") }
+                            }
+                        }
+                    }
+                    item { OrbitPriceAlertsPanel(currentSymbol = selected, currentTimeframe = chartTimeframe) }
+                    item {
+                        Text("سیگنال‌های فعال", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    if (monitoringSignals.isEmpty()) {
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                                Text("در حال حاضر سیگنال فعال معتبری ثبت نشده است. پایش ادامه دارد و با شناسایی فرصت معتبر، اعلان ارسال می‌شود.",
+                                    Modifier.padding(15.dp), color = TextMuted, fontSize = 11.sp, lineHeight = 17.sp)
+                            }
+                        }
+                    } else {
+                        monitoringSignals.forEach { monitored ->
+                            item {
+                                val isBuy = monitored.optString("action").equals("buy", true)
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(monitored.optString("symbol") + " • " + monitored.optString("timeframe").uppercase(),
+                                                color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Text(if (isBuy) "BUY • خرید" else "SELL • فروش",
+                                                color = if (isBuy) Mint else Color(0xFFFF7185), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Entry: " + monitored.optString("entry", "—"), color = TextMuted, fontSize = 10.sp)
+                                            Text("SL: " + monitored.optString("stop_loss", "—"), color = Warning, fontSize = 10.sp)
+                                            Text("TP1: " + monitored.optString("take_profit_1", "—"), color = Mint, fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { Text("تاریخچهٔ اعلان‌ها", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+                    if (monitoringHistory.isEmpty()) {
+                        item { Text("هنوز رویدادی در تاریخچه ثبت نشده است.", color = TextMuted, fontSize = 10.sp) }
+                    } else {
+                        monitoringHistory.forEach { event ->
+                            item {
+                                val eventBuy = event.optString("action").equals("buy", true)
+                                val stamp = event.optLong("detected_at", 0L)
+                                val whenText = if (stamp > 0L) java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(stamp)) else "—"
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(11.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(event.optString("symbol") + " • " + event.optString("timeframe").uppercase() +
+                                            " • " + if (eventBuy) "خرید" else "فروش",
+                                            color = if (eventBuy) Mint else Color(0xFFFF7185), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("Entry " + event.optString("entry", "—") + " • TP1 " + event.optString("take_profit_1", "—"),
+                                            color = TextMuted, fontSize = 9.sp)
+                                    }
+                                    Text(whenText, color = TextMuted, fontSize = 8.sp)
                                 }
                             }
                         }
@@ -1646,6 +1754,7 @@ fun OrbitApp() {
                             symbol = selected, timeframe = chartTimeframe, candles = chartCandles,
                             marketData = marketDataInfo, signal = signal, dataStatus = status,
                             onAnalyze = { selectedTab = "analysis_detail"; if (signal == null) refreshSignal() },
+                            onOpenMonitoring = { selectedTab = "monitoring" },
                             onRefresh = { if (!signalBusy) refreshSignal() },
                             onTimeframeChange = { tf -> if (chartTimeframe != tf) chartTimeframe = tf },
                             isRefreshing = signalBusy
@@ -2644,7 +2753,6 @@ fun OrbitApp() {
                             }
                         }
                     }
-                    item { OrbitPriceAlertsPanel(currentSymbol = selected, currentTimeframe = chartTimeframe) }
                     item {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -2660,6 +2768,7 @@ fun OrbitApp() {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OrbitMenuTile("◉", "پایش خودکار", "سیگنال‌ها و هشدارهای زنده", Modifier.weight(1f)) { selectedTab = "monitoring" }
                                 OrbitMenuTile("▤", "گزارش‌ها", "آمار و آزمون تاریخی", Modifier.weight(1f)) { selectedTab = "reports" }
                                 OrbitMenuTile("🔒", "قفل امنیتی", "رمز ۶ رقمی و اثر انگشت", Modifier.weight(1f)) { selectedTab = "security" }
                             }
@@ -4186,7 +4295,7 @@ fun OrbitApp() {
                     "technical" to ("تکنیکال" to "⌁"),
                     "more" to ("بیشتر" to "⋯")
                 )
-                val activeDestination = if (selectedTab in setOf("accounts", "settings", "security", "correlation", "golden_hours", "sentiment")) "more" else selectedTab
+                val activeDestination = if (selectedTab in setOf("accounts", "settings", "security", "correlation", "golden_hours", "sentiment", "monitoring")) "more" else selectedTab
                 destinations.forEach { (key, labelAndIcon) ->
                     NavigationBarItem(
                         selected = activeDestination == key,
