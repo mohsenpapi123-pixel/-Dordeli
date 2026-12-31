@@ -172,6 +172,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   // Notifications are edge-triggered and reset only when a genuinely new signal fingerprint arrives.
   val completedSignals = runCatching { JSONArray(signalPrefs.getString("multi_watch_history", "[]") ?: "[]") }
    .getOrElse { JSONArray() }
+  val latestPriceCandles = mutableMapOf<String, JSONObject>()
   for ((watchKey, item) in signalMap.toMap()) {
    if (item.optBoolean("stale", false)) continue
    val symbol = item.optString("symbol")
@@ -183,10 +184,10 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    val tp3 = item.optDouble("take_profit_3", Double.NaN)
    if (action !in listOf("buy", "sell") || !entry.isFinite() || !sl.isFinite() ||
        !tp1.isFinite() || entry <= 0 || sl <= 0 || tp1 <= 0) continue
-   val candle = runCatching {
+   val candle = latestPriceCandles[symbol] ?: runCatching {
     val candles = Api.candles(symbol, "1m", 2)
     candles.optJSONObject(candles.length() - 1)
-   }.getOrNull() ?: continue
+   }.getOrNull()?.also { latestPriceCandles[symbol] = it } ?: continue
    val price = candle.optDouble("close", Double.NaN)
    val high = candle.optDouble("high", price)
    val low = candle.optDouble("low", price)
@@ -212,17 +213,23 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    if (nearTp3) alertOnce("near_tp3", "قیمت به هدف سوم نزدیک شد • $symbol", "قیمت فعلی: $price • TP3: $tp3")
    val slHit = if (buy) low <= sl else high >= sl
    val tp1Hit = if (buy) high >= tp1 else low <= tp1
+   val tp2Hit = tp2.isFinite() && tp2 > 0 && if (buy) high >= tp2 else low <= tp2
+   val tp3Hit = tp3.isFinite() && tp3 > 0 && if (buy) high >= tp3 else low <= tp3
+   val anyTargetHit = tp1Hit || tp2Hit || tp3Hit
+   if (tp1Hit) alertOnce("hit_tp1", "هدف اول محقق شد • $symbol", "قیمت: $price • TP1: $tp1")
+   if (tp2Hit) alertOnce("hit_tp2", "هدف دوم محقق شد • $symbol", "قیمت: $price • TP2: $tp2")
+   if (tp3Hit) alertOnce("hit_tp3", "هدف سوم محقق شد • $symbol", "قیمت: $price • TP3: $tp3")
    val terminal = when {
-    slHit && tp1Hit -> "ambiguous" // Both levels were inside the same 1m candle; do not guess which came first.
+    slHit && anyTargetHit -> "ambiguous" // Both stop and a target were inside the same 1m candle; do not guess order.
     slHit -> "stop_loss"
-    tp1Hit -> "take_profit_1"
+    tp3Hit -> "take_profit_3"
     else -> ""
    }
    if (terminal.isNotEmpty()) {
     val title = when (terminal) {
      "stop_loss" -> "حد ضرر فعال شد • $symbol"
-     "take_profit_1" -> "هدف اول محقق شد • $symbol"
-     else -> "برخورد مبهم SL و TP1 • $symbol"
+     "take_profit_3" -> "هدف سوم محقق شد؛ سیگنال تکمیل شد • $symbol"
+     else -> "برخورد مبهم SL و اهداف • $symbol"
     }
     notifyOrbit(applicationContext, title, "سیگنال ${action.uppercase()} • ${item.optString("timeframe")} • بازه کندل یک‌دقیقه‌ای: $low تا $high", (watchKey.hashCode() xor terminal.hashCode()))
     item.put("status", terminal).put("closed_at", System.currentTimeMillis()).put("last_price", price)
