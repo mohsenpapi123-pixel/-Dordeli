@@ -1556,7 +1556,7 @@ fun OrbitApp() {
                                         Text(if (direction == "buy") "BUY • جهت غالب صعودی" else if (direction == "sell") "SELL • جهت غالب نزولی" else "جهت غالب نامشخص",
                                             color = if (direction == "buy") Mint else Color(0xFFFF8290), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                                         Text("صعود: $upPct٪                         نزول: $downPct٪", color = TextMain, fontWeight = FontWeight.Bold)
-                                        if (detail.optString("probability_basis") == "indicator_ensemble_uncalibrated") {
+                                        if (detail.optString("probability_basis") == "orbit_rule_confluence_uncalibrated") {
                                             Text(
                                                 "توجه: این درصدها برآورد جهت از ترکیب اندیکاتورها هستند، نه احتمال سود؛ اعتبار آماری آن‌ها هنوز تأیید نشده است.",
                                                 color = Warning, fontSize = 11.sp
@@ -1572,7 +1572,7 @@ fun OrbitApp() {
                                             else -> "انتظار • شرایط ورود کامل نیست"
                                         }, color = if (entryAction == "hold") Warning else Mint, fontWeight = FontWeight.Bold)
                                         Text("امتیاز تحلیل: ${detail.optInt("score", 0)} از 100 • تایم‌فریم: ${chartTimeframe.uppercase()}", color = TextMuted, fontSize = 11.sp)
-                                        Text("قیمت مرجع ورود: ${if (detail.isNull("entry")) "—" else detail.optString("entry")}", color = TextMain, fontSize = 12.sp)
+                                        Text("${if (entryAction == "hold") "قیمت فعلی مرجع (بدون ورود)" else "قیمت ورود"}: ${if (detail.isNull("entry")) "—" else detail.optString("entry")}", color = TextMain, fontSize = 12.sp)
                                         Text("حد ضرر: ${if (detail.isNull("stop_loss")) "تعیین نشده" else detail.optString("stop_loss")} • هدف ۱: ${if (detail.isNull("take_profit_1")) "تعیین نشده" else detail.optString("take_profit_1")}", color = TextMain, fontSize = 11.sp)
                                         Text("هدف ۲: ${if (detail.isNull("take_profit_2")) "تعیین نشده" else detail.optString("take_profit_2")}", color = TextMain, fontSize = 11.sp)
                                         Text("هدف ۳: ${if (detail.isNull("take_profit_3")) "تعیین نشده" else detail.optString("take_profit_3")}", color = TextMain, fontSize = 11.sp)
@@ -2156,7 +2156,7 @@ fun OrbitApp() {
                                             fontWeight = FontWeight.Bold, fontSize = 11.sp
                                         )
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            listOf("ورود" to "entry", "حد ضرر" to "stop_loss", "هدف اول" to "take_profit_1").forEach { (label, key) ->
+                                            listOf((if (entryAction == "hold") "قیمت مرجع" else "ورود") to "entry", "حد ضرر" to "stop_loss", "هدف اول" to "take_profit_1").forEach { (label, key) ->
                                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0D2744)).padding(9.dp)) {
                                                     Text(label, color = TextMuted, fontSize = 9.sp)
                                                     Text(if (result.isNull(key)) "—" else result.optString(key), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 10.sp)
