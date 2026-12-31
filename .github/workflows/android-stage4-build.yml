@@ -42,7 +42,13 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace -p android :app:assembleDebug
+        timeout-minutes: 25
+        run: >-
+          gradle --no-daemon --console=plain --info --stacktrace
+          --max-workers=2
+          -Dorg.gradle.internal.http.connectionTimeout=30000
+          -Dorg.gradle.internal.http.socketTimeout=60000
+          -p android :app:assembleDebug
 
       - name: Verify APK exists and is non-empty
         run: test -s android/app/build/outputs/apk/debug/app-debug.apk
@@ -56,5 +62,4 @@ jobs:
           retention-days: 7
 
 # Re-run the Android build for the latest development-branch chart changes.
-
 # Rebuild after the watchlist persistence refresh fix.
