@@ -1422,6 +1422,8 @@ fun OrbitApp() {
                     }
                 }
                 if (selectedTab == "monitoring") {
+                    val activeMonitoringSignals = monitoringSignals.filterNot { it.optBoolean("stale", false) }
+                    val staleMonitoringSignalsCount = monitoringSignals.size - activeMonitoringSignals.size
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = PanelRaised),
                             shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1445,7 +1447,7 @@ fun OrbitApp() {
                                     color = if (monitoringSuccessCount == 18) Mint else Warning, fontSize = 10.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf(
-                                        "فرصت فعال" to monitoringSignals.size.toString(),
+                                        "فرصت فعال" to activeMonitoringSignals.size.toString(),
                                         "تاریخچه" to monitoringHistory.size.toString(),
                                         "آخرین بررسی" to if (monitoringLastChecked > 0L) java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(monitoringLastChecked)) else "—"
                                     ).forEach { (label, value) ->
@@ -1466,15 +1468,21 @@ fun OrbitApp() {
                     item {
                         Text("سیگنال‌های فعال", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    if (monitoringSignals.isEmpty()) {
+                    if (activeMonitoringSignals.isEmpty()) {
                         item {
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-                                Text("در حال حاضر سیگنال فعال معتبری ثبت نشده است. پایش ادامه دارد و با شناسایی فرصت معتبر، اعلان ارسال می‌شود.",
+                                Text("در حال حاضر سیگنال فعال با داده تازه ثبت نشده است. پایش ادامه دارد و با شناسایی فرصت معتبر، اعلان ارسال می‌شود.",
                                     Modifier.padding(15.dp), color = TextMuted, fontSize = 11.sp, lineHeight = 17.sp)
                             }
                         }
+                        if (staleMonitoringSignalsCount > 0) {
+                            item {
+                                Text("$staleMonitoringSignalsCount سیگنال قبلی به‌دلیل قدیمی‌شدن داده، دیگر در فهرست فعال نمایش داده نمی‌شود.",
+                                    color = Warning, fontSize = 9.sp)
+                            }
+                        }
                     } else {
-                        monitoringSignals.forEach { monitored ->
+                        activeMonitoringSignals.forEach { monitored ->
                             item {
                                 val isBuy = monitored.optString("action").equals("buy", true)
                                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp),
