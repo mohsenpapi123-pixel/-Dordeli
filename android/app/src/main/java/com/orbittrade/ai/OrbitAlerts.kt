@@ -78,6 +78,17 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   val watchedTimeframe = prefs(applicationContext).getString("watched_timeframe", "1h")?.lowercase()?.takeIf { it in setOf("1m", "5m", "15m", "1h", "4h", "1d") } ?: "1h"
   if(items.none { it.optBoolean("enabled",true) } && watched.isBlank() && !prefs(applicationContext).getBoolean("multi_watch_enabled", false)) return Result.success()
   Api.initialize(applicationContext)
+  // Retry notifications that could not be delivered earlier (permission disabled/offline).
+  val pendingPrefs = prefs(applicationContext)
+  val pendingStored = runCatching { JSONArray(pendingPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]") }.getOrElse { JSONArray() }
+  val stillPending = JSONArray()
+  for (i in 0 until pendingStored.length()) {
+   val event = pendingStored.optJSONObject(i) ?: continue
+   val sent = notifyOrbit(applicationContext, event.optString("title"), event.optString("body"), event.optInt("notification_id"))
+   if (!sent) stillPending.put(event)
+  }
+  pendingPrefs.edit().putString("multi_watch_pending_notifications", stillPending.toString()).apply()
+  val eventLock = Any()
   var changed=false
   for(a in items) {
    if(!a.optBoolean("enabled",true)) continue
@@ -135,13 +146,45 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
          .put("stale", false)
         val old = signalPrefs.getString("signal_fingerprint_$watchKey", "")
         if (fingerprint != old) {
-         val sent = notifyOrbit(applicationContext, "سیگنال جدید $watchSymbol",
-          "${action.uppercase()} • تایم‌فریم $watchFrame • ورود: $entry • حد ضرر: $sl • TP1: $tp1",
-          watchKey.hashCode() xor 101)
-         if (sent) signalPrefs.edit().putString("signal_fingerprint_$watchKey", fingerprint)
-          .putBoolean("near_entry_$watchKey", false).putBoolean("near_sl_$watchKey", false)
-          .putBoolean("near_tp1_$watchKey", false).putBoolean("near_tp2_$watchKey", false)
-          .putBoolean("near_tp3_$watchKey", false).apply()
+         val eventId = "$watchKey|$fingerprint"
+         val title = "سیگنال جدید $watchSymbol"
+         val body = "${action.uppercase()} • تایم‌فریم $watchFrame • ورود: $entry • حد ضرر: $sl • TP1: $tp1"
+         val notificationId = eventId.hashCode()
+         // Persist the signal event and its notification before attempting delivery.
+         // This survives app closure, network loss, and notification permission denial.
+         synchronized(eventLock) {
+          val queue = runCatching { JSONArray(signalPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]") }.getOrElse { JSONArray() }
+          if ((0 until queue.length()).none { queue.optJSONObject(it)?.optString("event_id") == eventId }) {
+           queue.put(JSONObject().put("event_id", eventId).put("title", title).put("body", body).put("notification_id", notificationId))
+          }
+          while (queue.length() > 100) queue.remove(0)
+          signalPrefs.edit().putString("multi_watch_pending_notifications", queue.toString()).apply()
+          val history = runCatching { JSONArray(signalPrefs.getString("multi_watch_event_history", "[]") ?: "[]") }.getOrElse { JSONArray() }
+          if ((0 until history.length()).none { history.optJSONObject(it)?.optString("event_id") == eventId }) {
+           history.put(JSONObject().put("event_id", eventId).put("symbol", watchSymbol).put("timeframe", watchFrame)
+            .put("action", action).put("entry", entry).put("stop_loss", sl)
+            .put("take_profit_1", tp1).put("take_profit_2", tp2).put("take_profit_3", tp3)
+            .put("detected_at", System.currentTimeMillis()).put("notification_delivered", false))
+          }
+          while (history.length() > 200) history.remove(0)
+          signalPrefs.edit().putString("multi_watch_event_history", history.toString()).apply()
+         }
+         val sent = notifyOrbit(applicationContext, title, body, notificationId)
+         synchronized(eventLock) {
+          if (sent) {
+           val queue = runCatching { JSONArray(signalPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]") }.getOrElse { JSONArray() }
+           val remaining = JSONArray()
+           for (i in 0 until queue.length()) {
+            val queued = queue.optJSONObject(i) ?: continue
+            if (queued.optString("event_id") != eventId) remaining.put(queued)
+           }
+           signalPrefs.edit().putString("multi_watch_pending_notifications", remaining.toString())
+            .putString("signal_fingerprint_$watchKey", fingerprint)
+            .putBoolean("near_entry_$watchKey", false).putBoolean("near_sl_$watchKey", false)
+            .putBoolean("near_tp1_$watchKey", false).putBoolean("near_tp2_$watchKey", false)
+            .putBoolean("near_tp3_$watchKey", false).apply()
+          }
+         }
         }
         item
        } else {
