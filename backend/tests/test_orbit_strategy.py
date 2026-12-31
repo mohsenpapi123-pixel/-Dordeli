@@ -52,6 +52,11 @@ def test_orbit_strategy_requires_bos_retest_ema_and_adx(monkeypatch, side):
     assert result.stop_loss is not None
     assert result.take_profit_1 is not None
     assert result.take_profit_2 is not None
+    assert result.take_profit_3 is not None
+    if side == "buy":
+        assert result.entry < result.take_profit_1 < result.take_profit_2 < result.take_profit_3
+    else:
+        assert result.entry > result.take_profit_1 > result.take_profit_2 > result.take_profit_3
 
 
 def test_orbit_strategy_does_not_enter_without_immediate_retest(monkeypatch):
@@ -68,6 +73,7 @@ def test_orbit_strategy_does_not_enter_without_immediate_retest(monkeypatch):
     assert result.action == "hold"
     assert result.stop_loss is None
     assert result.take_profit_1 is None
+    assert result.take_profit_3 is None
 
 
 def test_orbit_strategy_requires_250_closed_candles():

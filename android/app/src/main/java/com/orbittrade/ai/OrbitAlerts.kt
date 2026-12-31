@@ -85,14 +85,16 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
     val sl=signal.optDouble("stop_loss",Double.NaN)
     val tp1=signal.optDouble("take_profit_1",Double.NaN)
     val tp2=signal.optDouble("take_profit_2",Double.NaN)
-    val fingerprint=listOf(action,entry,sl,tp1,tp2).joinToString("|")
+    val tp3=signal.optDouble("take_profit_3",Double.NaN)
+    val fingerprint=listOf(action,entry,sl,tp1,tp2,tp3).joinToString("|")
     val signalPrefs=prefs(applicationContext)
     val old=signalPrefs.getString("signal_fingerprint_$watched","")
     if(action in listOf("buy","sell") && signal.optBoolean("signal_eligible",false) && fingerprint!=old) {
-     notifyOrbit(applicationContext,"سیگنال جدید $watched", "سیگنال ${action.uppercase()} صادر شد. ورود: $entry • حد ضرر: $sl • هدف اول: $tp1", (watched.hashCode() xor 101))
+     notifyOrbit(applicationContext,"سیگنال جدید $watched", "سیگنال ${action.uppercase()} صادر شد. ورود: $entry • حد ضرر: $sl • TP1: $tp1 • TP2: $tp2 • TP3: $tp3", (watched.hashCode() xor 101))
      signalPrefs.edit().putString("signal_fingerprint_$watched",fingerprint)
       .putBoolean("near_entry_$watched",false).putBoolean("near_sl_$watched",false)
-      .putBoolean("near_tp1_$watched",false).putBoolean("near_tp2_$watched",false).apply()
+      .putBoolean("near_tp1_$watched",false).putBoolean("near_tp2_$watched",false)
+      .putBoolean("near_tp3_$watched",false).apply()
     }
     val cs=Api.candles(watched,"1m",2)
     val price=cs.optJSONObject(cs.length()-1)?.optDouble("close",Double.NaN) ?: Double.NaN
@@ -108,6 +110,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
      near("near_sl_",sl,"حد ضرر")
      near("near_tp1_",tp1,"هدف اول")
      near("near_tp2_",tp2,"هدف دوم")
+     near("near_tp3_",tp3,"هدف سوم")
     }
    } catch(_:Exception) { }
   }

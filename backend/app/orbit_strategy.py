@@ -96,13 +96,13 @@ def analyze_orbit(symbol: str, timeframe: str, candles) -> Signal:
             "اجرای نظری در شروع کندل بعدی انجام می‌شود."
         )
 
-    stop = tp1 = tp2 = rr = None
+    stop = tp1 = tp2 = tp3 = rr = None
     if action in {"buy", "sell"} and volatility > 0:
         distance = max(volatility * 1.5, price * 0.001)
         if action == "buy":
-            stop, tp1, tp2 = price - distance, price + distance, price + 2 * distance
+            stop, tp1, tp2, tp3 = price - distance, price + distance, price + 2 * distance, price + 3 * distance
         else:
-            stop, tp1, tp2 = price + distance, price - distance, price - 2 * distance
+            stop, tp1, tp2, tp3 = price + distance, price - distance, price - 2 * distance, price - 3 * distance
         rr = 1.0
 
     trend = "bullish" if ema50 > ema200 else "bearish" if ema50 < ema200 else "mixed"
@@ -117,6 +117,7 @@ def analyze_orbit(symbol: str, timeframe: str, candles) -> Signal:
         stop_loss=stop,
         take_profit_1=tp1,
         take_profit_2=tp2,
+        take_profit_3=tp3,
         reasons=reasons,
         risk_reward=rr,
         probability_up_pct=probability_up,

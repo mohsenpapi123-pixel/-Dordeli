@@ -24,6 +24,7 @@ class Signal(BaseModel):
     stop_loss: float | None = None
     take_profit_1: float | None = None
     take_profit_2: float | None = None
+    take_profit_3: float | None = None
     reasons: list[str]
     risk_reward: float | None = None
     probability_up_pct: int = Field(default=50, ge=0, le=100)

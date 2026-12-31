@@ -412,6 +412,7 @@ def signal(symbol: str, timeframe: str = "1h"):
             result.stop_loss = None
             result.take_profit_1 = None
             result.take_profit_2 = None
+            result.take_profit_3 = None
             result.risk_reward = None
             result.reasons.append(
                 f"تعارض معتبر چندتایم‌فریمی: {opposing_count} تایم‌فریم بالاتر خلاف جهت سیگنال هستند؛ ورود مسدود شد."
@@ -465,6 +466,7 @@ def signal(symbol: str, timeframe: str = "1h"):
             result.stop_loss = None
             result.take_profit_1 = None
             result.take_profit_2 = None
+            result.take_profit_3 = None
             result.risk_reward = None
         else:
             result.reasons.append(

@@ -1401,6 +1401,7 @@ fun OrbitApp() {
                                         Text("قیمت مرجع ورود: ${if (detail.isNull("entry")) "—" else detail.optString("entry")}", color = TextMain, fontSize = 12.sp)
                                         Text("حد ضرر: ${if (detail.isNull("stop_loss")) "تعیین نشده" else detail.optString("stop_loss")} • هدف ۱: ${if (detail.isNull("take_profit_1")) "تعیین نشده" else detail.optString("take_profit_1")}", color = TextMain, fontSize = 11.sp)
                                         Text("هدف ۲: ${if (detail.isNull("take_profit_2")) "تعیین نشده" else detail.optString("take_profit_2")}", color = TextMain, fontSize = 11.sp)
+                                        Text("هدف ۳: ${if (detail.isNull("take_profit_3")) "تعیین نشده" else detail.optString("take_profit_3")}", color = TextMain, fontSize = 11.sp)
                                         Text("مبنای درصدها: برآورد اندیکاتوری و کالیبره‌نشده؛ تضمین احتمال موفقیت نیست.", color = Warning, fontSize = 10.sp)
                                     }
                                 }
@@ -3375,6 +3376,7 @@ fun OrbitApp() {
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         if (!analysis.isNull("take_profit_1")) Text("● هدف ۱ ${analysis.optDouble("take_profit_1")}", color = Color(0xFF16845B), fontSize = 10.sp)
                                         if (!analysis.isNull("take_profit_2")) Text("● هدف ۲ ${analysis.optDouble("take_profit_2")}", color = Color(0xFF0D9488), fontSize = 10.sp)
+                                        if (!analysis.isNull("take_profit_3")) Text("● هدف ۳ ${analysis.optDouble("take_profit_3")}", color = Color(0xFF0A7F78), fontSize = 10.sp)
                                     }
                                     Text("خطوط ورود، حد ضرر و اهداف از خروجی موتور سیگنال رسم شده‌اند؛ خطوط زرد، سطوحی هستند که دستی اضافه کرده‌ای.",
                                         color = TextMuted, fontSize = 10.sp)
@@ -3772,7 +3774,7 @@ fun OrbitApp() {
                                         }
                                         Text("${s.optString("symbol", selected)} • ${s.optString("timeframe", chartTimeframe).uppercase()}", color = TextMuted, fontSize = 10.sp)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            listOf("ورود" to "entry", "حد ضرر" to "stop_loss", "هدف ۱" to "take_profit_1", "هدف ۲" to "take_profit_2").forEach { (label, key) ->
+                                            listOf("ورود" to "entry", "حد ضرر" to "stop_loss", "هدف ۱" to "take_profit_1", "هدف ۲" to "take_profit_2", "هدف ۳" to "take_profit_3").forEach { (label, key) ->
                                                 val value = s.optDouble(key, Double.NaN)
                                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                     Text(label, color = TextMuted, fontSize = 9.sp)
@@ -3933,6 +3935,17 @@ fun OrbitApp() {
                                         ) {
                                             Text("هدف قیمتی دوم", color = TextMuted, fontSize = 10.sp)
                                             Text(s.optString("take_profit_2"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    if (!s.isNull("take_profit_3")) {
+                                        Row(
+                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                                                .background(Color(0xFF234C55)).padding(horizontal = 12.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("هدف قیمتی سوم", color = TextMuted, fontSize = 10.sp)
+                                            Text(s.optString("take_profit_3"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                     if (riskReward.isFinite() && riskReward > 0.0) {
@@ -4976,7 +4989,7 @@ private fun CandleChart(
     val lows = candles.map { it.optDouble("low") }
     val highs = candles.map { it.optDouble("high") }
     val signalPrices = signal?.let { s ->
-        listOf("entry", "stop_loss", "take_profit_1", "take_profit_2")
+        listOf("entry", "stop_loss", "take_profit_1", "take_profit_2", "take_profit_3")
             .filterNot { s.isNull(it) }
             .map { s.optDouble(it) }
             .filter { it.isFinite() && it > 0.0 }
@@ -5205,7 +5218,8 @@ private fun CandleChart(
                 Triple("entry", Color(0xFF1769AA), 3f),
                 Triple("stop_loss", Color(0xFFD9485F), 2.5f),
                 Triple("take_profit_1", Color(0xFF16845B), 2.5f),
-                Triple("take_profit_2", Color(0xFF0D9488), 2.5f)
+                Triple("take_profit_2", Color(0xFF0D9488), 2.5f),
+                Triple("take_profit_3", Color(0xFF0A7F78), 2.5f)
             )
             overlays.forEach { (field, color, width) ->
                 if (!analysis.isNull(field)) {
@@ -5218,14 +5232,16 @@ private fun CandleChart(
                             "entry" -> "E"
                             "stop_loss" -> "SL"
                             "take_profit_1" -> "TP1"
-                            else -> "TP2"
+                            "take_profit_2" -> "TP2"
+                            else -> "TP3"
                         }
                         val tagPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             this.color = when (field) {
                                 "entry" -> android.graphics.Color.rgb(23, 105, 170)
                                 "stop_loss" -> android.graphics.Color.rgb(217, 72, 95)
                                 "take_profit_1" -> android.graphics.Color.rgb(22, 132, 91)
-                                else -> android.graphics.Color.rgb(13, 148, 136)
+                                "take_profit_2" -> android.graphics.Color.rgb(13, 148, 136)
+                                else -> android.graphics.Color.rgb(10, 127, 120)
                             }
                             textSize = 22f
                             textAlign = android.graphics.Paint.Align.LEFT
