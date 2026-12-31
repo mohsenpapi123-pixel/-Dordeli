@@ -540,12 +540,39 @@ fun OrbitApp() {
     val biometricExecutor = remember { ContextCompat.getMainExecutor(context) }
     fun verifyPin(candidate: String): Boolean = runCatching { pinHash != null && pinSalt != null &&
         constantTimeEquals(pinHash!!, hashOrbitPin(candidate, pinSalt!!)) }.getOrDefault(false)
+    fun verifyUnlockPin(candidate: String): Boolean {
+        val now = System.currentTimeMillis()
+        val lockoutUntil = securityPrefs.getLong("pin_lockout_until", 0L)
+        if (lockoutUntil > now) {
+            val seconds = ((lockoutUntil - now + 999L) / 1000L).coerceAtLeast(1L)
+            lockError = "به‌دلیل تلاش‌های ناموفق، $seconds ثانیه دیگر دوباره تلاش کن."
+            return false
+        }
+        if (candidate.length != 6) {
+            lockError = "رمز ورود باید ۶ رقم باشد."
+            return false
+        }
+        if (verifyPin(candidate)) {
+            securityPrefs.edit().remove("pin_failed_attempts").remove("pin_lockout_until").apply()
+            return true
+        }
+        val attempts = securityPrefs.getInt("pin_failed_attempts", 0) + 1
+        if (attempts >= 5) {
+            securityPrefs.edit().putInt("pin_failed_attempts", 0)
+                .putLong("pin_lockout_until", now + 30_000L).apply()
+            lockError = "۵ تلاش ناموفق؛ ورود تا ۳۰ ثانیه قفل شد."
+        } else {
+            securityPrefs.edit().putInt("pin_failed_attempts", attempts).apply()
+            lockError = "رمز نادرست است. تلاش باقی‌مانده: ${5 - attempts}"
+        }
+        return false
+    }
     fun promptBiometric() {
         if (activity == null) { lockError = "احراز هویت زیستی در این دستگاه در دسترس نیست."; return }
         val availability = BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
         if (availability != BiometricManager.BIOMETRIC_SUCCESS) { lockError = "اثر انگشت فعال یا ثبت نشده است؛ با رمز وارد شوید."; return }
         val prompt = BiometricPrompt(activity, biometricExecutor, object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { locked = false; unlockPin = ""; lockError = "" }
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { securityPrefs.edit().remove("pin_failed_attempts").remove("pin_lockout_until").apply(); locked = false; unlockPin = ""; lockError = "" }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { lockError = errString.toString() }
             override fun onAuthenticationFailed() { lockError = "اثر انگشت تأیید نشد؛ دوباره تلاش کنید." }
         })
@@ -2620,7 +2647,7 @@ fun OrbitApp() {
                                     else {
                                         val salt = newOrbitSalt()
                                         val hash = hashOrbitPin(securityPin, salt)
-                                        securityPrefs.edit().putString("pin_salt", salt).putString("pin_hash", hash).apply()
+                                        securityPrefs.edit().putString("pin_salt", salt).putString("pin_hash", hash).remove("pin_failed_attempts").remove("pin_lockout_until").apply()
                                         pinSalt = salt; pinHash = hash; locked = false
                                         securityPin = ""; securityPinConfirm = ""; changePinCurrent = ""
                                         securityMessage = "رمز با موفقیت ذخیره شد."
@@ -2642,7 +2669,7 @@ fun OrbitApp() {
                                         if (disablePinConfirm.length != 6) securityMessage = "برای حذف قفل، رمز فعلی ۶ رقمی را وارد کنید."
                                         else if (!verifyPin(disablePinConfirm)) { disablePinConfirm = ""; securityMessage = "رمز فعلی اشتباه است؛ قفل حذف نشد." }
                                         else {
-                                            securityPrefs.edit().remove("pin_hash").remove("pin_salt").putBoolean("biometric_enabled", false).apply()
+                                            securityPrefs.edit().remove("pin_hash").remove("pin_salt").remove("pin_failed_attempts").remove("pin_lockout_until").putBoolean("biometric_enabled", false).apply()
                                             pinHash = null; pinSalt = null; biometricEnabled = false; locked = false
                                             unlockPin = ""; disablePinConfirm = ""; securityPin = ""; securityPinConfirm = ""
                                             securityMessage = "قفل برنامه با موفقیت غیرفعال شد."
@@ -4059,7 +4086,7 @@ fun OrbitApp() {
                             Text("🔒", fontSize = 38.sp); Text("ORBIT قفل است", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                             Text("برای ادامه رمز ۶ رقمی را وارد کنید.", color = TextMuted, fontSize = 12.sp)
                             OutlinedTextField(value = unlockPin, onValueChange = { unlockPin = it.filter(Char::isDigit).take(6); lockError = "" }, label = { Text("رمز ورود") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
-                            Button(onClick = { if (unlockPin.length == 6 && verifyPin(unlockPin)) { locked = false; unlockPin = ""; lockError = "" } else { lockError = "رمز نادرست است."; unlockPin = "" } }, modifier = Modifier.fillMaxWidth()) { Text("ورود با رمز") }
+                            Button(onClick = { if (verifyUnlockPin(unlockPin)) { locked = false; unlockPin = ""; lockError = "" } else { unlockPin = "" } }, modifier = Modifier.fillMaxWidth()) { Text("ورود با رمز") }
                             if (biometricEnabled) OutlinedButton(onClick = { promptBiometric() }, modifier = Modifier.fillMaxWidth()) { Text("ورود با اثر انگشت") }
                             if (lockError.isNotBlank()) Text(lockError, color = Warning, fontSize = 11.sp)
                         }
