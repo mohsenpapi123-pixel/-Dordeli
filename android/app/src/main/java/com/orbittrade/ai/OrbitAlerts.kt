@@ -63,6 +63,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
  override suspend fun doWork():Result {
   val items=readAlerts(applicationContext)
   val watched = prefs(applicationContext).getString("watched_symbol", "")?.uppercase().orEmpty()
+  val watchedTimeframe = prefs(applicationContext).getString("watched_timeframe", "1h")?.lowercase()?.takeIf { it in setOf("1m", "5m", "15m", "1h", "4h", "1d") } ?: "1h"
   if(items.none { it.optBoolean("enabled",true) } && watched.isBlank()) return Result.success()
   Api.initialize(applicationContext)
   var changed=false
@@ -87,7 +88,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   if(changed) saveAlerts(applicationContext,items)
   if(watched.isNotBlank()) {
    try {
-    val signal=Api.signal(watched,"1h")
+    val signal=Api.signal(watched,watchedTimeframe)
     val action=signal.optString("action","hold").lowercase()
     val entry=signal.optDouble("entry",Double.NaN)
     val sl=signal.optDouble("stop_loss",Double.NaN)
@@ -126,7 +127,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
  }
 }
 @Composable
-fun OrbitPriceAlertsPanel(currentSymbol:String) {
+fun OrbitPriceAlertsPanel(currentSymbol:String, currentTimeframe:String) {
  val c=LocalContext.current
  var symbol by remember { mutableStateOf(currentSymbol) }
  var target by remember { mutableStateOf("") }
