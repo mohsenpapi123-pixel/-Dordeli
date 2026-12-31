@@ -72,7 +72,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    val s=a.optString("symbol").uppercase().trim(); val target=a.optDouble("target",Double.NaN)
    if(s.isBlank() || !target.isFinite() || target<=0) continue
    try {
-    val cs=Api.candles(s,"1m",2); if(cs.length()==0) continue
+    val cs=Api.candles(s,"1m",50); if(cs.length()==0) continue
     val p=cs.optJSONObject(cs.length()-1)?.optDouble("close",Double.NaN) ?: Double.NaN
     if(!p.isFinite() || p<=0) continue
     val prev=a.optDouble("last_price",Double.NaN)
@@ -106,7 +106,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
       .putBoolean("near_tp1_$watchKey",false).putBoolean("near_tp2_$watchKey",false)
       .putBoolean("near_tp3_$watchKey",false).apply()
     }
-    val cs=Api.candles(watched,"1m",2)
+    val cs=Api.candles(watched,"1m",50)
     val price=cs.optJSONObject(cs.length()-1)?.optDouble("close",Double.NaN) ?: Double.NaN
     if(price.isFinite() && price>0 && action in listOf("buy","sell") && fingerprint==signalPrefs.getString("signal_fingerprint_$watchKey","")) {
      val threshold=price*0.0015
