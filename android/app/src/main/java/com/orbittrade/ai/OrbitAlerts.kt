@@ -274,8 +274,11 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
          .put("take_profit_1", tp1).put("take_profit_2", tp2).put("take_profit_3", tp3)
          .put("score", signal.optInt("score", 0)).put("checked_at", System.currentTimeMillis())
          .put("stale", false)
-        val old = signalPrefs.getString("signal_fingerprint_$watchKey", "")
-        if (fingerprint != old) {
+        // Immediate and periodic WorkManager jobs can overlap. Serialize the
+        // fingerprint check and notification so the same new signal is not sent twice.
+        synchronized(ALERT_EVENT_LOCK) {
+         val old = signalPrefs.getString("signal_fingerprint_$watchKey", "")
+         if (fingerprint != old) {
          val eventId = "$watchKey|$fingerprint"
          val title = "سیگنال جدید $watchSymbol"
          val body = "${action.uppercase()} • تایم‌فریم $watchFrame • ورود: $entry • حد ضرر: $sl • TP1: $tp1"
@@ -324,6 +327,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
             .putBoolean("near_tp1_$watchKey", false).putBoolean("near_tp2_$watchKey", false)
             .putBoolean("near_tp3_$watchKey", false).apply()
           }
+         }
          }
         }
         item
