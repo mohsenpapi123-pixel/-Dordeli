@@ -128,3 +128,32 @@ def test_biquote_market_state_fails_closed_on_unknown_provider_payload(monkeypat
     )
     with pytest.raises(market_data.MarketDataUnavailable, match="unverified"):
         market_data.get_biquote_market_state("US30")
+
+
+@pytest.mark.parametrize("symbol,market", [
+    ("XAUUSD", "commodities"),
+    ("US30", "indices"),
+    ("NAS100", "indices"),
+])
+@pytest.mark.parametrize("timeframe,threshold", [
+    ("1m", 120),
+    ("5m", 7 * 60),
+    ("15m", 20 * 60),
+    ("1h", 3 * 3600),
+    ("4h", 12 * 3600),
+    ("1d", 36 * 3600),
+])
+def test_all_orbit_biquote_symbol_timeframe_pairs_have_open_session_limits(
+    symbol, market, timeframe, threshold
+):
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    duration = {"1m": 1, "5m": 5, "15m": 15, "1h": 60,
+                "4h": 240, "1d": 1440}[timeframe]
+    candle = _candle(now - timedelta(minutes=duration, seconds=60))
+    result = assess_data_age(
+        candle, timeframe, market, now=now,
+        provider_id="BIQUOTE_CFD", market_state="open",
+    )
+    assert result["freshness_threshold_seconds"] == threshold
+    assert result["data_age_seconds"] == 60
+    assert result["freshness_status"] == "recent"
