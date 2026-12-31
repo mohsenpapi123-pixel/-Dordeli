@@ -333,8 +333,6 @@ private fun OrbitHomeDashboard(
     val calculationReliability = if (candlePressures.isNotEmpty()) {
         ((candlePressures.size / 20.0) * 50.0 + pressureConsistency * 50.0).toInt().coerceIn(0, 100)
     } else null
-    val demoFeed = signal?.optBoolean("demo_data", true) != false
-    val freshFeed = !demoFeed && signal?.optString("freshness_status") == "recent"
     val high = candles.mapNotNull { it.optDouble("high").takeIf { v -> v.isFinite() && v > 0 } }.maxOrNull()
     val low = candles.mapNotNull { it.optDouble("low").takeIf { v -> v.isFinite() && v > 0 } }.minOrNull()
     val latestTime = candles.lastOrNull()?.let { bar ->
@@ -381,9 +379,6 @@ private fun OrbitHomeDashboard(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("◉  ORBIT TRADE AI", color = Color(0xFFF2F7FF), fontSize = 20.sp, fontWeight = FontWeight.Black)
                 Text("تحلیل هوشمند بازارهای مالی", color = Color(0xFF9BB2CC), fontSize = 11.sp)
-            }
-            Surface(color = Color(0xFF123B35), shape = RoundedCornerShape(24.dp)) {
-                Text(if (demoFeed) "● داده آزمایشی" else if (freshFeed) "● داده تازه" else "● داده قدیمی", color = if (freshFeed) Color(0xFF42D9B0) else Color(0xFFFFC15A), fontSize = 10.sp, modifier = Modifier.padding(9.dp))
             }
         }
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = navy), modifier = Modifier.fillMaxWidth()) {
