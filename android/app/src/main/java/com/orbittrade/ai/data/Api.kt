@@ -229,7 +229,7 @@ object Api {
         get("/api/v1/signals/$symbol?timeframe=$timeframe")
     // Background scans must fail fast when the cloud service is asleep or unreachable.
     fun signalForMonitoring(symbol: String, timeframe: String): JSONObject =
-        get("/api/v1/signals/$symbol?timeframe=$timeframe", 35)
+        get("/api/v1/signals/$symbol?timeframe=$timeframe", 70)
     fun signalExplanation(symbol: String, timeframe: String = "1h"): JSONObject =
         get("/api/v1/signals/$symbol/explanation?timeframe=$timeframe")
     fun candles(symbol: String, timeframe: String = "1h", limit: Int = 100): JSONArray =
