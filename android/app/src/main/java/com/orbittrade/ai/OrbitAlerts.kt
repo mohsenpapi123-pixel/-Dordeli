@@ -163,10 +163,10 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
     if (result == null) signalMap.remove(watchKey) else signalMap[watchKey] = result
    }
   }
-  if (successfulScans == 0) {
+  val allSignalScansFailed = successfulScans == 0
+  if (allSignalScansFailed) {
    signalPrefs.edit().putLong("multi_watch_attempt_at", System.currentTimeMillis())
     .putString("multi_watch_status", "offline").apply()
-   return Result.retry()
   }
   // Evaluate active signal levels against the latest one-minute candle.
   // Notifications are edge-triggered and reset only when a genuinely new signal fingerprint arrives.
@@ -243,12 +243,13 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   signalPrefs.edit().putString("multi_watch_history", completedSignals.toString()).apply()
   val dashboardSignals = JSONArray()
   signalMap.values.forEach { dashboardSignals.put(it) }
-  signalPrefs.edit().putString("multi_watch_signals", dashboardSignals.toString())
-   .putLong("multi_watch_checked_at", System.currentTimeMillis())
+  val statusEdit = signalPrefs.edit().putString("multi_watch_signals", dashboardSignals.toString())
    .putLong("multi_watch_attempt_at", System.currentTimeMillis())
    .putInt("multi_watch_success_count", successfulScans)
-   .putString("multi_watch_status", if (successfulScans == 18) "ok" else "partial").apply()
-  return Result.success()
+  if (!allSignalScansFailed) statusEdit.putLong("multi_watch_checked_at", System.currentTimeMillis())
+   .putString("multi_watch_status", if (successfulScans == 18) "ok" else "partial")
+  statusEdit.apply()
+  return if (allSignalScansFailed) Result.retry() else Result.success()
  }
 }
 @Composable
