@@ -201,7 +201,7 @@ def get_biquote_market_state(symbol: str) -> dict:
     result = {
         "market_state": state,
         "quote_stale": stale,
-        "quote_age_seconds": int(quote_age),
+        "quote_age_seconds": int(math.ceil(quote_age)),
         "provider_symbol": provider_symbol,
     }
     with _BIQUOTE_STATUS_LOCK:
