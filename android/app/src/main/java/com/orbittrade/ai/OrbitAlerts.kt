@@ -213,7 +213,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
        val tp1 = signal.optDouble("take_profit_1", Double.NaN)
        val tp2 = signal.optDouble("take_profit_2", Double.NaN)
        val tp3 = signal.optDouble("take_profit_3", Double.NaN)
-       val fingerprint = listOf(action, entry, sl, tp1, tp2, tp3).joinToString("|")
+       val fingerprint = listOf(action, entry, sl, tp1, tp2, tp3).joinToString("|") { value -> if (value is Number && value.toDouble().isFinite()) String.format(java.util.Locale.US, "%.1f", value.toDouble()) else value.toString() }
        val result = if (action in listOf("buy", "sell") && eligible) {
         val item = JSONObject().put("symbol", watchSymbol).put("timeframe", watchFrame)
          .put("action", action).put("entry", entry).put("stop_loss", sl)
@@ -274,7 +274,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
         }
         item
        } else {
-        signalPrefs.edit().remove("signal_fingerprint_$watchKey").apply()
+        // Keep the last delivered fingerprint through temporary HOLD/ineligible scans.
         null
        }
         Triple(watchKey, result, freshData)
