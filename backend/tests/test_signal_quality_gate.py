@@ -43,7 +43,7 @@ def test_stale_live_data_never_returns_actionable_signal(monkeypatch):
     assert result.risk_reward is None
 
 
-def test_fresh_live_data_is_marked_eligible_but_probability_is_disclosed_as_uncalibrated(monkeypatch):
+def test_fresh_live_data_is_eligible_only_when_action_is_buy_or_sell(monkeypatch):
     monkeypatch.setattr(main, "data_mode", lambda: "live")
     monkeypatch.setattr(main, "get_candles", lambda *args: get_demo_candles("BTCUSDT", "1h", 250))
     monkeypatch.setattr(main, "assess_data_age", lambda *args: _freshness("recent"))
@@ -60,7 +60,7 @@ def test_fresh_live_data_is_marked_eligible_but_probability_is_disclosed_as_unca
 
     result = main.signal("BTCUSDT", "1h")
 
-    assert result.signal_eligible is True
+    assert result.signal_eligible is (result.action in {"buy", "sell"})
     assert result.freshness_status == "recent"
     assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
     assert result.probability_up_pct + result.probability_down_pct == 100
@@ -109,7 +109,7 @@ def test_stale_higher_timeframe_is_excluded_without_blocking_base_data_eligibili
     result = main.signal("BTCUSDT", "1h")
 
     assert result.action == "hold"
-    assert result.signal_eligible is True
+    assert result.signal_eligible is False
     assert result.timeframe_alignment == "neutral"
     assert result.stop_loss is None
     assert result.take_profit_1 is None
@@ -132,7 +132,7 @@ def test_missing_nearest_higher_frame_does_not_discard_other_fresh_frames(monkey
     result = main.signal("BTCUSDT", "1h")
 
     assert result.action == "hold"
-    assert result.signal_eligible is True
+    assert result.signal_eligible is False
     assert result.timeframe_alignment == "neutral"
     assert result.higher_timeframe == "4h"
     assert result.stop_loss is None
