@@ -44,7 +44,10 @@ private fun notifyOrbit(c: Context,title:String,body:String,id:Int) {
  if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) return
  val n=NotificationCompat.Builder(c,ALERT_CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
   .setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
-  .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL).setAutoCancel(true).build()
+  .setPriority(NotificationCompat.PRIORITY_HIGH)
+  .setDefaults(if(prefs(c).getBoolean("sound_enabled",true)) NotificationCompat.DEFAULT_ALL
+   else (NotificationCompat.DEFAULT_LIGHTS or NotificationCompat.DEFAULT_VIBRATE))
+  .setAutoCancel(true).build()
  NotificationManagerCompat.from(c).notify(id,n)
 }
 fun scheduleOrbitPriceAlerts(c:Context) {
@@ -123,6 +126,7 @@ fun OrbitPriceAlertsPanel(currentSymbol:String) {
  var symbol by remember { mutableStateOf(currentSymbol) }
  var target by remember { mutableStateOf("") }
  var direction by remember { mutableStateOf("above") }
+ var soundEnabled by remember { mutableStateOf(prefs(c).getBoolean("sound_enabled",true)) }
  var revision by remember { mutableIntStateOf(0) }
  val items=remember(revision) { readAlerts(c).toList() }
  LaunchedEffect(currentSymbol) {
@@ -136,6 +140,13 @@ fun OrbitPriceAlertsPanel(currentSymbol:String) {
   Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
    Text("هشدارهای هوشمند قیمت",color=Color(0xFF62D9FF),style=MaterialTheme.typography.titleMedium)
    Text("برای هر نماد، سطح قیمت دلخواه ثبت کن تا حتی در پس‌زمینه بررسی شود.",color=Color(0xFFC7D8E9),style=MaterialTheme.typography.bodySmall)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+    Text("صدای اعلان‌ها",color=Color(0xFFF0F6FF))
+    Switch(checked=soundEnabled,onCheckedChange={ enabled ->
+     soundEnabled=enabled
+     prefs(c).edit().putBoolean("sound_enabled",enabled).apply()
+    })
+   }
    OutlinedTextField(symbol,{symbol=it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch in "._-" }.take(20)},label={Text("نماد، مانند XAUUSD یا EURUSD")},singleLine=true,modifier=Modifier.fillMaxWidth())
    OutlinedTextField(target,{target=it.filter { ch -> ch.isDigit() || ch=='.' }},label={Text("قیمت هدف")},singleLine=true,modifier=Modifier.fillMaxWidth())
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
