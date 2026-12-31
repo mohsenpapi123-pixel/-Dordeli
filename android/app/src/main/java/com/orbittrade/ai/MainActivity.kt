@@ -1487,8 +1487,7 @@ fun OrbitApp() {
                                                 resistanceLevel = detailChartStructure.resistance,
                                                 structureMarkers = detailChartStructure.structureMarkers,
                                                 fibonacciLevels = detailChartStructure.fibonacciLevels,
-                                                onChartTap = { chartFullscreen = true }
-                                            currentPrice = marketDataInfo?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+                                                onChartTap = { chartFullscreen = true },
                                                 currentPrice = marketDataInfo?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
                                             )
                                             OutlinedButton(onClick = { chartFullscreen = true }, modifier = Modifier.fillMaxWidth()) {
@@ -3629,7 +3628,8 @@ fun OrbitApp() {
                                                     pendingTrendPoint = null
                                                 }
                                             },
-                                            onChartTap = { chartFullscreen = true }
+                                            onChartTap = { chartFullscreen = true },
+                                            currentPrice = marketDataInfo?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
                                         )
                                         selectedCandleIndex?.let { index ->
                                             chartCandles.getOrNull(index)?.let { candle ->
