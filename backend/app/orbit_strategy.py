@@ -16,6 +16,13 @@ LOOKBACK = 40
 ADX_MINIMUM = 25.0
 
 
+def _directional_percentages(buy_points: int, sell_points: int) -> tuple[int, int]:
+    """Map the BUY-vs-SELL rule-score difference to a balanced 0–100 directional estimate."""
+    difference = max(-100, min(100, buy_points - sell_points))
+    probability_up = max(0, min(100, 50 + int(round(difference / 2))))
+    return probability_up, 100 - probability_up
+
+
 def analyze_orbit(symbol: str, timeframe: str, candles) -> Signal:
     if len(candles) < MIN_CANDLES:
         raise ValueError(
@@ -74,14 +81,9 @@ def analyze_orbit(symbol: str, timeframe: str, candles) -> Signal:
     )
 
     action = "buy" if buy_points == 100 else "sell" if sell_points == 100 else "hold"
-    if buy_points > sell_points:
-        probability_up = 50 + round(buy_points / 2)
-    elif sell_points > buy_points:
-        probability_up = 50 - round(sell_points / 2)
-    else:
-        probability_up = 50
-    probability_up = max(0, min(100, probability_up))
-    probability_down = 100 - probability_up
+    # Use the difference between both sides, not the winning side's raw score.
+    # A near tie must stay near 50/50 instead of displaying a misleading 80–90%.
+    probability_up, probability_down = _directional_percentages(buy_points, sell_points)
     score = max(buy_points, sell_points)
 
     reasons = [
