@@ -162,7 +162,9 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   val scanResults = coroutineScope {
    // Check every symbol/timeframe pair in parallel, but cap network concurrency
    // to protect provider quotas and avoid overwhelming the free cloud instance.
-   val scanLimit = Semaphore(6)
+   // Keep peak memory/socket pressure low on mid-range Android devices.
+   // The full 18 symbol/timeframe coverage is preserved; only request concurrency is bounded.
+   val scanLimit = Semaphore(2)
    val scanTasks = watchSymbols.flatMap { watchSymbol ->
     watchFrames.map { watchFrame ->
      async(Dispatchers.IO) {
