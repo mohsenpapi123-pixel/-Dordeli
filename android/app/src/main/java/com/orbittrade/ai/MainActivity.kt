@@ -1062,29 +1062,32 @@ fun OrbitApp() {
                     }
                 }
 
-                try {
-                    if (requestId == signalRequestId) {
-                        liquidityBusy = true
-                        liquidityByTimeframe = emptyMap()
-                    }
+                // Six additional candle requests are only needed on the technical page.
+                if (selectedTab == "technical") {
                     try {
-                        val liquidityFrames = listOf("1m", "5m", "15m", "1h", "4h", "1d")
-                        val liquidityResults = withContext(Dispatchers.IO) {
-                            liquidityFrames.associateWith { timeframe ->
-                                runCatching {
-                                    val raw = Api.candles(requestedSymbol, timeframe, 100)
-                                    val frameCandles = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
-                                    detectChartStructure(frameCandles).liquidityZones
-                                }.getOrDefault(emptyList())
-                            }
+                        if (requestId == signalRequestId) {
+                            liquidityBusy = true
+                            liquidityByTimeframe = emptyMap()
                         }
-                        if (requestId == signalRequestId) liquidityByTimeframe = liquidityResults
-                    } finally {
-                        if (requestId == signalRequestId) liquidityBusy = false
-                    }
-                } catch (chartError: Exception) {
-                    if (requestId == signalRequestId) {
-                        chartStatus = "نمودار در دسترس نیست: ${chartError.message ?: "خطای دریافت کندل"}"
+                        try {
+                            val liquidityFrames = listOf("1m", "5m", "15m", "1h", "4h", "1d")
+                            val liquidityResults = withContext(Dispatchers.IO) {
+                                liquidityFrames.associateWith { timeframe ->
+                                    runCatching {
+                                        val raw = Api.candles(requestedSymbol, timeframe, 100)
+                                        val frameCandles = (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
+                                        detectChartStructure(frameCandles).liquidityZones
+                                    }.getOrDefault(emptyList())
+                                }
+                            }
+                            if (requestId == signalRequestId) liquidityByTimeframe = liquidityResults
+                        } finally {
+                            if (requestId == signalRequestId) liquidityBusy = false
+                        }
+                    } catch (chartError: Exception) {
+                        if (requestId == signalRequestId) {
+                            chartStatus = "نمودار در دسترس نیست: ${chartError.message ?: "خطای دریافت کندل"}"
+                        }
                     }
                 }
 
@@ -1251,7 +1254,7 @@ fun OrbitApp() {
             val analysisKey = "$selected|$chartTimeframe"
             if (loadedAnalysisKey != analysisKey && !signalBusy) refreshSignal()
             while (true) {
-                delay(60_000)
+                delay(5 * 60_000L)
                 refreshSignal()
             }
         } else if (selectedTab == "signals" || selectedTab == "technical") {
@@ -1261,7 +1264,7 @@ fun OrbitApp() {
             val chartNeedsData = selectedTab == "technical" && chartCandles.isEmpty()
             if ((loadedAnalysisKey != analysisKey || chartNeedsData) && !signalBusy) refreshSignal()
             while (true) {
-                delay(60_000)
+                delay(5 * 60_000L)
                 refreshSignal()
             }
         }
@@ -1270,7 +1273,7 @@ fun OrbitApp() {
     LaunchedEffect(selected, chartTimeframe, selectedTab, marketDataInfo?.optBoolean("is_mt5", false)) {
         if ((selectedTab == "signals" || selectedTab == "technical") && marketDataInfo?.optBoolean("is_mt5", false) == true) {
             while (true) {
-                delay(15_000)
+                delay(60_000)
                 runCatching {
                     marketDataInfo = withContext(Dispatchers.IO) {
                         Api.marketStatus(selected, chartTimeframe)
