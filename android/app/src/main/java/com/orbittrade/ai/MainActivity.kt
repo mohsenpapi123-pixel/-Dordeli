@@ -326,7 +326,8 @@ private fun OrbitHomeDashboard(
     val calculationReliability = if (candlePressures.isNotEmpty()) {
         ((candlePressures.size / 20.0) * 50.0 + pressureConsistency * 50.0).toInt().coerceIn(0, 100)
     } else null
-    val live = signal?.takeIf { it.has("demo_data") && !it.isNull("demo_data") }?.optBoolean("demo_data") == false
+    val demoFeed = signal?.optBoolean("demo_data", true) != false
+    val freshFeed = !demoFeed && signal?.optString("freshness_status") == "recent"
     val high = candles.mapNotNull { it.optDouble("high").takeIf { v -> v.isFinite() && v > 0 } }.maxOrNull()
     val low = candles.mapNotNull { it.optDouble("low").takeIf { v -> v.isFinite() && v > 0 } }.minOrNull()
     val latestTime = candles.lastOrNull()?.optString("time")?.takeIf { !it.isNullOrBlank() && it != "null" } ?: "—"
@@ -344,7 +345,7 @@ private fun OrbitHomeDashboard(
                 Text("تحلیل هوشمند بازارهای مالی", color = Color(0xFF9BB2CC), fontSize = 11.sp)
             }
             Surface(color = Color(0xFF123B35), shape = RoundedCornerShape(24.dp)) {
-                Text(if (live) "● بازار فعال" else "● بررسی داده", color = if (live) Color(0xFF42D9B0) else Color(0xFFFFC15A), fontSize = 10.sp, modifier = Modifier.padding(9.dp))
+                Text(if (demoFeed) "● داده آزمایشی" else if (freshFeed) "● داده تازه" else "● داده قدیمی", color = if (freshFeed) Color(0xFF42D9B0) else Color(0xFFFFC15A), fontSize = 10.sp, modifier = Modifier.padding(9.dp))
             }
         }
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = navy), modifier = Modifier.fillMaxWidth()) {
@@ -379,7 +380,7 @@ private fun OrbitHomeDashboard(
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B32)), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("نمودار قیمت زنده  ↗", color = Color(0xFFEAF2FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("نمودار کندل‌های بازار  ↗", color = Color(0xFFEAF2FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("1m", "5m", "15m", "1h", "4h", "1d").forEach { tf ->
                             val active = timeframe.equals(tf, ignoreCase = true)
@@ -431,7 +432,7 @@ private fun OrbitHomeDashboard(
                                     textAlign=android.graphics.Paint.Align.RIGHT
                                     typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD)
                                 }
-                                drawContext.canvas.nativeCanvas.drawText("LIVE",size.width-7.dp.toPx(),(liveY-6.dp.toPx()).coerceIn(18f,size.height-4f),livePaint)
+                                drawContext.canvas.nativeCanvas.drawText("LAST",size.width-7.dp.toPx(),(liveY-6.dp.toPx()).coerceIn(18f,size.height-4f),livePaint)
                             }
                         }
                     }
@@ -447,7 +448,7 @@ private fun OrbitHomeDashboard(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.End) {
-                    Text("قیمت لحظه‌ای: ${fmt(price)}", color=Color(0xFFFFD166), fontSize=12.sp, fontWeight=FontWeight.Bold)
+                    Text("آخرین قیمت کندل بسته‌شده: ${fmt(price)}", color=Color(0xFFFFD166), fontSize=12.sp, fontWeight=FontWeight.Bold)
                 }
             }
         }
