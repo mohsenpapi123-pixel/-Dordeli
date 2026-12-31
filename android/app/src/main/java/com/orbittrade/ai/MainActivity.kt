@@ -735,6 +735,7 @@ fun OrbitApp() {
     var busy by remember { mutableStateOf(false) }
     var marketItems by remember { mutableStateOf(listOf<JSONObject>()) }
     var marketWarnings by remember { mutableStateOf(listOf<String>()) }
+    var marketCatalogLoaded by remember { mutableStateOf(false) }
     var marketSearch by remember { mutableStateOf("") }
     var marketFilter by remember { mutableStateOf("ALL") }
     var marketsExpanded by remember { mutableStateOf(true) }
@@ -865,6 +866,7 @@ fun OrbitApp() {
                 val warnings = result.optJSONArray("warnings")
                 marketWarnings = if (warnings == null) emptyList() else
                     (0 until warnings.length()).map { warnings.optString(it) }
+                marketCatalogLoaded = true
             } catch (e: Exception) {
                 error = e.message ?: "Could not load market catalogue"
             }
@@ -1200,7 +1202,7 @@ fun OrbitApp() {
             context.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7301)
         }
         refreshSignal()
-        refreshMarkets()
+        // Load the full instrument catalogue only when the user opens Markets.
     }
 
     LaunchedEffect(Unit) {
@@ -1210,6 +1212,10 @@ fun OrbitApp() {
             delay(5 * 60_000L)
             requestOrbitImmediateScan(context.applicationContext)
         }
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == "markets" && !marketCatalogLoaded) refreshMarkets()
     }
 
     // Re-read persisted symbols whenever the watchlist page is opened.
