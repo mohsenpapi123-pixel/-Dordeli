@@ -157,3 +157,55 @@ def test_every_market_and_timeframe_uses_the_same_orbit_strategy_without_pair_ov
     assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
     assert any("استراتژی واحد ORBIT" in reason for reason in result.reasons)
     assert not any("استراتژی پژوهشی موقت" in reason for reason in result.reasons)
+
+
+
+def test_biquote_closed_market_blocks_signal_even_if_candle_age_looks_recent(monkeypatch):
+    quote = {
+        "market_state": "closed", "quote_stale": True,
+        "quote_age_seconds": 7200, "provider_symbol": "XAUUSD",
+    }
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(main, "provider_for", lambda symbol: "BIQUOTE_CFD")
+    monkeypatch.setattr(main, "get_biquote_market_state", lambda symbol: quote)
+    monkeypatch.setattr(
+        main, "get_candles",
+        lambda symbol, timeframe, limit: get_demo_candles("XAUUSD", timeframe, limit),
+    )
+    monkeypatch.setattr(main, "assess_data_age", lambda *args, **kwargs: _freshness("recent"))
+
+    result = main.signal("XAUUSD", "1h")
+
+    assert result.action == "hold"
+    assert result.signal_eligible is False
+    assert result.freshness_status == "closed"
+    assert result.market_state == "closed"
+    assert result.quote_age_seconds == 7200
+    assert result.stop_loss is None
+    assert any("بسته‌بودن بازار" in reason for reason in result.reasons)
+
+
+def test_biquote_stale_open_quote_blocks_signal(monkeypatch):
+    quote = {
+        "market_state": "open", "quote_stale": True,
+        "quote_age_seconds": 601, "provider_symbol": "XAUUSD",
+    }
+    monkeypatch.setattr(main, "data_mode", lambda: "live")
+    monkeypatch.setattr(main, "provider_for", lambda symbol: "BIQUOTE_CFD")
+    monkeypatch.setattr(main, "get_biquote_market_state", lambda symbol: quote)
+    monkeypatch.setattr(
+        main, "get_candles",
+        lambda symbol, timeframe, limit: get_demo_candles("XAUUSD", timeframe, limit),
+    )
+    monkeypatch.setattr(main, "assess_data_age", lambda *args, **kwargs: _freshness("recent"))
+
+    result = main.signal("XAUUSD", "1h")
+
+    assert result.action == "hold"
+    assert result.signal_eligible is False
+    assert result.freshness_status == "old"
+    assert result.market_state == "open"
+    assert result.quote_stale is True
+    assert result.quote_age_seconds == 601
+    assert result.stop_loss is None
+    assert any("مظنه" in reason and "قدیمی" in reason for reason in result.reasons)
