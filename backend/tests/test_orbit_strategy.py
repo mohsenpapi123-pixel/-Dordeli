@@ -47,6 +47,7 @@ def test_orbit_strategy_requires_bos_retest_ema_and_adx(monkeypatch, side):
 
     assert result.action == side
     assert result.score == 100
+    assert any("EMA200=" in reason for reason in result.reasons)
     assert result.probability_basis == "orbit_rule_confluence_uncalibrated"
     assert result.probability_up_pct + result.probability_down_pct == 100
     assert result.stop_loss is not None
@@ -76,6 +77,26 @@ def test_orbit_strategy_does_not_enter_without_immediate_retest(monkeypatch):
     assert result.take_profit_3 is None
 
 
-def test_orbit_strategy_requires_250_closed_candles():
+def test_orbit_strategy_uses_ema100_fallback_with_short_provider_history(monkeypatch):
+    import app.orbit_strategy as strategy
+
+    periods = []
+    def tracked_ema(values, period):
+        periods.append(period)
+        return 130.0 if period == 50 else 120.0
+
+    monkeypatch.setattr(strategy, "ema", tracked_ema)
+    monkeypatch.setattr(strategy, "adx", lambda *args: (30.0, 35.0, 10.0))
+    monkeypatch.setattr(strategy, "atr", lambda *args: 1.0)
+
+    # 150 candles represent the shorter H4 history returned by the live CFD feed.
+    result = analyze_orbit("XAUUSD", "4h", _setup("buy")[-150:])
+
+    assert result.action == "buy"
+    assert periods == [50, 100]
+    assert any("EMA100=" in reason for reason in result.reasons)
+
+
+def test_orbit_strategy_requires_at_least_100_closed_candles():
     with pytest.raises(ValueError, match="At least 100 closed candles"):
         analyze_orbit("XAUUSD", "15m", _setup("buy")[:99])
