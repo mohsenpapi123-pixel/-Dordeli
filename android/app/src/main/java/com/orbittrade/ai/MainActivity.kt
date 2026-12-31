@@ -2530,6 +2530,7 @@ fun OrbitApp() {
                             }
                         }
                     }
+                    item { OrbitPriceAlertsPanel(currentSymbol = selected) }
                     item {
                         Row(
                             Modifier.fillMaxWidth(),
