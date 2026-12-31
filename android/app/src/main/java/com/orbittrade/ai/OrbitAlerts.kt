@@ -135,8 +135,8 @@ fun OrbitPriceAlertsPanel(currentSymbol:String, currentTimeframe:String) {
  var soundEnabled by remember { mutableStateOf(prefs(c).getBoolean("sound_enabled",true)) }
  var revision by remember { mutableIntStateOf(0) }
  val items=remember(revision) { readAlerts(c).toList() }
- LaunchedEffect(currentSymbol) {
-  prefs(c).edit().putString("watched_symbol",currentSymbol).apply()
+ LaunchedEffect(currentSymbol,currentTimeframe) {
+  prefs(c).edit().putString("watched_symbol",currentSymbol).putString("watched_timeframe",currentTimeframe).apply()
   scheduleOrbitPriceAlerts(c)
   if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED && c is Activity) {
    ActivityCompat.requestPermissions(c,arrayOf(Manifest.permission.POST_NOTIFICATIONS),7301)
