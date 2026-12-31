@@ -1180,12 +1180,6 @@ fun OrbitApp() {
             .putString("watched_timeframe", chartTimeframe)
             .putBoolean("multi_watch_enabled", true).apply()
         scheduleOrbitPriceAlerts(context.applicationContext)
-        // While the app is open, check the watched markets every five minutes.
-        // Android WorkManager periodic jobs remain at its 15-minute minimum in background.
-        while (true) {
-            delay(5 * 60_000L)
-            requestOrbitImmediateScan(context.applicationContext)
-        }
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
             context is android.app.Activity) {
@@ -1193,6 +1187,15 @@ fun OrbitApp() {
         }
         refreshSignal()
         refreshMarkets()
+    }
+
+    LaunchedEffect(Unit) {
+        // In-app checks run every five minutes while the app remains open.
+        // Android WorkManager background periodic checks retain the 15-minute platform minimum.
+        while (true) {
+            delay(5 * 60_000L)
+            requestOrbitImmediateScan(context.applicationContext)
+        }
     }
 
     // Re-read persisted symbols whenever the watchlist page is opened.
