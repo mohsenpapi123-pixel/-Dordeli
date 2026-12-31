@@ -171,9 +171,11 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
        try {
         val signal = Api.signalForMonitoring(watchSymbol, watchFrame)
        val action = signal.optString("action", "hold").lowercase()
-       val eligible = signal.optBoolean("signal_eligible", false) &&
-        !signal.optBoolean("demo_data", true) &&
+       // A completed HTTP request is not enough to call this market scan healthy:
+       // only recent, non-demo market data counts toward the 18-pair coverage.
+       val freshData = !signal.optBoolean("demo_data", true) &&
         signal.optString("freshness_status") == "recent"
+       val eligible = signal.optBoolean("signal_eligible", false) && freshData
        val entry = signal.optDouble("entry", Double.NaN)
        val sl = signal.optDouble("stop_loss", Double.NaN)
        val tp1 = signal.optDouble("take_profit_1", Double.NaN)
@@ -243,7 +245,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
         signalPrefs.edit().remove("signal_fingerprint_$watchKey").apply()
         null
        }
-        Triple(watchKey, result, true)
+        Triple(watchKey, result, freshData)
        } catch (_: Exception) {
         Triple(watchKey, null, false)
        }
@@ -253,9 +255,11 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    }
    scanTasks.awaitAll()
   }
+  // Count only scans backed by recent, non-demo data; stale responses must not
+  // turn the overall monitor green just because the HTTP endpoint answered.
   var successfulScans = 0
-  for ((watchKey, result, succeeded) in scanResults) {
-   if (succeeded) {
+  for ((watchKey, result, freshData) in scanResults) {
+   if (freshData) {
     successfulScans++
     if (result == null) signalMap.remove(watchKey) else signalMap[watchKey] = result
    }
