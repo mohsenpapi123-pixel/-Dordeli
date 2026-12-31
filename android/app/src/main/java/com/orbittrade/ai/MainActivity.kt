@@ -1230,7 +1230,7 @@ fun OrbitApp() {
             while (true) {
                 val symbols = watchlistSymbols.toList()
                 refreshWatchlistQuotes(symbols)
-                delay(15_000)
+                delay(60_000)
             }
         }
     }
@@ -1239,7 +1239,7 @@ fun OrbitApp() {
         if (selectedTab == "accounts") {
             while (true) {
                 refreshAccount()
-                delay(15_000)
+                delay(60_000)
             }
         }
     }
@@ -1270,7 +1270,7 @@ fun OrbitApp() {
     LaunchedEffect(selected, chartTimeframe, selectedTab, marketDataInfo?.optBoolean("is_mt5", false)) {
         if ((selectedTab == "signals" || selectedTab == "technical") && marketDataInfo?.optBoolean("is_mt5", false) == true) {
             while (true) {
-                delay(2_000)
+                delay(15_000)
                 runCatching {
                     marketDataInfo = withContext(Dispatchers.IO) {
                         Api.marketStatus(selected, chartTimeframe)
