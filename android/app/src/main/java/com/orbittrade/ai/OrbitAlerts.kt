@@ -96,22 +96,23 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
     val tp2=signal.optDouble("take_profit_2",Double.NaN)
     val tp3=signal.optDouble("take_profit_3",Double.NaN)
     val fingerprint=listOf(action,entry,sl,tp1,tp2,tp3).joinToString("|")
+    val watchKey="${watched}_$watchedTimeframe"
     val signalPrefs=prefs(applicationContext)
-    val old=signalPrefs.getString("signal_fingerprint_$watched","")
+    val old=signalPrefs.getString("signal_fingerprint_$watchKey","")
     if(action in listOf("buy","sell") && signal.optBoolean("signal_eligible",false) && fingerprint!=old) {
-     notifyOrbit(applicationContext,"سیگنال جدید $watched", "سیگنال ${action.uppercase()} صادر شد. ورود: $entry • حد ضرر: $sl • TP1: $tp1 • TP2: $tp2 • TP3: $tp3", (watched.hashCode() xor 101))
-     signalPrefs.edit().putString("signal_fingerprint_$watched",fingerprint)
-      .putBoolean("near_entry_$watched",false).putBoolean("near_sl_$watched",false)
-      .putBoolean("near_tp1_$watched",false).putBoolean("near_tp2_$watched",false)
-      .putBoolean("near_tp3_$watched",false).apply()
+     notifyOrbit(applicationContext,"سیگنال جدید $watched", "سیگنال ${action.uppercase()} صادر شد. ورود: $entry • حد ضرر: $sl • TP1: $tp1 • TP2: $tp2 • TP3: $tp3", (watchKey.hashCode() xor 101))
+     signalPrefs.edit().putString("signal_fingerprint_$watchKey",fingerprint)
+      .putBoolean("near_entry_$watchKey",false).putBoolean("near_sl_$watchKey",false)
+      .putBoolean("near_tp1_$watchKey",false).putBoolean("near_tp2_$watchKey",false)
+      .putBoolean("near_tp3_$watchKey",false).apply()
     }
     val cs=Api.candles(watched,"1m",2)
     val price=cs.optJSONObject(cs.length()-1)?.optDouble("close",Double.NaN) ?: Double.NaN
-    if(price.isFinite() && price>0 && action in listOf("buy","sell") && fingerprint==signalPrefs.getString("signal_fingerprint_$watched","")) {
+    if(price.isFinite() && price>0 && action in listOf("buy","sell") && fingerprint==signalPrefs.getString("signal_fingerprint_$watchKey","")) {
      val threshold=price*0.0015
      fun near(key:String,level:Double,label:String) {
       if(level.isFinite() && level>0 && kotlin.math.abs(price-level)<=threshold && !signalPrefs.getBoolean("$key$watched",false)) {
-       notifyOrbit(applicationContext,"نزدیک‌شدن قیمت $watched","قیمت به محدوده $label نزدیک شد. قیمت فعلی: $price • سطح: $level", watched.hashCode() xor key.hashCode())
+       notifyOrbit(applicationContext,"نزدیک‌شدن قیمت $watched","قیمت به محدوده $label نزدیک شد. قیمت فعلی: $price • سطح: $level", watchKey.hashCode() xor key.hashCode())
        signalPrefs.edit().putBoolean("$key$watched",true).apply()
       }
      }
