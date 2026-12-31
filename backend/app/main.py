@@ -281,6 +281,12 @@ def _trend_freshness(candle: Candle, timeframe: str, market: str, symbol: str) -
     completed_at = candle.timestamp.astimezone(timezone.utc) + timedelta(minutes=30)
     age = max(0, int((datetime.now(timezone.utc) - completed_at).total_seconds()))
     threshold = 2 * 3600 if market != "crypto" else 45 * 60
+    if provider_for(symbol) == "BIQUOTE_CFD":
+        quote = get_biquote_market_state(symbol)
+        if quote["market_state"] == "open":
+            threshold = 40 * 60
+            if quote["quote_stale"] or quote["quote_age_seconds"] > 300:
+                threshold = 0
     return {
         "data_age_seconds": age,
         "freshness_threshold_seconds": threshold,
