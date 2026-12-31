@@ -37,18 +37,23 @@ private fun saveAlerts(c: Context, items: List<JSONObject>) {
  val a=JSONArray(); items.forEach { a.put(it) }; prefs(c).edit().putString(ALERTS_KEY,a.toString()).apply()
 }
 private fun notifyOrbit(c: Context,title:String,body:String,id:Int) {
+ val soundEnabled = prefs(c).getBoolean("sound_enabled",true)
+ val channelId = if(soundEnabled) "${ALERT_CHANNEL}_sound" else "${ALERT_CHANNEL}_silent"
  if(Build.VERSION.SDK_INT>=26) {
   val m=c.getSystemService(NotificationManager::class.java)
-  m.createNotificationChannel(NotificationChannel(ALERT_CHANNEL,"هشدارهای بازار ORBIT",NotificationManager.IMPORTANCE_HIGH))
+  val soundChannel=NotificationChannel("${ALERT_CHANNEL}_sound","هشدارهای بازار ORBIT • با صدا",NotificationManager.IMPORTANCE_HIGH)
+  val silentChannel=NotificationChannel("${ALERT_CHANNEL}_silent","هشدارهای بازار ORBIT • بی‌صدا",NotificationManager.IMPORTANCE_HIGH)
+  silentChannel.setSound(null,null)
+  m.createNotificationChannel(soundChannel)
+  m.createNotificationChannel(silentChannel)
  }
  if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) return
- val n=NotificationCompat.Builder(c,ALERT_CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
+ val builder=NotificationCompat.Builder(c,channelId).setSmallIcon(android.R.drawable.ic_dialog_info)
   .setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
-  .setPriority(NotificationCompat.PRIORITY_HIGH)
-  .setDefaults(if(prefs(c).getBoolean("sound_enabled",true)) NotificationCompat.DEFAULT_ALL
-   else (NotificationCompat.DEFAULT_LIGHTS or NotificationCompat.DEFAULT_VIBRATE))
-  .setAutoCancel(true).build()
- NotificationManagerCompat.from(c).notify(id,n)
+  .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true)
+ if(Build.VERSION.SDK_INT<26) builder.setDefaults(if(soundEnabled) NotificationCompat.DEFAULT_ALL
+  else (NotificationCompat.DEFAULT_LIGHTS or NotificationCompat.DEFAULT_VIBRATE))
+ NotificationManagerCompat.from(c).notify(id,builder.build())
 }
 fun scheduleOrbitPriceAlerts(c:Context) {
  val req=PeriodicWorkRequestBuilder<OrbitPriceAlertWorker>(15,TimeUnit.MINUTES).addTag("orbit-price-alerts").build()
