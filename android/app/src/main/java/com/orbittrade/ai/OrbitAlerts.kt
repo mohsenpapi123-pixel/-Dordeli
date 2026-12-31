@@ -111,9 +111,9 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
     if(price.isFinite() && price>0 && action in listOf("buy","sell") && fingerprint==signalPrefs.getString("signal_fingerprint_$watchKey","")) {
      val threshold=price*0.0015
      fun near(key:String,level:Double,label:String) {
-      if(level.isFinite() && level>0 && kotlin.math.abs(price-level)<=threshold && !signalPrefs.getBoolean("$key$watched",false)) {
+      if(level.isFinite() && level>0 && kotlin.math.abs(price-level)<=threshold && !signalPrefs.getBoolean("$key$watchKey",false)) {
        notifyOrbit(applicationContext,"نزدیک‌شدن قیمت $watched","قیمت به محدوده $label نزدیک شد. قیمت فعلی: $price • سطح: $level", watchKey.hashCode() xor key.hashCode())
-       signalPrefs.edit().putBoolean("$key$watched",true).apply()
+       signalPrefs.edit().putBoolean("$key$watchKey",true).apply()
       }
      }
      near("near_entry_",entry,"ورود")
