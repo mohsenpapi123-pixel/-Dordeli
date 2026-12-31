@@ -168,6 +168,72 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
     .putString("multi_watch_status", "offline").apply()
    return Result.retry()
   }
+  // Evaluate active signal levels against the latest one-minute candle.
+  // Notifications are edge-triggered and reset only when a genuinely new signal fingerprint arrives.
+  val completedSignals = runCatching { JSONArray(signalPrefs.getString("multi_watch_history", "[]") ?: "[]") }
+   .getOrElse { JSONArray() }
+  for ((watchKey, item) in signalMap.toMap()) {
+   if (item.optBoolean("stale", false)) continue
+   val symbol = item.optString("symbol")
+   val action = item.optString("action").lowercase()
+   val entry = item.optDouble("entry", Double.NaN)
+   val sl = item.optDouble("stop_loss", Double.NaN)
+   val tp1 = item.optDouble("take_profit_1", Double.NaN)
+   val tp2 = item.optDouble("take_profit_2", Double.NaN)
+   val tp3 = item.optDouble("take_profit_3", Double.NaN)
+   if (action !in listOf("buy", "sell") || !entry.isFinite() || !sl.isFinite() ||
+       !tp1.isFinite() || entry <= 0 || sl <= 0 || tp1 <= 0) continue
+   val candle = runCatching {
+    val candles = Api.candles(symbol, "1m", 2)
+    candles.optJSONObject(candles.length() - 1)
+   }.getOrNull() ?: continue
+   val price = candle.optDouble("close", Double.NaN)
+   val high = candle.optDouble("high", price)
+   val low = candle.optDouble("low", price)
+   if (!price.isFinite() || price <= 0 || !high.isFinite() || !low.isFinite()) continue
+   val buy = action == "buy"
+   val nearEntry = kotlin.math.abs(price - entry) <= entry * 0.001
+   val nearSl = kotlin.math.abs(price - sl) <= sl * 0.001
+   val nearTp1 = kotlin.math.abs(price - tp1) <= tp1 * 0.001
+   val nearTp2 = tp2.isFinite() && tp2 > 0 && kotlin.math.abs(price - tp2) <= tp2 * 0.001
+   val nearTp3 = tp3.isFinite() && tp3 > 0 && kotlin.math.abs(price - tp3) <= tp3 * 0.001
+   fun alertOnce(key: String, title: String, body: String) {
+    val prefKey = "${key}_$watchKey"
+    if (!signalPrefs.getBoolean(prefKey, false)) {
+     if (notifyOrbit(applicationContext, title, body, prefKey.hashCode())) {
+      signalPrefs.edit().putBoolean(prefKey, true).apply()
+     }
+    }
+   }
+   if (nearEntry) alertOnce("near_entry", "قیمت به ورود نزدیک شد • $symbol", "قیمت فعلی: $price • Entry: $entry • ${action.uppercase()} • ${item.optString("timeframe")}")
+   if (nearSl) alertOnce("near_sl", "هشدار نزدیک‌شدن به حد ضرر • $symbol", "قیمت فعلی: $price • SL: $sl")
+   if (nearTp1) alertOnce("near_tp1", "قیمت به هدف اول نزدیک شد • $symbol", "قیمت فعلی: $price • TP1: $tp1")
+   if (nearTp2) alertOnce("near_tp2", "قیمت به هدف دوم نزدیک شد • $symbol", "قیمت فعلی: $price • TP2: $tp2")
+   if (nearTp3) alertOnce("near_tp3", "قیمت به هدف سوم نزدیک شد • $symbol", "قیمت فعلی: $price • TP3: $tp3")
+   val slHit = if (buy) low <= sl else high >= sl
+   val tp1Hit = if (buy) high >= tp1 else low <= tp1
+   val terminal = when {
+    slHit && tp1Hit -> "ambiguous" // Both levels were inside the same 1m candle; do not guess which came first.
+    slHit -> "stop_loss"
+    tp1Hit -> "take_profit_1"
+    else -> ""
+   }
+   if (terminal.isNotEmpty()) {
+    val title = when (terminal) {
+     "stop_loss" -> "حد ضرر فعال شد • $symbol"
+     "take_profit_1" -> "هدف اول محقق شد • $symbol"
+     else -> "برخورد مبهم SL و TP1 • $symbol"
+    }
+    notifyOrbit(applicationContext, title, "سیگنال ${action.uppercase()} • ${item.optString("timeframe")} • بازه کندل یک‌دقیقه‌ای: $low تا $high", (watchKey.hashCode() xor terminal.hashCode()))
+    item.put("status", terminal).put("closed_at", System.currentTimeMillis()).put("last_price", price)
+    completedSignals.put(item)
+    signalMap.remove(watchKey)
+   } else {
+    item.put("last_price", price)
+   }
+  }
+  while (completedSignals.length() > 100) completedSignals.remove(0)
+  signalPrefs.edit().putString("multi_watch_history", completedSignals.toString()).apply()
   val dashboardSignals = JSONArray()
   signalMap.values.forEach { dashboardSignals.put(it) }
   signalPrefs.edit().putString("multi_watch_signals", dashboardSignals.toString())
