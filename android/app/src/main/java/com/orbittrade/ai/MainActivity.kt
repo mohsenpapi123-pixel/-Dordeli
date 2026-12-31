@@ -330,7 +330,10 @@ private fun OrbitHomeDashboard(
     val freshFeed = !demoFeed && signal?.optString("freshness_status") == "recent"
     val high = candles.mapNotNull { it.optDouble("high").takeIf { v -> v.isFinite() && v > 0 } }.maxOrNull()
     val low = candles.mapNotNull { it.optDouble("low").takeIf { v -> v.isFinite() && v > 0 } }.minOrNull()
-    val latestTime = candles.lastOrNull()?.optString("time")?.takeIf { !it.isNullOrBlank() && it != "null" } ?: "—"
+    val latestTime = candles.lastOrNull()?.let { bar ->
+        bar.optString("timestamp").takeIf { !it.isNullOrBlank() && it != "null" }
+            ?: bar.optString("time").takeIf { !it.isNullOrBlank() && it != "null" }
+    } ?: "—"
     val fmt: (Double?) -> String = { v -> v?.let { String.format(java.util.Locale.US, "%,.2f", it) } ?: "—" }
     val positive = dailyChange?.let { it >= 0 } ?: false
     val cyan = AccentCyan
