@@ -4,7 +4,7 @@ name: ORBIT Dashboard APK Verification
 on:
   push:
     branches:
-      - feature/mtf-backtest-stage-8
+      - development
     paths:
       - 'android/**'
       - '.github/workflows/orbit-dashboard-build.yml'
@@ -21,7 +21,7 @@ jobs:
       - name: Checkout development branch
         uses: actions/checkout@v4
         with:
-          ref: feature/mtf-backtest-stage-8
+          ref: development
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
