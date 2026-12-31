@@ -298,6 +298,7 @@ private fun OrbitHomeDashboard(
     isRefreshing: Boolean
 ) {
     val dashboardContext = LocalContext.current
+    val scanLifecycleOwner = LocalLifecycleOwner.current
     var monitoredSignals by remember { mutableStateOf(listOf<JSONObject>()) }
     var recentSignalEvents by remember { mutableStateOf(listOf<JSONObject>()) }
     var pendingSignalNotifications by remember { mutableIntStateOf(0) }
@@ -327,6 +328,17 @@ private fun OrbitHomeDashboard(
                     .getString("multi_watch_pending_notifications", "[]") ?: "[]").length()
             }.getOrDefault(0)
             delay(15_000)
+        }
+    }
+    // While the dashboard is visible, request an expedited scan about every 30 seconds.
+    // WorkManager deduplicates requests while a scan is still running; Android may still
+    // defer execution under battery/network restrictions.
+    LaunchedEffect(scanLifecycleOwner) {
+        while (true) {
+            if (scanLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                requestOrbitImmediateScan(dashboardContext.applicationContext)
+            }
+            delay(30_000)
         }
     }
     val closes = candles.mapNotNull { it.optDouble("close").takeIf { v -> v.isFinite() && v > 0.0 } }
@@ -401,6 +413,17 @@ private fun OrbitHomeDashboard(
                                     color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text("ورود: ${item.optString("entry")}  |  SL: ${item.optString("stop_loss")}  |  TP1: ${item.optString("take_profit_1")}",
                                     color = Color(0xFFB7D3F2), fontSize = 10.sp)
+                                val opportunity = item.optString("opportunity_status")
+                                if (opportunity.isNotBlank()) {
+                                    val opportunityLabel = when (opportunity) {
+                                        "entry_ready" -> "قیمت به محدوده ورود رسیده"
+                                        "entry_missed" -> "ورود اولیه ازدست‌رفته؛ منتظر فرصت تازه"
+                                        else -> "در انتظار رسیدن به ورود"
+                                    }
+                                    Text(opportunityLabel,
+                                        color = if (opportunity == "entry_ready") Color(0xFF42D9B0) else Color(0xFFFFC15A),
+                                        fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
                                 if (item.optBoolean("stale", false)) {
                                     Text("آخرین سیگنال معتبر؛ بررسی جدید ناموفق بود", color = Color(0xFFFFC15A), fontSize = 9.sp)
                                 }
