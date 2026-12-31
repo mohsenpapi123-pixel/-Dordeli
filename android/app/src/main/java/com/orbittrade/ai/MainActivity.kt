@@ -300,6 +300,7 @@ private fun OrbitHomeDashboard(
     val dashboardContext = LocalContext.current
     var monitoredSignals by remember { mutableStateOf(listOf<JSONObject>()) }
     var recentSignalEvents by remember { mutableStateOf(listOf<JSONObject>()) }
+    var pendingSignalNotifications by remember { mutableIntStateOf(0) }
     var monitorStatus by remember { mutableStateOf("starting") }
     var monitorLastChecked by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
@@ -321,6 +322,10 @@ private fun OrbitHomeDashboard(
                 (0 until array.length()).mapNotNull { array.optJSONObject(it) }
                     .sortedByDescending { it.optLong("detected_at", 0L) }.take(5)
             }.getOrDefault(emptyList())
+            pendingSignalNotifications = runCatching {
+                org.json.JSONArray(dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
+                    .getString("multi_watch_pending_notifications", "[]") ?: "[]").length()
+            }.getOrDefault(0)
             delay(15_000)
         }
     }
@@ -405,6 +410,10 @@ private fun OrbitHomeDashboard(
                                 fontWeight = FontWeight.Black, fontSize = 13.sp)
                         }
                     }
+                }
+                if (pendingSignalNotifications > 0) {
+                    Text("$pendingSignalNotifications اعلان سیگنال در انتظار ارسال است؛ مجوز اعلان و اتصال اینترنت را بررسی کنید.",
+                        color = Color(0xFFFFC15A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
                 if (recentSignalEvents.isNotEmpty()) {
                     Text("آخرین سیگنال‌های ثبت‌شده", color = Color(0xFF8BD8FF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
