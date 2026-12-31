@@ -10,6 +10,9 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
+import androidx.work.Constraints
+import androidx.work.NetworkType
+import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -25,6 +28,10 @@ import com.orbittrade.ai.data.Api
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 private const val ALERT_PREFS = "orbit_price_alerts"
 private const val ALERTS_KEY = "items"
 private const val ALERT_CHANNEL = "orbit_market_alerts"
@@ -36,7 +43,7 @@ private fun readAlerts(c: Context): MutableList<JSONObject> {
 private fun saveAlerts(c: Context, items: List<JSONObject>) {
  val a=JSONArray(); items.forEach { a.put(it) }; prefs(c).edit().putString(ALERTS_KEY,a.toString()).apply()
 }
-private fun notifyOrbit(c: Context,title:String,body:String,id:Int) {
+private fun notifyOrbit(c: Context,title:String,body:String,id:Int): Boolean {
  val soundEnabled = prefs(c).getBoolean("sound_enabled",true)
  val channelId = if(soundEnabled) "${ALERT_CHANNEL}_sound" else "${ALERT_CHANNEL}_silent"
  if(Build.VERSION.SDK_INT>=26) {
@@ -47,16 +54,21 @@ private fun notifyOrbit(c: Context,title:String,body:String,id:Int) {
   m.createNotificationChannel(soundChannel)
   m.createNotificationChannel(silentChannel)
  }
- if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) return
+ if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) return false
+ if(!NotificationManagerCompat.from(c).areNotificationsEnabled()) return false
  val builder=NotificationCompat.Builder(c,channelId).setSmallIcon(android.R.drawable.ic_dialog_info)
   .setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
   .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true)
  if(Build.VERSION.SDK_INT<26) builder.setDefaults(if(soundEnabled) NotificationCompat.DEFAULT_ALL
   else (NotificationCompat.DEFAULT_LIGHTS or NotificationCompat.DEFAULT_VIBRATE))
  NotificationManagerCompat.from(c).notify(id,builder.build())
+ return true
 }
 fun scheduleOrbitPriceAlerts(c:Context) {
- val req=PeriodicWorkRequestBuilder<OrbitPriceAlertWorker>(15,TimeUnit.MINUTES).addTag("orbit-price-alerts").build()
+ val constraints=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+ val req=PeriodicWorkRequestBuilder<OrbitPriceAlertWorker>(15,TimeUnit.MINUTES)
+  .setConstraints(constraints).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS)
+  .addTag("orbit-price-alerts").build()
  WorkManager.getInstance(c).enqueueUniquePeriodicWork("orbit-price-alerts",ExistingPeriodicWorkPolicy.UPDATE,req)
 }
 class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
@@ -86,49 +98,83 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    } catch(_:Exception) { }
   }
   if(changed) saveAlerts(applicationContext,items)
-  // Scan all requested instruments across every supported chart timeframe.
+  // Keep the last known valid signals visible if a temporary request fails.
+  // Scan the three instruments concurrently, with their six supported frames in order.
   val watchSymbols = listOf("NAS100", "US30", "XAUUSD")
   val watchFrames = listOf("1m", "5m", "15m", "1h", "4h", "1d")
   val signalPrefs = prefs(applicationContext)
-  val dashboardSignals = JSONArray()
-  for (watchSymbol in watchSymbols) {
-   for (watchFrame in watchFrames) {
-    val watchKey = "${watchSymbol}_$watchFrame"
-    try {
-     val signal = Api.signal(watchSymbol, watchFrame)
-     val action = signal.optString("action", "hold").lowercase()
-     val eligible = signal.optBoolean("signal_eligible", false) &&
-      signal.optBoolean("demo_data", false).not() &&
-      signal.optString("freshness_status") == "recent"
-     val entry = signal.optDouble("entry", Double.NaN)
-     val sl = signal.optDouble("stop_loss", Double.NaN)
-     val tp1 = signal.optDouble("take_profit_1", Double.NaN)
-     val tp2 = signal.optDouble("take_profit_2", Double.NaN)
-     val tp3 = signal.optDouble("take_profit_3", Double.NaN)
-     val fingerprint = listOf(action, entry, sl, tp1, tp2, tp3).joinToString("|")
-     if (action in listOf("buy", "sell") && eligible) {
-      dashboardSignals.put(JSONObject().put("symbol", watchSymbol).put("timeframe", watchFrame)
-       .put("action", action).put("entry", entry).put("stop_loss", sl)
-       .put("take_profit_1", tp1).put("take_profit_2", tp2).put("take_profit_3", tp3)
-       .put("score", signal.optInt("score", 0)).put("checked_at", System.currentTimeMillis()))
-      val old = signalPrefs.getString("signal_fingerprint_$watchKey", "")
-      if (fingerprint != old) {
-       notifyOrbit(applicationContext, "سیگنال جدید $watchSymbol",
-        "${action.uppercase()} • تایم‌فریم $watchFrame • ورود: $entry • حد ضرر: $sl • TP1: $tp1",
-        watchKey.hashCode() xor 101)
-       signalPrefs.edit().putString("signal_fingerprint_$watchKey", fingerprint)
-        .putBoolean("near_entry_$watchKey", false).putBoolean("near_sl_$watchKey", false)
-        .putBoolean("near_tp1_$watchKey", false).putBoolean("near_tp2_$watchKey", false)
-        .putBoolean("near_tp3_$watchKey", false).apply()
+  val stored = runCatching { JSONArray(signalPrefs.getString("multi_watch_signals", "[]") ?: "[]") }
+   .getOrElse { JSONArray() }
+  val signalMap = LinkedHashMap<String, JSONObject>()
+  for (i in 0 until stored.length()) {
+   val item = stored.optJSONObject(i) ?: continue
+   signalMap["${item.optString("symbol")}_${item.optString("timeframe")}"] = JSONObject(item.toString()).put("stale", true)
+  }
+  val scanResults = coroutineScope {
+   watchSymbols.map { watchSymbol ->
+    async(Dispatchers.IO) {
+     watchFrames.map { watchFrame ->
+      val watchKey = "${watchSymbol}_$watchFrame"
+      try {
+       val signal = Api.signalForMonitoring(watchSymbol, watchFrame)
+       val action = signal.optString("action", "hold").lowercase()
+       val eligible = signal.optBoolean("signal_eligible", false) &&
+        !signal.optBoolean("demo_data", true) &&
+        signal.optString("freshness_status") == "recent"
+       val entry = signal.optDouble("entry", Double.NaN)
+       val sl = signal.optDouble("stop_loss", Double.NaN)
+       val tp1 = signal.optDouble("take_profit_1", Double.NaN)
+       val tp2 = signal.optDouble("take_profit_2", Double.NaN)
+       val tp3 = signal.optDouble("take_profit_3", Double.NaN)
+       val fingerprint = listOf(action, entry, sl, tp1, tp2, tp3).joinToString("|")
+       val result = if (action in listOf("buy", "sell") && eligible) {
+        val item = JSONObject().put("symbol", watchSymbol).put("timeframe", watchFrame)
+         .put("action", action).put("entry", entry).put("stop_loss", sl)
+         .put("take_profit_1", tp1).put("take_profit_2", tp2).put("take_profit_3", tp3)
+         .put("score", signal.optInt("score", 0)).put("checked_at", System.currentTimeMillis())
+         .put("stale", false)
+        val old = signalPrefs.getString("signal_fingerprint_$watchKey", "")
+        if (fingerprint != old) {
+         val sent = notifyOrbit(applicationContext, "سیگنال جدید $watchSymbol",
+          "${action.uppercase()} • تایم‌فریم $watchFrame • ورود: $entry • حد ضرر: $sl • TP1: $tp1",
+          watchKey.hashCode() xor 101)
+         if (sent) signalPrefs.edit().putString("signal_fingerprint_$watchKey", fingerprint)
+          .putBoolean("near_entry_$watchKey", false).putBoolean("near_sl_$watchKey", false)
+          .putBoolean("near_tp1_$watchKey", false).putBoolean("near_tp2_$watchKey", false)
+          .putBoolean("near_tp3_$watchKey", false).apply()
+        }
+        item
+       } else {
+        signalPrefs.edit().remove("signal_fingerprint_$watchKey").apply()
+        null
+       }
+       Triple(watchKey, result, true)
+      } catch (_: Exception) {
+       Triple(watchKey, null, false)
       }
-     } else {
-      signalPrefs.edit().remove("signal_fingerprint_$watchKey").apply()
      }
-    } catch (_: Exception) { }
+    }
+   }.awaitAll().flatten()
+  }
+  var successfulScans = 0
+  for ((watchKey, result, succeeded) in scanResults) {
+   if (succeeded) {
+    successfulScans++
+    if (result == null) signalMap.remove(watchKey) else signalMap[watchKey] = result
    }
   }
+  if (successfulScans == 0) {
+   signalPrefs.edit().putLong("multi_watch_attempt_at", System.currentTimeMillis())
+    .putString("multi_watch_status", "offline").apply()
+   return Result.retry()
+  }
+  val dashboardSignals = JSONArray()
+  signalMap.values.forEach { dashboardSignals.put(it) }
   signalPrefs.edit().putString("multi_watch_signals", dashboardSignals.toString())
-   .putLong("multi_watch_checked_at", System.currentTimeMillis()).apply()
+   .putLong("multi_watch_checked_at", System.currentTimeMillis())
+   .putLong("multi_watch_attempt_at", System.currentTimeMillis())
+   .putInt("multi_watch_success_count", successfulScans)
+   .putString("multi_watch_status", if (successfulScans == 18) "ok" else "partial").apply()
   return Result.success()
  }
 }
