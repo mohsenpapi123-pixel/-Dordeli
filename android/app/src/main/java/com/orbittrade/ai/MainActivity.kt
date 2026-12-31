@@ -350,71 +350,14 @@ private fun OrbitHomeDashboard(
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = navy), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().height(188.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("🪙  XAUUSD", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-                    Text("طلا / دلار آمریکا", color = Color(0xFFD8E8FF), fontSize = 12.sp)
+                    Text(symbol.uppercase(), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    Text(when (symbol.uppercase()) { "XAUUSD" -> "طلا / دلار آمریکا"; "NAS100" -> "شاخص نزدک ۱۰۰"; "US30" -> "شاخص داوجونز"; "UKOIL" -> "نفت برنت"; "USOIL" -> "نفت خام آمریکا"; "EURUSD" -> "یورو / دلار آمریکا"; "GBPUSD" -> "پوند / دلار آمریکا"; "USDJPY" -> "دلار / ین ژاپن"; "BTCUSDT" -> "بیت‌کوین / تتر"; "ETHUSDT" -> "اتریوم / تتر"; else -> "قیمت بازار • ${symbol.uppercase()}" }, color = Color(0xFFD8E8FF), fontSize = 12.sp)
                     Text(fmt(price), color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Black, maxLines = 1)
                     Text(dailyChange?.let { (if (positive) "▲ +" else "▼ ") + String.format(java.util.Locale.US, "%.2f%%", it) } ?: "تغییر روزانه: —",
                         color = if (dailyChange == null) Color.LightGray else if (positive) Color(0xFF2EE68B) else Color(0xFFFF687A), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("تایم‌فریم ${timeframe.uppercase()}", color = Color(0xFFB7D3F2), fontSize = 10.sp)
                 }
-                Box(Modifier.weight(0.95f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF172A42), Color(0xFF5B3B16), Color(0xFF101D32)))), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val goldTop = listOf(Color(0xFFFFF3B0), Color(0xFFFFD75E), Color(0xFFD58A12))
-                        val goldFront = listOf(Color(0xFFFFD65A), Color(0xFFE6A51D), Color(0xFF9B5708))
-                        val goldSide = listOf(Color(0xFFE6A12A), Color(0xFF9A5208), Color(0xFF633405))
-                        val edge = Color(0xFFFFE7A0).copy(alpha = .82f)
-
-                        // Subtle warm halo and a grounded shadow make the bullion sit in the scene.
-                        drawCircle(Color(0xFFFFB52E).copy(alpha = .10f), size.minDimension * .34f,
-                            center = Offset(size.width * .55f, size.height * .48f))
-                        drawOval(Color(0xFF030914).copy(alpha = .62f),
-                            topLeft = Offset(size.width * .12f, size.height * .76f),
-                            size = Size(size.width * .78f, size.height * .13f))
-
-                        fun ingot(x: Float, y: Float, w: Float, h: Float) {
-                            val a = Offset(x, y)
-                            val b = Offset(x + w * .62f, y - h * .22f)
-                            val c = Offset(x + w * 1.30f, y + h * .02f)
-                            val d = Offset(x + w * .68f, y + h * .27f)
-                            val front = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(a.x, a.y); lineTo(d.x, d.y)
-                                lineTo(d.x, d.y + h * .70f); lineTo(x + w * .02f, y + h * .48f); close()
-                            }
-                            val side = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(d.x, d.y); lineTo(c.x, c.y)
-                                lineTo(c.x - w * .02f, c.y + h * .48f)
-                                lineTo(d.x, d.y + h * .70f); close()
-                            }
-                            val top = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
-                            }
-                            drawPath(front, Brush.linearGradient(goldFront, start = Offset(x, y), end = Offset(x, y + h)))
-                            drawPath(side, Brush.linearGradient(goldSide, start = Offset(d.x, y), end = Offset(c.x, y + h)))
-                            drawPath(top, Brush.linearGradient(goldTop, start = Offset(x, y), end = Offset(c.x, y + h * .2f)))
-                            // Beveled rim and polished highlights.
-                            drawLine(edge, a, b, 1.25.dp.toPx())
-                            drawLine(edge.copy(alpha = .65f), b, c, 1.1.dp.toPx())
-                            drawLine(Color(0xFF8A4B08).copy(alpha = .75f), d, c, 1.dp.toPx())
-                            drawLine(Color(0xFFFFE7A0).copy(alpha = .55f),
-                                Offset(x + w * .12f, y + h * .12f),
-                                Offset(d.x - w * .08f, d.y + h * .11f), 1.dp.toPx())
-                            // Small stamped hallmark on the upper face.
-                            val stamp = androidx.compose.ui.graphics.Path().apply {
-                                moveTo(x + w * .40f, y + h * .025f)
-                                lineTo(x + w * .55f, y + h * .075f)
-                                lineTo(x + w * .70f, y + h * .02f)
-                            }
-                            drawPath(stamp, Color(0xFF9A620F).copy(alpha = .55f),
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1.dp.toPx()))
-                        }
-
-                        val unit = size.width
-                        // Three separate ingots with staggered depth and perspective.
-                        ingot(unit * .10f, size.height * .57f, unit * .30f, size.height * .25f)
-                        ingot(unit * .31f, size.height * .43f, unit * .34f, size.height * .29f)
-                        ingot(unit * .43f, size.height * .27f, unit * .34f, size.height * .30f)
-                    }
-                }
+                Box(Modifier.weight(0.95f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF172A42), Color(0xFF244765), Color(0xFF101D32)))), contentAlignment = Alignment.Center) {\n                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {\n                        Text(when (symbol.uppercase()) { "XAUUSD" -> "Au"; "NAS100" -> "NDX"; "US30" -> "DJI"; "UKOIL", "USOIL" -> "OIL"; "EURUSD", "GBPUSD", "USDJPY" -> "FX"; "BTCUSDT" -> "₿"; "ETHUSDT" -> "Ξ"; else -> symbol.take(5) }, color = Color(0xFF8BD8FF), fontSize = 34.sp, fontWeight = FontWeight.Black)\n                        Text(symbol.uppercase(), color = Color(0xFFD8E8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)\n                    }\n                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -424,8 +367,8 @@ private fun OrbitHomeDashboard(
                 }
             }
             stat("آخرین به‌روزرسانی", latestTime.take(10), "◷")
-            stat("بالاترین امروز", fmt(high), "↗")
-            stat("پایین‌ترین امروز", fmt(low), "↓")
+            stat("بالاترین بازه", fmt(high), "↗")
+            stat("پایین‌ترین بازه", fmt(low), "↓")
             stat("تغییر روزانه", dailyChange?.let { String.format(java.util.Locale.US,"%+.2f%%",it) } ?: "—", "▮", if (positive) Color(0xFF35E68B) else Color(0xFFFF7B88))
         }
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B32)), modifier = Modifier.fillMaxWidth()) {
