@@ -306,18 +306,33 @@ def get_demo_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> li
 
 def _get_json(url: str) -> dict | list:
     request = Request(url, headers={"User-Agent": "OrbitTradeAI/0.1", "Accept": "application/json"})
-    try:
-        with urlopen(request, timeout=settings.market_data_timeout_seconds) as response:
-            payload = response.read().decode("utf-8")
-        return json.loads(payload)
-    except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
-        # Provider URLs may contain credentials in query parameters (for example,
-        # Twelve Data's apikey). Never echo the raw exception/URL into API errors.
-        status = getattr(exc, "code", None)
-        reason = f"HTTP {status}" if status is not None else type(exc).__name__
-        raise MarketDataUnavailable(
-            f"Market data provider request failed ({reason})."
-        ) from exc
+    last_error = None
+    # One short retry absorbs transient network resets without allowing a
+    # provider outage to stall the scanner for an extended period.
+    for attempt in range(2):
+        try:
+            with urlopen(request, timeout=settings.market_data_timeout_seconds) as response:
+                payload = response.read().decode("utf-8")
+            return json.loads(payload)
+        except HTTPError as exc:
+            last_error = exc
+            if attempt == 0 and exc.code in {429, 500, 502, 503, 504}:
+                time.sleep(0.25)
+                continue
+            break
+        except (URLError, TimeoutError, OSError, ValueError) as exc:
+            last_error = exc
+            if attempt == 0 and isinstance(exc, (URLError, TimeoutError, OSError)):
+                time.sleep(0.25)
+                continue
+            break
+    # Provider URLs may contain credentials in query parameters (for example,
+    # Twelve Data's apikey). Never echo the raw exception/URL into API errors.
+    status = getattr(last_error, "code", None)
+    reason = f"HTTP {status}" if status is not None else type(last_error).__name__
+    raise MarketDataUnavailable(
+        f"Market data provider request failed ({reason})."
+    ) from last_error
 
 
 def _binance_candles(symbol: str, timeframe: str, limit: int) -> list[Candle]:
