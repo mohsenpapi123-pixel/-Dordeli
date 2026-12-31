@@ -795,6 +795,9 @@ fun OrbitApp() {
     fun refreshSignal() {
         val requestedSymbol = selected
         val requestedTimeframe = chartTimeframe
+        context.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
+            .edit().putString("watched_symbol", requestedSymbol)
+            .putString("watched_timeframe", requestedTimeframe).apply()
         val requestKey = "$requestedSymbol|$requestedTimeframe"
         val requestId = ++signalRequestId
         if (loadedAnalysisKey != requestKey) {
@@ -2148,7 +2151,7 @@ fun OrbitApp() {
                     }
                 }
                 if (selectedTab == "settings") {
-                    item { OrbitPriceAlertsPanel(currentSymbol = selected) }
+                    item { OrbitPriceAlertsPanel(currentSymbol = selected, currentTimeframe = chartTimeframe) }
                     item { UpdateCard() }
                 }
                 if (selectedTab == "markets") {
@@ -2530,7 +2533,7 @@ fun OrbitApp() {
                             }
                         }
                     }
-                    item { OrbitPriceAlertsPanel(currentSymbol = selected) }
+                    item { OrbitPriceAlertsPanel(currentSymbol = selected, currentTimeframe = chartTimeframe) }
                     item {
                         Row(
                             Modifier.fillMaxWidth(),
