@@ -1103,6 +1103,12 @@ fun OrbitApp() {
     }
 
     LaunchedEffect(Unit) {
+        // Start signal monitoring automatically on app launch; users should not
+        // have to open the alerts panel to activate background signal checks.
+        context.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
+            .edit().putString("watched_symbol", selected)
+            .putString("watched_timeframe", chartTimeframe).apply()
+        scheduleOrbitPriceAlerts(context.applicationContext)
         refreshSignal()
         refreshMarkets()
     }
