@@ -420,9 +420,11 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   if (!allSignalScansFailed) statusEdit.putLong("multi_watch_checked_at", System.currentTimeMillis())
    .putString("multi_watch_status", if (successfulScans == 18) "ok" else "partial")
   statusEdit.apply()
-  // A partial scan is not considered healthy: retry with WorkManager backoff
-  // so a transient provider/network failure does not leave one market/frame unchecked.
-  return if (successfulScans < watchSymbols.size * watchFrames.size) Result.retry() else Result.success()
+  // Finish each scan attempt even when some pairs fail. The foreground scheduler
+  // requests another deduplicated scan every 30 seconds; WorkManager retry backoff
+  // here would keep the unique work chain occupied and suppress those fresh attempts.
+  // The periodic background request remains as a fallback when the app is closed.
+  return Result.success()
  }
 }
 @Composable
