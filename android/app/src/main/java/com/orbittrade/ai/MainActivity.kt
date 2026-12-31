@@ -398,8 +398,10 @@ private fun OrbitHomeDashboard(
                 val chartBars = candles.takeLast(48)
                 val chartLows = chartBars.mapNotNull { it.optDouble("low").takeIf { v -> v.isFinite() && v > 0 } }
                 val chartHighs = chartBars.mapNotNull { it.optDouble("high").takeIf { v -> v.isFinite() && v > 0 } }
-                val chartMin = chartLows.minOrNull()
-                val chartMax = chartHighs.maxOrNull()
+                // Include the live quote in the viewport so its reference line
+                // remains visible even when it moves beyond the last closed candle.
+                val chartMin = listOfNotNull(chartLows.minOrNull(), price).minOrNull()
+                val chartMax = listOfNotNull(chartHighs.maxOrNull(), price).maxOrNull()
                 val chartRange = ((chartMax ?: 0.0) - (chartMin ?: 0.0)).takeIf { it > 0 } ?: 1.0
                 Row(Modifier.fillMaxWidth().height(190.dp), verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.weight(1f).fillMaxHeight()) {
@@ -4994,11 +4996,13 @@ private fun CandleChart(
             .map { s.optDouble(it) }
             .filter { it.isFinite() && it > 0.0 }
     } ?: emptyList()
-    // Base the viewport on actual candle prices only. Distant signal/indicator
-    // levels must never flatten the candles into an unreadable horizontal strip.
+    // Base the viewport on candle prices plus the current quote. Distant
+    // signal/indicator levels stay excluded, but the live-price line must remain visible.
     val candlePrices = (lows + highs).filter { it.isFinite() && it > 0.0 }
-    val minPrice = candlePrices.minOrNull() ?: 0.0
-    val maxPrice = candlePrices.maxOrNull() ?: 1.0
+    val liveViewportPrice = currentPrice?.takeIf { it.isFinite() && it > 0.0 }
+    val viewportPrices = candlePrices + listOfNotNull(liveViewportPrice)
+    val minPrice = viewportPrices.minOrNull() ?: 0.0
+    val maxPrice = viewportPrices.maxOrNull() ?: 1.0
     val range = (maxPrice - minPrice).takeIf { it > 0.0 } ?: (maxPrice * 0.002).coerceAtLeast(0.01)
     // Candle count alone is not a dataset identity: switching symbols/timeframes
     // can return the same number of bars and otherwise preserve an invalid viewport.
