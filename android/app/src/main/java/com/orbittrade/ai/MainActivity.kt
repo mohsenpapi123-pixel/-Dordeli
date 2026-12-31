@@ -69,6 +69,17 @@ private data class OrbitPalette(
     val panelRaised: Color, val border: Color, val accent: Color,
     val text: Color, val muted: Color
 )
+private fun formatOrbitPrice(symbol: String, raw: String?): String {
+    val value = raw?.replace(",", "")?.trim()?.toDoubleOrNull() ?: return "—"
+    if (!value.isFinite()) return "—"
+    val decimals = when (symbol.uppercase()) {
+        "NAS100", "NASDAQ100", "US100", "USTEC", "US30", "DJI30", "DJ30", "DOW30", "WALLSTREET30" -> 0
+        "XAUUSD", "GOLD" -> 1
+        "EURUSD", "GBPUSD", "USDJPY" -> 5
+        else -> 2
+    }
+    return String.format(java.util.Locale.US, "%,.${decimals}f", value)
+}
 private fun orbitColorFromHex(raw: String, fallback: Color): Color = runCatching {
     Color(android.graphics.Color.parseColor(if (raw.startsWith("#")) raw else "#$raw"))
 }.getOrDefault(fallback)
@@ -352,7 +363,7 @@ private fun OrbitHomeDashboard(
         bar.optString("timestamp").takeIf { !it.isNullOrBlank() && it != "null" }
             ?: bar.optString("time").takeIf { !it.isNullOrBlank() && it != "null" }
     } ?: "—"
-    val fmt: (Double?) -> String = { v -> v?.let { String.format(java.util.Locale.US, "%,.2f", it) } ?: "—" }
+    val fmt: (Double?) -> String = { v -> v?.let { formatOrbitPrice(symbol, it.toString()) } ?: "—" }
     val positive = dailyChange?.let { it >= 0 } ?: false
     val cyan = AccentCyan
     val navy = PanelRaised
@@ -1503,14 +1514,14 @@ fun OrbitApp() {
                                             else -> "انتظار • شرایط ورود کامل نیست"
                                         }, color = if (entryAction == "hold") Warning else Mint, fontWeight = FontWeight.Bold)
                                         Text("امتیاز تحلیل: ${detail.optInt("score", 0)} از 100 • تایم‌فریم: ${chartTimeframe.uppercase()}", color = TextMuted, fontSize = 11.sp)
-                                                                        Text("قیمت مرجع ورود: ${if (detail.isNull("entry")) "—" else detail.optString("entry")}", color = TextMain, fontSize = 12.sp)
+                                                                        Text("قیمت مرجع ورود: ${formatOrbitPrice(selected, if (detail.isNull("entry")) null else detail.optString("entry"))}", color = TextMain, fontSize = 12.sp)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             listOf("حد ضرر" to "stop_loss", "هدف ۱" to "take_profit_1").forEach { (label, key) ->
                                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                                                     .background(Color(0xFF102A43)).padding(10.dp),
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Text(label, color = TextMuted, fontSize = 10.sp)
-                                                    Text(if (detail.isNull(key)) "—" else detail.optString(key),
+                                                    Text(formatOrbitPrice(selected, if (detail.isNull(key)) null else detail.optString(key)),
                                                         color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
@@ -1521,7 +1532,7 @@ fun OrbitApp() {
                                                     .background(Color(0xFF102A43)).padding(10.dp),
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Text(label, color = TextMuted, fontSize = 10.sp)
-                                                    Text(if (detail.isNull(key)) "—" else detail.optString(key),
+                                                    Text(formatOrbitPrice(selected, if (detail.isNull(key)) null else detail.optString(key)),
                                                         color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
@@ -2108,7 +2119,7 @@ fun OrbitApp() {
                                             listOf("ورود" to "entry", "حد ضرر" to "stop_loss", "هدف اول" to "take_profit_1").forEach { (label, key) ->
                                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0D2744)).padding(9.dp)) {
                                                     Text(label, color = TextMuted, fontSize = 9.sp)
-                                                    Text(if (result.isNull(key)) "—" else result.optString(key), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                                    Text(formatOrbitPrice(selected, if (result.isNull(key)) null else result.optString(key)), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                                 }
                                             }
                                         }
@@ -3932,7 +3943,12 @@ fun OrbitApp() {
                                         }
                                         Text("${s.optString("symbol", selected)} • ${s.optString("timeframe", chartTimeframe).uppercase()}", color = TextMuted, fontSize = 10.sp)
                                         val signalSymbol = s.optString("symbol", selected).uppercase()
-                                        val signalDecimals = if (signalSymbol in setOf("EURUSD", "GBPUSD", "USDJPY")) 5 else 2
+                                        val signalDecimals = when (signalSymbol) {
+                                            "NAS100", "NASDAQ100", "US100", "USTEC", "US30", "DJI30", "DJ30", "DOW30", "WALLSTREET30" -> 0
+                                            "XAUUSD", "GOLD" -> 1
+                                            "EURUSD", "GBPUSD", "USDJPY" -> 5
+                                            else -> 2
+                                        }
                                         @Composable
                                         fun priceLevel(label: String, key: String) {
                                             val value = s.optDouble(key, Double.NaN)
@@ -4101,9 +4117,9 @@ fun OrbitApp() {
                                                     fontWeight = FontWeight.Bold, maxLines = 1)
                                             }
                                         }
-                                        SignalValue("قیمت ورود", if (s.isNull("entry")) "—" else s.optString("entry"), Modifier.weight(1f))
-                                        SignalValue("حد ضرر", if (s.isNull("stop_loss")) "—" else s.optString("stop_loss"), Modifier.weight(1f))
-                                        SignalValue("هدف ۱", if (s.isNull("take_profit_1")) "—" else s.optString("take_profit_1"), Modifier.weight(1f))
+                                        SignalValue("قیمت ورود", formatOrbitPrice(s.optString("symbol", selected), if (s.isNull("entry")) null else s.optString("entry")), Modifier.weight(1f))
+                                        SignalValue("حد ضرر", formatOrbitPrice(s.optString("symbol", selected), if (s.isNull("stop_loss")) null else s.optString("stop_loss")), Modifier.weight(1f))
+                                        SignalValue("هدف ۱", formatOrbitPrice(s.optString("symbol", selected), if (s.isNull("take_profit_1")) null else s.optString("take_profit_1")), Modifier.weight(1f))
                                     }
                                     if (!s.isNull("take_profit_2")) {
                                         Row(
@@ -4113,7 +4129,7 @@ fun OrbitApp() {
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("هدف قیمتی دوم", color = TextMuted, fontSize = 10.sp)
-                                            Text(s.optString("take_profit_2"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text(formatOrbitPrice(s.optString("symbol", selected), s.optString("take_profit_2")), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                     if (!s.isNull("take_profit_3")) {
@@ -4124,7 +4140,7 @@ fun OrbitApp() {
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("هدف قیمتی سوم", color = TextMuted, fontSize = 10.sp)
-                                            Text(s.optString("take_profit_3"), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text(formatOrbitPrice(s.optString("symbol", selected), s.optString("take_profit_3")), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                     if (riskReward.isFinite() && riskReward > 0.0) {
