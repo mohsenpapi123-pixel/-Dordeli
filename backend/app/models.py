@@ -36,6 +36,9 @@ class Signal(BaseModel):
     freshness_status: str = "unknown"
     data_age_seconds: int | None = None
     freshness_threshold_seconds: int | None = None
+    market_state: str = "unknown"
+    quote_age_seconds: int | None = None
+    quote_stale: bool | None = None
     adx_value: float = 0.0
     trend_direction: Literal["bullish", "bearish", "mixed"] = "mixed"
     market_regime: Literal["trending", "ranging"] = "ranging"
