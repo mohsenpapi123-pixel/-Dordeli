@@ -16,6 +16,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -87,7 +88,38 @@ fun scheduleOrbitPriceAlerts(c:Context) {
   .addTag("orbit-price-alerts").build()
  manager.enqueueUniquePeriodicWork("orbit-price-alerts",ExistingPeriodicWorkPolicy.UPDATE,req)
 }
+private const val ALERT_FOREGROUND_CHANNEL = "orbit_market_scan_foreground"
+private const val ALERT_FOREGROUND_NOTIFICATION_ID = 7302
+
 class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
+  // Expedited WorkManager jobs must provide a real foreground notification.
+  // Without this override CoroutineWorker throws IllegalStateException("Not implemented")
+  // when WorkManager promotes the immediate scan to a foreground service.
+  override suspend fun getForegroundInfo(): ForegroundInfo {
+   val context = applicationContext
+   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val channel = NotificationChannel(
+     ALERT_FOREGROUND_CHANNEL,
+     "پایش پس‌زمینه ORBIT",
+     NotificationManager.IMPORTANCE_LOW
+    ).apply {
+     description = "اعلان فعال‌بودن پایش بازار و بررسی هشدارهای قیمت"
+     setShowBadge(false)
+    }
+    manager.createNotificationChannel(channel)
+   }
+   val notification = NotificationCompat.Builder(context, ALERT_FOREGROUND_CHANNEL)
+    .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+    .setContentTitle("پایش بازار ORBIT فعال است")
+    .setContentText("بررسی قیمت‌ها و سیگنال‌ها در پس‌زمینه ادامه دارد.")
+    .setCategory(NotificationCompat.CATEGORY_SERVICE)
+    .setPriority(NotificationCompat.PRIORITY_LOW)
+    .setOngoing(true)
+    .setOnlyAlertOnce(true)
+    .build()
+   return ForegroundInfo(ALERT_FOREGROUND_NOTIFICATION_ID, notification)
+  }
  override suspend fun doWork():Result {
   val items=readAlerts(applicationContext)
   val watched = prefs(applicationContext).getString("watched_symbol", "")?.uppercase().orEmpty()
