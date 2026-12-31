@@ -185,7 +185,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    if (action !in listOf("buy", "sell") || !entry.isFinite() || !sl.isFinite() ||
        !tp1.isFinite() || entry <= 0 || sl <= 0 || tp1 <= 0) continue
    val candle = latestPriceCandles[symbol] ?: runCatching {
-    val candles = Api.candles(symbol, "1m", 2)
+    val candles = Api.candles(symbol, "1m", 50)
     candles.optJSONObject(candles.length() - 1)
    }.getOrNull()?.also { latestPriceCandles[symbol] = it } ?: continue
    val price = candle.optDouble("close", Double.NaN)
