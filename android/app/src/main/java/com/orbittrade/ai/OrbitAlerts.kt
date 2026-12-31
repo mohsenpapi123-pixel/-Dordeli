@@ -85,7 +85,13 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   for (i in 0 until pendingStored.length()) {
    val event = pendingStored.optJSONObject(i) ?: continue
    val sent = notifyOrbit(applicationContext, event.optString("title"), event.optString("body"), event.optInt("notification_id"))
-   if (!sent) stillPending.put(event)
+   if (sent) {
+    val watchKey = event.optString("watch_key")
+    val fingerprint = event.optString("fingerprint")
+    if (watchKey.isNotBlank() && fingerprint.isNotBlank()) {
+     pendingPrefs.edit().putString("signal_fingerprint_$watchKey", fingerprint).apply()
+    }
+   } else stillPending.put(event)
   }
   pendingPrefs.edit().putString("multi_watch_pending_notifications", stillPending.toString()).apply()
   val eventLock = Any()
@@ -155,7 +161,8 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
          synchronized(eventLock) {
           val queue = runCatching { JSONArray(signalPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]") }.getOrElse { JSONArray() }
           if ((0 until queue.length()).none { queue.optJSONObject(it)?.optString("event_id") == eventId }) {
-           queue.put(JSONObject().put("event_id", eventId).put("title", title).put("body", body).put("notification_id", notificationId))
+           queue.put(JSONObject().put("event_id", eventId).put("watch_key", watchKey).put("fingerprint", fingerprint)
+            .put("title", title).put("body", body).put("notification_id", notificationId))
           }
           while (queue.length() > 100) queue.remove(0)
           signalPrefs.edit().putString("multi_watch_pending_notifications", queue.toString()).apply()
