@@ -527,6 +527,7 @@ fun OrbitApp() {
     var lockError by remember { mutableStateOf("") }
     var securityPin by remember { mutableStateOf("") }
     var securityPinConfirm by remember { mutableStateOf("") }
+    var changePinCurrent by remember { mutableStateOf("") }
     var disablePinConfirm by remember { mutableStateOf("") }
     var securityMessage by remember { mutableStateOf("") }
     val activity = context as? FragmentActivity
@@ -2595,12 +2596,25 @@ fun OrbitApp() {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text("امنیت و ورود", color = AccentCyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                                 Text(if (pinHash == null) "برای فعال‌کردن قفل، یک رمز ۶ رقمی بسازید." else "قفل برنامه فعال است؛ برای ورود رمز یا اثر انگشت لازم است.", color = TextMuted, fontSize = 12.sp)
-                                OutlinedTextField(value = securityPin, onValueChange = { securityPin = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("رمز ۶ رقمی") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                                if (pinHash != null) {
+                                    OutlinedTextField(value = changePinCurrent, onValueChange = { changePinCurrent = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("رمز فعلی برای تغییر رمز") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                                }
+                                OutlinedTextField(value = securityPin, onValueChange = { securityPin = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("رمز ۶ رقمی جدید") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = securityPinConfirm, onValueChange = { securityPinConfirm = it.filter(Char::isDigit).take(6); securityMessage = "" }, label = { Text("تکرار رمز") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                                 Button(onClick = {
-                                    if (securityPin.length != 6 || securityPinConfirm.length != 6) securityMessage = "رمز باید دقیقاً ۶ رقم باشد."
+                                    if (pinHash != null && (changePinCurrent.length != 6 || !verifyPin(changePinCurrent))) {
+                                        changePinCurrent = ""
+                                        securityMessage = "رمز فعلی نادرست است؛ رمز جدید ذخیره نشد."
+                                    } else if (securityPin.length != 6 || securityPinConfirm.length != 6) securityMessage = "رمز باید دقیقاً ۶ رقم باشد."
                                     else if (securityPin != securityPinConfirm) securityMessage = "دو رمز یکسان نیستند."
-                                    else { val salt = newOrbitSalt(); val hash = hashOrbitPin(securityPin, salt); securityPrefs.edit().putString("pin_salt", salt).putString("pin_hash", hash).apply(); pinSalt = salt; pinHash = hash; locked = false; securityPin = ""; securityPinConfirm = ""; securityMessage = "رمز با موفقیت ذخیره شد." }
+                                    else {
+                                        val salt = newOrbitSalt()
+                                        val hash = hashOrbitPin(securityPin, salt)
+                                        securityPrefs.edit().putString("pin_salt", salt).putString("pin_hash", hash).apply()
+                                        pinSalt = salt; pinHash = hash; locked = false
+                                        securityPin = ""; securityPinConfirm = ""; changePinCurrent = ""
+                                        securityMessage = "رمز با موفقیت ذخیره شد."
+                                    }
                                 }, modifier = Modifier.fillMaxWidth()) { Text(if (pinHash == null) "فعال‌سازی قفل" else "تغییر رمز") }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                     Column(Modifier.weight(1f)) { Text("ورود با اثر انگشت", color = TextMain, fontWeight = FontWeight.Bold); Text("در کنار رمز، به‌عنوان روش سریع ورود", color = TextMuted, fontSize = 10.sp) }
