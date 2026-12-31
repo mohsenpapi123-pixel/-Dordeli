@@ -163,6 +163,52 @@ class BiquoteCFDAdapter(MarketDataAdapter):
 _BIQUOTE_SYMBOLS = {"XAUUSD": "XAUUSD", "NAS100": "USTEC", "US30": "US30"}
 _BIQUOTE_INTERVALS = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1h", "4h": "4h", "1d": "1d"}
 _BIQUOTE_LIMITS = {"1m": 300, "5m": 288, "15m": 192, "1h": 168, "4h": 180, "1d": 500}
+_BIQUOTE_STATUS_CACHE_TTL_SECONDS = 5
+_BIQUOTE_STATUS_CACHE: dict[str, tuple[float, dict]] = {}
+_BIQUOTE_STATUS_LOCK = RLock()
+
+
+def get_biquote_market_state(symbol: str) -> dict:
+    """Return a short-lived, validated provider quote/market-state snapshot.
+
+    Biquote reports closed sessions separately from stale quotes. Unknown or
+    malformed status is an error: callers must fail closed rather than infer
+    that an old candle is fresh.
+    """
+    normalized = symbol.strip().upper()
+    provider_symbol = _BIQUOTE_SYMBOLS.get(normalized)
+    if not provider_symbol:
+        raise MarketDataUnavailable(f"Biquote market status is not configured for {normalized}.")
+    now = time.monotonic()
+    with _BIQUOTE_STATUS_LOCK:
+        cached = _BIQUOTE_STATUS_CACHE.get(normalized)
+        if cached and now < cached[0]:
+            return dict(cached[1])
+    payload = _get_json(f"https://biquote.io/api/{provider_symbol}")
+    if not isinstance(payload, dict):
+        raise MarketDataUnavailable(f"Biquote market status response is invalid for {normalized}.")
+    state = str(payload.get("marketState", "")).strip().lower()
+    stale = payload.get("stale")
+    quote_age = payload.get("quoteAgeSeconds")
+    if state not in {"open", "closed"} or not isinstance(stale, bool):
+        raise MarketDataUnavailable(f"Biquote market status is unverified for {normalized}.")
+    try:
+        quote_age = float(quote_age)
+    except (TypeError, ValueError):
+        raise MarketDataUnavailable(f"Biquote quote age is missing for {normalized}.")
+    if not math.isfinite(quote_age) or quote_age < 0:
+        raise MarketDataUnavailable(f"Biquote quote age is invalid for {normalized}.")
+    result = {
+        "market_state": state,
+        "quote_stale": stale,
+        "quote_age_seconds": int(quote_age),
+        "provider_symbol": provider_symbol,
+    }
+    with _BIQUOTE_STATUS_LOCK:
+        _BIQUOTE_STATUS_CACHE[normalized] = (
+            time.monotonic() + _BIQUOTE_STATUS_CACHE_TTL_SECONDS, result
+        )
+    return dict(result)
 
 
 _ADAPTERS: dict[str, MarketDataAdapter] = {
@@ -477,6 +523,9 @@ def assess_data_age(
     timeframe: str,
     market: str,
     now: datetime | None = None,
+    *,
+    provider_id: str | None = None,
+    market_state: str | None = None,
 ) -> dict[str, int | str]:
     """Estimate completed-candle age without pretending to know market sessions.
 
@@ -507,6 +556,13 @@ def assess_data_age(
         else {"1m": 15 * 60, "5m": 30 * 60, "15m": 2 * 3600, "1h": 8 * 3600, "4h": 32 * 3600, "1d": 5 * 24 * 3600}
     )
     threshold = thresholds[timeframe]
+    # For Biquote CFDs, use tighter intraday limits only while the provider
+    # explicitly reports an open session. Closed sessions are classified
+    # separately by the caller; this avoids false stale alarms at weekends.
+    if provider_id == "BIQUOTE_CFD" and market_state == "open":
+        thresholds = {"1m": 120, "5m": 7 * 60, "15m": 20 * 60,
+                      "1h": 3 * 3600, "4h": 12 * 3600, "1d": 36 * 3600}
+        threshold = thresholds[timeframe]
     return {
         "data_age_seconds": age_seconds,
         "freshness_threshold_seconds": threshold,
