@@ -142,9 +142,12 @@ def market_status(symbol: str, timeframe: str = "1h"):
             except mt5_feed.MT5FeedUnavailable:
                 mt5_quote = None
         quote_state = get_biquote_market_state(symbol) if provider == "BIQUOTE_CFD" else None
-        age = assess_data_age(
-            latest, timeframe, market_for(symbol), provider_id=provider,
-            market_state=quote_state["market_state"] if quote_state else None,
+        age = (
+            assess_data_age(
+                latest, timeframe, market_for(symbol), provider_id=provider,
+                market_state=quote_state["market_state"],
+            )
+            if quote_state else assess_data_age(latest, timeframe, market_for(symbol))
         )
         provider_policy = provider_policy_for(symbol)
         note = f"{note} {provider_policy['policy_note']}"
@@ -274,10 +277,12 @@ def _trend_freshness(candle: Candle, timeframe: str, market: str, symbol: str) -
     if timeframe != "30m":
         provider = provider_for(symbol)
         quote = get_biquote_market_state(symbol) if provider == "BIQUOTE_CFD" else None
-        return assess_data_age(
-            candle, timeframe, market, provider_id=provider,
-            market_state=quote["market_state"] if quote else None,
-        )
+        if quote:
+            return assess_data_age(
+                candle, timeframe, market, provider_id=provider,
+                market_state=quote["market_state"],
+            )
+        return assess_data_age(candle, timeframe, market)
     completed_at = candle.timestamp.astimezone(timezone.utc) + timedelta(minutes=30)
     age = max(0, int((datetime.now(timezone.utc) - completed_at).total_seconds()))
     threshold = 2 * 3600 if market != "crypto" else 45 * 60
@@ -407,9 +412,12 @@ def signal(symbol: str, timeframe: str = "1h"):
         demo = data_mode() == "demo"
         provider = provider_for(normalized_symbol)
         quote_state = get_biquote_market_state(normalized_symbol) if provider == "BIQUOTE_CFD" else None
-        age = assess_data_age(
-            data[-1], timeframe, market_for(normalized_symbol), provider_id=provider,
-            market_state=quote_state["market_state"] if quote_state else None,
+        age = (
+            assess_data_age(
+                data[-1], timeframe, market_for(normalized_symbol), provider_id=provider,
+                market_state=quote_state["market_state"],
+            )
+            if quote_state else assess_data_age(data[-1], timeframe, market_for(normalized_symbol))
         )
 
         # Evaluate the fixed five-frame stack. Missing or stale higher frames are
