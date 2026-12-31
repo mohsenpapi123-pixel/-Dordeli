@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from threading import RLock
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 import json
 import time
 
@@ -24,8 +25,16 @@ def _fetch_json(url: str):
     try:
         with urlopen(request, timeout=settings.market_data_timeout_seconds) as response:
             return json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        # HTTPError includes the full request URL, which may contain an API key.
+        raise MarketDataUnavailable(
+            f"Instrument catalogue provider failed: HTTP {exc.code}"
+        ) from exc
     except Exception as exc:
-        raise MarketDataUnavailable(f"Instrument catalogue provider failed: {exc}") from exc
+        # Never surface raw provider exceptions or URLs to API clients.
+        raise MarketDataUnavailable(
+            f"Instrument catalogue provider failed ({type(exc).__name__})"
+        ) from exc
 
 
 def _fallback_items():
