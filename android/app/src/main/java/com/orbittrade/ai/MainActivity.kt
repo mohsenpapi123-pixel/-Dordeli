@@ -294,7 +294,8 @@ private fun orbitMarketFlag(market: String, symbol: String, baseAsset: String, q
 private fun OrbitHomeDashboard(
     symbol: String, timeframe: String, candles: List<JSONObject>,
     marketData: JSONObject?, signal: JSONObject?, dataStatus: String,
-    onAnalyze: () -> Unit, onRefresh: () -> Unit, onTimeframeChange: (String) -> Unit
+    onAnalyze: () -> Unit, onRefresh: () -> Unit, onTimeframeChange: (String) -> Unit,
+    isRefreshing: Boolean
 ) {
     val closes = candles.mapNotNull { it.optDouble("close").takeIf { v -> v.isFinite() && v > 0.0 } }
     val price = marketData?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 } ?: closes.lastOrNull()
@@ -342,7 +343,22 @@ private fun OrbitHomeDashboard(
     val bg = Brush.verticalGradient(listOf(Navy, activeOrbitPalette.backgroundBottom, PanelRaised))
     Column(Modifier.fillMaxWidth().background(bg).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("☰", color = Color(0xFFEAF2FF), fontSize = 26.sp, modifier = Modifier.clickable { onRefresh() })
+            Surface(
+                color = if (isRefreshing) Color(0xFF18334B) else Color(0xFF123B35),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.clickable(enabled = !isRefreshing, onClick = onRefresh)
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (isRefreshing) CircularProgressIndicator(
+                        color = Color(0xFF8BD8FF), modifier = Modifier.size(15.dp), strokeWidth = 2.dp
+                    ) else Text("↻", color = Color(0xFF8BD8FF), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text(if (isRefreshing) "در حال دریافت" else "تازه‌سازی", color = Color(0xFFEAF4FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("◉  ORBIT TRADE AI", color = Color(0xFFF2F7FF), fontSize = 20.sp, fontWeight = FontWeight.Black)
                 Text("تحلیل هوشمند بازارهای مالی", color = Color(0xFF9BB2CC), fontSize = 11.sp)
@@ -1569,8 +1585,9 @@ fun OrbitApp() {
                             symbol = selected, timeframe = chartTimeframe, candles = chartCandles,
                             marketData = marketDataInfo, signal = signal, dataStatus = status,
                             onAnalyze = { selectedTab = "analysis_detail"; if (signal == null) refreshSignal() },
-                            onRefresh = { refreshSignal() },
-                            onTimeframeChange = { tf -> if (chartTimeframe != tf) chartTimeframe = tf }
+                            onRefresh = { if (!signalBusy) refreshSignal() },
+                            onTimeframeChange = { tf -> if (chartTimeframe != tf) chartTimeframe = tf },
+                            isRefreshing = signalBusy
                         )
                     }
                     item {
