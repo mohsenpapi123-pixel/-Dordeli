@@ -1195,12 +1195,7 @@ fun OrbitApp() {
             .edit().putString("watched_symbol", selected)
             .putString("watched_timeframe", chartTimeframe)
             .putBoolean("multi_watch_enabled", true).apply()
-        scheduleOrbitPriceAlerts(context.applicationContext)
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
-            context is android.app.Activity) {
-            context.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7301)
-        }
+        // WorkManager and notification permission are initialized once in MainActivity.onCreate().
         refreshSignal()
         // Load the full instrument catalogue only when the user opens Markets.
     }
