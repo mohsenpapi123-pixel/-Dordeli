@@ -14,6 +14,8 @@ import androidx.work.Constraints
 import androidx.work.NetworkType
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -32,6 +34,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 private const val ALERT_PREFS = "orbit_price_alerts"
 private const val ALERTS_KEY = "items"
 private const val ALERT_CHANNEL = "orbit_market_alerts"
@@ -65,11 +69,18 @@ private fun notifyOrbit(c: Context,title:String,body:String,id:Int): Boolean {
  return true
 }
 fun scheduleOrbitPriceAlerts(c:Context) {
+ val manager=WorkManager.getInstance(c)
  val constraints=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+ // Run one scan immediately on app start / alert setup; periodic work remains the
+ // battery-friendly fallback when the app is closed.
+ val immediate=OneTimeWorkRequestBuilder<OrbitPriceAlertWorker>()
+  .setConstraints(constraints).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS)
+  .addTag("orbit-price-alerts").addTag("orbit-price-alerts-immediate").build()
+ manager.enqueueUniqueWork("orbit-price-alerts-immediate",ExistingWorkPolicy.KEEP,immediate)
  val req=PeriodicWorkRequestBuilder<OrbitPriceAlertWorker>(15,TimeUnit.MINUTES)
   .setConstraints(constraints).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS)
   .addTag("orbit-price-alerts").build()
- WorkManager.getInstance(c).enqueueUniquePeriodicWork("orbit-price-alerts",ExistingPeriodicWorkPolicy.UPDATE,req)
+ manager.enqueueUniquePeriodicWork("orbit-price-alerts",ExistingPeriodicWorkPolicy.UPDATE,req)
 }
 class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
  override suspend fun doWork():Result {
@@ -128,12 +139,16 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
    signalMap["${item.optString("symbol")}_${item.optString("timeframe")}"] = JSONObject(item.toString()).put("stale", true)
   }
   val scanResults = coroutineScope {
-   watchSymbols.map { watchSymbol ->
-    async(Dispatchers.IO) {
-     watchFrames.map { watchFrame ->
-      val watchKey = "${watchSymbol}_$watchFrame"
-      try {
-       val signal = Api.signalForMonitoring(watchSymbol, watchFrame)
+   // Check every symbol/timeframe pair in parallel, but cap network concurrency
+   // to protect provider quotas and avoid overwhelming the free cloud instance.
+   val scanLimit = Semaphore(6)
+   val scanTasks = watchSymbols.flatMap { watchSymbol ->
+    watchFrames.map { watchFrame ->
+     async(Dispatchers.IO) {
+      scanLimit.withPermit {
+       val watchKey = "${watchSymbol}_$watchFrame"
+       try {
+        val signal = Api.signalForMonitoring(watchSymbol, watchFrame)
        val action = signal.optString("action", "hold").lowercase()
        val eligible = signal.optBoolean("signal_eligible", false) &&
         !signal.optBoolean("demo_data", true) &&
@@ -179,6 +194,15 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
          val sent = notifyOrbit(applicationContext, title, body, notificationId)
          synchronized(eventLock) {
           if (sent) {
+           val history = runCatching { JSONArray(signalPrefs.getString("multi_watch_event_history", "[]") ?: "[]") }.getOrElse { JSONArray() }
+           for (historyIndex in 0 until history.length()) {
+            val saved = history.optJSONObject(historyIndex) ?: continue
+            if (saved.optString("event_id") == eventId) {
+             saved.put("notification_delivered", true).put("notification_delivered_at", System.currentTimeMillis())
+             break
+            }
+           }
+           signalPrefs.edit().putString("multi_watch_event_history", history.toString()).apply()
            val queue = runCatching { JSONArray(signalPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]") }.getOrElse { JSONArray() }
            val remaining = JSONArray()
            for (i in 0 until queue.length()) {
@@ -198,13 +222,15 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
         signalPrefs.edit().remove("signal_fingerprint_$watchKey").apply()
         null
        }
-       Triple(watchKey, result, true)
-      } catch (_: Exception) {
-       Triple(watchKey, null, false)
+        Triple(watchKey, result, true)
+       } catch (_: Exception) {
+        Triple(watchKey, null, false)
+       }
       }
      }
     }
-   }.awaitAll().flatten()
+   }
+   scanTasks.awaitAll()
   }
   var successfulScans = 0
   for ((watchKey, result, succeeded) in scanResults) {
