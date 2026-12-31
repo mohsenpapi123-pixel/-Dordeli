@@ -176,6 +176,23 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   for ((watchKey, item) in signalMap.toMap()) {
    if (item.optBoolean("stale", false)) continue
    val symbol = item.optString("symbol")
+   // Do not silently close a signal when Android blocks its terminal notification.
+   // Keep the event pending and retry delivery on the next worker execution.
+   val pendingTerminal = item.optString("pending_terminal")
+   if (pendingTerminal.isNotBlank()) {
+    val pendingTitle = when (pendingTerminal) {
+     "stop_loss" -> "حد ضرر فعال شد • $symbol"
+     "take_profit_3" -> "هدف سوم محقق شد؛ سیگنال تکمیل شد • $symbol"
+     else -> "برخورد مبهم SL و اهداف • $symbol"
+    }
+    val pendingBody = "سیگنال ${item.optString("action").uppercase()} • ${item.optString("timeframe")} • بازه کندل یک‌دقیقه‌ای: ${item.optString("pending_low")} تا ${item.optString("pending_high")}"
+    if (notifyOrbit(applicationContext, pendingTitle, pendingBody, (watchKey.hashCode() xor pendingTerminal.hashCode()))) {
+     item.put("status", pendingTerminal).put("closed_at", System.currentTimeMillis())
+     completedSignals.put(item)
+     signalMap.remove(watchKey)
+    }
+    continue
+   }
    val action = item.optString("action").lowercase()
    val entry = item.optDouble("entry", Double.NaN)
    val sl = item.optDouble("stop_loss", Double.NaN)
@@ -231,10 +248,14 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
      "take_profit_3" -> "هدف سوم محقق شد؛ سیگنال تکمیل شد • $symbol"
      else -> "برخورد مبهم SL و اهداف • $symbol"
     }
-    notifyOrbit(applicationContext, title, "سیگنال ${action.uppercase()} • ${item.optString("timeframe")} • بازه کندل یک‌دقیقه‌ای: $low تا $high", (watchKey.hashCode() xor terminal.hashCode()))
-    item.put("status", terminal).put("closed_at", System.currentTimeMillis()).put("last_price", price)
-    completedSignals.put(item)
-    signalMap.remove(watchKey)
+    val terminalSent = notifyOrbit(applicationContext, title, "سیگنال ${action.uppercase()} • ${item.optString("timeframe")} • بازه کندل یک‌دقیقه‌ای: $low تا $high", (watchKey.hashCode() xor terminal.hashCode()))
+    if (terminalSent) {
+     item.put("status", terminal).put("closed_at", System.currentTimeMillis()).put("last_price", price)
+     completedSignals.put(item)
+     signalMap.remove(watchKey)
+    } else {
+     item.put("pending_terminal", terminal).put("pending_low", low).put("pending_high", high)
+    }
    } else {
     item.put("last_price", price)
    }
