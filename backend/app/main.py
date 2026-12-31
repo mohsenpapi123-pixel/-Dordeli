@@ -124,6 +124,7 @@ def market_status(symbol: str, timeframe: str = "1h"):
             "BINANCE_PUBLIC": "Binance Spot",
             "TWELVE_DATA": "Twelve Data",
             "YAHOO_FINANCE_FUTURES_PROXY": "Yahoo Finance • قرارداد آتی",
+            "BIQUOTE_CFD": "Biquote • قیمت شاخصی CFD",
             "AMARKETS_MT5": "AMarkets • MetaTrader 5",
         }
         if demo:
