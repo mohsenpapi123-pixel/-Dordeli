@@ -433,8 +433,11 @@ def signal(symbol: str, timeframe: str = "1h"):
 
         result.multi_timeframe = mtf_items
         fresh = age["freshness_status"] == "recent"
+        # Eligibility means an actionable BUY/SELL entry, not merely fresh
+        # market data. HOLD must never be marked as ready for entry.
         eligible = (
             not demo and fresh and
+            result.action in {"buy", "sell"} and
             result.timeframe_alignment != "conflict"
         )
 
