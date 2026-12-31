@@ -351,18 +351,14 @@ private fun OrbitHomeDashboard(
         Card(
             shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF102A43)),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenMonitoring)
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("پایش خودکار بازارها", color = Color(0xFF8BD8FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text(when (monitorStatus) { "ok" -> "فعال • سه نماد در شش تایم‌فریم"; "partial" -> "در حال تکمیل بررسی بازارها"; "offline" -> "قطع ارتباط • تلاش مجدد خودکار"; else -> "در انتظار نخستین بررسی" }, color = Color(0xFFC7D8E9), fontSize = 9.sp)
+                    Text("وضعیت اسکن، سیگنال‌های فعال و هشدارهای قیمت", color = Color(0xFFC7D8E9), fontSize = 9.sp)
                 }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(monitoredSignalCount.toString() + " فرصت فعال", color = Color(0xFF42D9B0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    val checkedAgo = if (monitorLastChecked > 0L) ((System.currentTimeMillis() - monitorLastChecked).coerceAtLeast(0L) / 60_000L) else null
-                    Text(if (checkedAgo != null) "بررسی " + checkedAgo + " دقیقه قبل" else "در حال بررسی", color = Color(0xFF8FAAC5), fontSize = 8.sp)
-                }
+                Text("ورود به صفحه  ←", color = Color(0xFF42D9B0), fontWeight = FontWeight.Bold, fontSize = 10.sp)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -2371,7 +2367,6 @@ fun OrbitApp() {
                     }
                 }
                 if (selectedTab == "settings") {
-                    item { OrbitPriceAlertsPanel(currentSymbol = selected, currentTimeframe = chartTimeframe) }
                     item { UpdateCard() }
                 }
                 if (selectedTab == "markets") {
