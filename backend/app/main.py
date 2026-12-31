@@ -471,7 +471,11 @@ def signal(symbol: str, timeframe: str = "1h"):
             result.take_profit_2 = None
             result.take_profit_3 = None
             result.risk_reward = None
-        else:
+
+        # The percentage fields remain rule-confluence estimates even when the
+        # action is HOLD; disclose their uncalibrated meaning for every fresh
+        # live result, not only for actionable entries.
+        if not demo and fresh:
             result.reasons.append(
                 "درصدهای BUY/SELL فقط میزان همگرایی قواعد همین استراتژی‌اند؛ احتمال برد یا سودِ کالیبره‌نشده محسوب نمی‌شوند."
             )
