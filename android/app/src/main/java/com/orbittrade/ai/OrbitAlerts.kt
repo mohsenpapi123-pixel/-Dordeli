@@ -105,6 +105,10 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
       .putBoolean("near_entry_$watchKey",false).putBoolean("near_sl_$watchKey",false)
       .putBoolean("near_tp1_$watchKey",false).putBoolean("near_tp2_$watchKey",false)
       .putBoolean("near_tp3_$watchKey",false).apply()
+    } else if(action !in listOf("buy","sell") || !signal.optBoolean("signal_eligible",false)) {
+     // A HOLD/stale/ineligible interval breaks the previous signal lifecycle.
+     // The same BUY/SELL setup must alert again if it becomes valid later.
+     signalPrefs.edit().remove("signal_fingerprint_$watchKey").apply()
     }
     val cs=Api.candles(watched,"1m",50)
     val price=cs.optJSONObject(cs.length()-1)?.optDouble("close",Double.NaN) ?: Double.NaN
