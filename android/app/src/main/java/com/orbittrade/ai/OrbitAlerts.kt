@@ -92,7 +92,8 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   val items=readAlerts(applicationContext)
   val watched = prefs(applicationContext).getString("watched_symbol", "")?.uppercase().orEmpty()
   val watchedTimeframe = prefs(applicationContext).getString("watched_timeframe", "1h")?.lowercase()?.takeIf { it in setOf("1m", "5m", "15m", "1h", "4h", "1d") } ?: "1h"
-  if(items.none { it.optBoolean("enabled",true) } && watched.isBlank() && !prefs(applicationContext).getBoolean("multi_watch_enabled", false)) return Result.success()
+  // The three-market scanner must run even when no custom price alert or
+  // manually selected symbol exists; monitoring is enabled by app startup.
   Api.initialize(applicationContext)
   // Retry notifications that could not be delivered earlier (permission disabled/offline).
   val pendingPrefs = prefs(applicationContext)
