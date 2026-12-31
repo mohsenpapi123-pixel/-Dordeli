@@ -188,11 +188,14 @@ object Api {
         return "$scheme://${uri.encodedAuthority}"
     }
 
-    private fun get(path: String): JSONObject {
+    private fun get(path: String): JSONObject = get(path, null)
+
+    private fun get(path: String, timeoutSeconds: Long?): JSONObject {
         val requestBuilder = Request.Builder().url("$baseUrl$path").get()
         if (apiToken.isNotBlank()) requestBuilder.header("Authorization", "Bearer $apiToken")
-        val request = requestBuilder.build()
-        client.newCall(request).execute().use { response ->
+        val call = client.newCall(requestBuilder.build())
+        if (timeoutSeconds != null) call.timeout().timeout(timeoutSeconds, TimeUnit.SECONDS)
+        call.execute().use { response ->
             val body = response.body?.string() ?: error("Empty response")
             if (!response.isSuccessful) error("HTTP ${response.code}: $body")
             return JSONObject(body)
@@ -224,6 +227,9 @@ object Api {
     fun trends(symbol: String): JSONObject = get("/api/v1/trends/$symbol")
     fun signal(symbol: String, timeframe: String = "1h"): JSONObject =
         get("/api/v1/signals/$symbol?timeframe=$timeframe")
+    // Background scans must fail fast when the cloud service is asleep or unreachable.
+    fun signalForMonitoring(symbol: String, timeframe: String): JSONObject =
+        get("/api/v1/signals/$symbol?timeframe=$timeframe", 35)
     fun signalExplanation(symbol: String, timeframe: String = "1h"): JSONObject =
         get("/api/v1/signals/$symbol/explanation?timeframe=$timeframe")
     fun candles(symbol: String, timeframe: String = "1h", limit: Int = 100): JSONArray =
