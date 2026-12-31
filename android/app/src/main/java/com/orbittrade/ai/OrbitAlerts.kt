@@ -41,6 +41,7 @@ import kotlinx.coroutines.sync.withPermit
 private const val ALERT_PREFS = "orbit_price_alerts"
 private const val ALERTS_KEY = "items"
 private const val ALERT_CHANNEL = "orbit_market_alerts"
+private val ALERT_EVENT_LOCK = Any()
 private fun prefs(c: Context) = c.getSharedPreferences(ALERT_PREFS, Context.MODE_PRIVATE)
 private fun readAlerts(c: Context): MutableList<JSONObject> {
  val a = runCatching { JSONArray(prefs(c).getString(ALERTS_KEY,"[]") ?: "[]") }.getOrElse { JSONArray() }
@@ -128,57 +129,110 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
   // manually selected symbol exists; monitoring is enabled by app startup.
   Api.initialize(applicationContext)
   // Retry notifications that could not be delivered earlier (permission disabled/offline).
+
   val pendingPrefs = prefs(applicationContext)
-  val pendingStored = runCatching { JSONArray(pendingPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]") }.getOrElse { JSONArray() }
-  val stillPending = JSONArray()
-  for (i in 0 until pendingStored.length()) {
-   val event = pendingStored.optJSONObject(i) ?: continue
-   val sent = notifyOrbit(applicationContext, event.optString("title"), event.optString("body"), event.optInt("notification_id"))
-   if (sent) {
-    val watchKey = event.optString("watch_key")
-    val fingerprint = event.optString("fingerprint")
-    val eventId = event.optString("event_id")
-    if (watchKey.isNotBlank() && fingerprint.isNotBlank()) {
-     pendingPrefs.edit().putString("signal_fingerprint_$watchKey", fingerprint).apply()
-    }
-    if (eventId.isNotBlank()) {
-     val history = runCatching {
-      JSONArray(pendingPrefs.getString("multi_watch_event_history", "[]") ?: "[]")
-     }.getOrElse { JSONArray() }
-     for (historyIndex in 0 until history.length()) {
-      val saved = history.optJSONObject(historyIndex) ?: continue
-      if (saved.optString("event_id") == eventId) {
-       saved.put("notification_delivered", true)
-        .put("notification_delivered_at", System.currentTimeMillis())
-       break
-      }
+  // Serialize pending-event delivery across immediate and periodic workers.
+  synchronized(ALERT_EVENT_LOCK) {
+   val pendingStored = runCatching { JSONArray(pendingPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]") }.getOrElse { JSONArray() }
+   val stillPending = JSONArray()
+   for (i in 0 until pendingStored.length()) {
+    val event = pendingStored.optJSONObject(i) ?: continue
+    val sent = notifyOrbit(applicationContext, event.optString("title"), event.optString("body"), event.optInt("notification_id"))
+    if (sent) {
+     val watchKey = event.optString("watch_key")
+     val fingerprint = event.optString("fingerprint")
+     val eventId = event.optString("event_id")
+     if (watchKey.isNotBlank() && fingerprint.isNotBlank()) {
+      pendingPrefs.edit().putString("signal_fingerprint_$watchKey", fingerprint).apply()
      }
-     pendingPrefs.edit().putString("multi_watch_event_history", history.toString()).apply()
-    }
-   } else stillPending.put(event)
+     if (eventId.isNotBlank()) {
+      val history = runCatching {
+       JSONArray(pendingPrefs.getString("multi_watch_event_history", "[]") ?: "[]")
+      }.getOrElse { JSONArray() }
+      for (historyIndex in 0 until history.length()) {
+       val saved = history.optJSONObject(historyIndex) ?: continue
+       if (saved.optString("event_id") == eventId) {
+        saved.put("notification_delivered", true)
+         .put("notification_delivered_at", System.currentTimeMillis())
+        break
+       }
+      }
+      pendingPrefs.edit().putString("multi_watch_event_history", history.toString()).apply()
+     }
+    } else stillPending.put(event)
+   }
+   pendingPrefs.edit().putString("multi_watch_pending_notifications", stillPending.toString()).apply()
   }
-  pendingPrefs.edit().putString("multi_watch_pending_notifications", stillPending.toString()).apply()
-  val eventLock = Any()
-  var changed=false
-  for(a in items) {
-   if(!a.optBoolean("enabled",true)) continue
-   val s=a.optString("symbol").uppercase().trim(); val target=a.optDouble("target",Double.NaN)
-   if(s.isBlank() || !target.isFinite() || target<=0) continue
+
+  // Queue custom price alerts before disabling them. If notification permission
+  // is denied, the pending event is retried on the next worker run.
+  for (alert in items) {
+   if (!alert.optBoolean("enabled", true)) continue
+   val symbol = alert.optString("symbol").uppercase().trim()
+   val target = alert.optDouble("target", Double.NaN)
+   if (symbol.isBlank() || !target.isFinite() || target <= 0) continue
    try {
-    val cs=Api.candles(s,"1m",50); if(cs.length()==0) continue
-    val p=cs.optJSONObject(cs.length()-1)?.optDouble("close",Double.NaN) ?: Double.NaN
-    if(!p.isFinite() || p<=0) continue
-    val prev=a.optDouble("last_price",Double.NaN)
-    val reached=if(a.optString("direction")=="below") p<=target && (!prev.isFinite() || prev>target)
-      else p>=target && (!prev.isFinite() || prev<target)
-    a.put("last_price",p); changed=true
-    if(reached) {
-     notifyOrbit(applicationContext,"هشدار قیمت $s","قیمت به سطح $target رسید. قیمت فعلی: $p",a.optInt("id",s.hashCode()))
-     a.put("enabled",false)
+    val candles = Api.candles(symbol, "1m", 50)
+    if (candles.length() == 0) continue
+    val price = candles.optJSONObject(candles.length() - 1)?.optDouble("close", Double.NaN) ?: Double.NaN
+    if (!price.isFinite() || price <= 0) continue
+
+    val queuedEvent = synchronized(ALERT_EVENT_LOCK) {
+     val latestItems = readAlerts(applicationContext)
+     val alertId = alert.optInt("id", symbol.hashCode())
+     val current = latestItems.firstOrNull {
+      it.optInt("id", it.optString("symbol").hashCode()) == alertId &&
+       it.optString("symbol").equals(symbol, ignoreCase = true) &&
+       it.optDouble("target", Double.NaN) == target &&
+       it.optString("direction") == alert.optString("direction")
+     } ?: return@synchronized null
+     if (!current.optBoolean("enabled", true)) return@synchronized null
+
+     val previousPrice = current.optDouble("last_price", Double.NaN)
+     val reached = if (current.optString("direction") == "below") {
+      price <= target && (!previousPrice.isFinite() || previousPrice > target)
+     } else {
+      price >= target && (!previousPrice.isFinite() || previousPrice < target)
+     }
+     current.put("last_price", price)
+     if (!reached) {
+      saveAlerts(applicationContext, latestItems)
+      return@synchronized null
+     }
+
+     val eventId = "custom-price-alert-$alertId-${target.toString()}-${current.optString("direction")}"
+     val title = "هشدار قیمت $symbol"
+     val body = "قیمت به سطح $target رسید. قیمت فعلی: $price"
+     val queue = runCatching {
+      JSONArray(pendingPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]")
+     }.getOrElse { JSONArray() }
+     if ((0 until queue.length()).none { queue.optJSONObject(it)?.optString("event_id") == eventId }) {
+      queue.put(JSONObject().put("event_id", eventId).put("title", title).put("body", body)
+       .put("notification_id", alertId))
+     }
+     while (queue.length() > 100) queue.remove(0)
+     current.put("enabled", false)
+     saveAlerts(applicationContext, latestItems)
+     pendingPrefs.edit().putString("multi_watch_pending_notifications", queue.toString()).apply()
+     JSONObject().put("event_id", eventId).put("title", title).put("body", body).put("notification_id", alertId)
     }
-   } catch(_:Exception) { }
+
+    if (queuedEvent != null && notifyOrbit(applicationContext, queuedEvent.optString("title"),
+      queuedEvent.optString("body"), queuedEvent.optInt("notification_id"))) {
+     synchronized(ALERT_EVENT_LOCK) {
+      val queue = runCatching {
+       JSONArray(pendingPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]")
+      }.getOrElse { JSONArray() }
+      val remaining = JSONArray()
+      for (i in 0 until queue.length()) {
+       val event = queue.optJSONObject(i) ?: continue
+       if (event.optString("event_id") != queuedEvent.optString("event_id")) remaining.put(event)
+      }
+      pendingPrefs.edit().putString("multi_watch_pending_notifications", remaining.toString()).apply()
+     }
+    }
+   } catch (_: Exception) { }
   }
-  if(changed) saveAlerts(applicationContext,items)
   // Keep the last known valid signals visible if a temporary request fails.
   // Scan the three instruments concurrently, with their six supported frames in order.
   val watchSymbols = listOf("NAS100", "US30", "XAUUSD")
@@ -228,7 +282,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
          val notificationId = eventId.hashCode()
          // Persist the signal event and its notification before attempting delivery.
          // This survives app closure, network loss, and notification permission denial.
-         synchronized(eventLock) {
+         synchronized(ALERT_EVENT_LOCK) {
           val queue = runCatching { JSONArray(signalPrefs.getString("multi_watch_pending_notifications", "[]") ?: "[]") }.getOrElse { JSONArray() }
           if ((0 until queue.length()).none { queue.optJSONObject(it)?.optString("event_id") == eventId }) {
            queue.put(JSONObject().put("event_id", eventId).put("watch_key", watchKey).put("fingerprint", fingerprint)
@@ -247,7 +301,7 @@ class OrbitPriceAlertWorker(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
           signalPrefs.edit().putString("multi_watch_event_history", history.toString()).apply()
          }
          val sent = notifyOrbit(applicationContext, title, body, notificationId)
-         synchronized(eventLock) {
+         synchronized(ALERT_EVENT_LOCK) {
           if (sent) {
            val history = runCatching { JSONArray(signalPrefs.getString("multi_watch_event_history", "[]") ?: "[]") }.getOrElse { JSONArray() }
            for (historyIndex in 0 until history.length()) {
