@@ -3,8 +3,22 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.models import Candle
-from app.orbit_strategy import analyze_orbit
+from app.orbit_strategy import analyze_orbit, _directional_percentages
 
+
+
+@pytest.mark.parametrize(
+    ("buy_points", "sell_points", "expected"),
+    [
+        (80, 60, (60, 40)),
+        (60, 80, (40, 60)),
+        (75, 75, (50, 50)),
+        (100, 0, (100, 0)),
+        (0, 100, (0, 100)),
+    ],
+)
+def test_directional_percentages_use_score_difference(buy_points, sell_points, expected):
+    assert _directional_percentages(buy_points, sell_points) == expected
 
 def _setup(side):
     start = datetime(2025, 1, 1, tzinfo=timezone.utc)
