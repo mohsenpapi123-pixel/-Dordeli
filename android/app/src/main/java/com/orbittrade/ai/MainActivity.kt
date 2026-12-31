@@ -99,6 +99,8 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Api.initialize(this)
+        // Start persistent market monitoring as soon as the app is opened.
+        scheduleOrbitPriceAlerts(applicationContext)
         setContent { OrbitLaunchHost() }
     }
 }
