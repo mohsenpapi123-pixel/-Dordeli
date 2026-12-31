@@ -41,6 +41,8 @@ _CACHE_LOCK = RLock()
 
 _REFERENCE_PRICE_CACHE: tuple[float, dict] | None = None
 _REFERENCE_PRICE_CACHE_TTL_SECONDS = 900
+_REFERENCE_LOCK = RLock()
+_CANDLE_FETCH_LOCKS: dict[tuple[str, str], RLock] = {}
 
 
 def clear_candle_cache() -> None:
@@ -508,7 +510,7 @@ def assess_data_age(
 def get_gold_spot_reference() -> dict:
     """Fetch a delayed, attribution-required gold spot reference; never used for signals."""
     global _REFERENCE_PRICE_CACHE
-    with _CACHE_LOCK:
+    with _REFERENCE_LOCK:
         now_mono = time.monotonic()
         if _REFERENCE_PRICE_CACHE and now_mono < _REFERENCE_PRICE_CACHE[0]:
             return dict(_REFERENCE_PRICE_CACHE[1])
@@ -546,7 +548,7 @@ def get_gold_spot_reference() -> dict:
 
 def clear_reference_price_cache() -> None:
     global _REFERENCE_PRICE_CACHE
-    with _CACHE_LOCK:
+    with _REFERENCE_LOCK:
         _REFERENCE_PRICE_CACHE = None
 
 def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Candle]:
@@ -579,22 +581,33 @@ def get_candles(symbol: str, timeframe: str = "1h", limit: int = 200) -> list[Ca
     # provider's documented available history instead of failing the request.
     effective_limit = min(limit, provider_limit)
 
-    # Serialize cache misses so simultaneous callers share one provider request.
+    # Serialize misses per instrument/timeframe, not globally. A slow provider
+    # response for one symbol must not block quotes for every other market.
+    cache_key = (symbol, timeframe)
     with _CACHE_LOCK:
         cached = _cached_candles(symbol, timeframe, effective_limit)
         if cached is not None:
             return cached
-        # Provider choice is isolated behind the adapter registry. Candle
-        # validation, closed-bar filtering and cache semantics remain shared.
+        fetch_lock = _CANDLE_FETCH_LOCKS.setdefault(cache_key, RLock())
+
+    with fetch_lock:
+        # Another caller for this exact key may have populated the cache while
+        # this request waited for the per-key lock.
+        with _CACHE_LOCK:
+            cached = _cached_candles(symbol, timeframe, effective_limit)
+            if cached is not None:
+                return cached
+
+        # Network I/O happens outside the global cache lock so unrelated
+        # instruments and the gold-reference endpoint remain responsive.
         candles = adapter_for(symbol).fetch(symbol, timeframe, effective_limit)
-        # Provider feeds commonly include the currently-forming intraday bar.
-        # Exclude it before caching so every downstream consumer sees closed bars only.
         candles = _exclude_forming_intraday_candles(
             candles, timeframe, provider_id=provider_id
         )
         if len(candles) < 50:
             raise MarketDataUnavailable("Provider returned fewer than 50 complete candles; analysis refused.")
-        _store_candles(symbol, timeframe, candles)
+        with _CACHE_LOCK:
+            _store_candles(symbol, timeframe, candles)
         return list(candles[-effective_limit:])
 
 
