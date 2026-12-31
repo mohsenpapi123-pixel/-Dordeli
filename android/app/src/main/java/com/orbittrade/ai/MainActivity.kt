@@ -299,6 +299,8 @@ private fun OrbitHomeDashboard(
 ) {
     val dashboardContext = LocalContext.current
     var monitoredSignals by remember { mutableStateOf(listOf<JSONObject>()) }
+    var monitorStatus by remember { mutableStateOf("starting") }
+    var monitorLastChecked by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
         while (true) {
             val raw = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
@@ -307,6 +309,10 @@ private fun OrbitHomeDashboard(
                 val array = org.json.JSONArray(raw)
                 List(array.length()) { index -> array.optJSONObject(index) ?: JSONObject() }
             }.getOrDefault(emptyList())
+            monitorStatus = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
+                .getString("multi_watch_status", "starting") ?: "starting"
+            monitorLastChecked = dashboardContext.getSharedPreferences("orbit_price_alerts", android.content.Context.MODE_PRIVATE)
+                .getLong("multi_watch_checked_at", 0L)
             delay(15_000)
         }
     }
@@ -363,10 +369,10 @@ private fun OrbitHomeDashboard(
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("پایش خودکار بازارها", color = Color(0xFF8BD8FF), fontWeight = FontWeight.Black, fontSize = 14.sp)
-                    Text("NAS100 • US30 • XAUUSD", color = Color(0xFFB7D3F2), fontSize = 9.sp)
+                    Text(if (monitorStatus == "ok") "پایش فعال • ۱۸ حالت" else if (monitorStatus == "partial") "پایش ناقص • در تلاش مجدد" else if (monitorStatus == "offline") "اتصال برقرار نیست" else "در انتظار نخستین بررسی", color = if (monitorStatus == "ok") Color(0xFF42D9B0) else Color(0xFFFFC15A), fontSize = 9.sp)
                 }
                 if (monitoredSignals.isEmpty()) {
-                    Text("در حال بررسی ۳ نماد در ۶ تایم‌فریم؛ هنوز سیگنال معتبر و تازه‌ای ثبت نشده است.",
+                    Text(if (monitorStatus == "offline") "ارتباط با سرور برقرار نشد؛ پایش در نوبت بعدی دوباره تلاش می‌کند." else "سه نماد در شش تایم‌فریم بررسی می‌شوند؛ فعلاً سیگنال معتبر و تازه‌ای وجود ندارد.",
                         color = Color(0xFFC7D8E9), fontSize = 11.sp)
                 } else {
                     monitoredSignals.forEach { item ->
@@ -380,8 +386,11 @@ private fun OrbitHomeDashboard(
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("${item.optString("symbol")} • ${item.optString("timeframe").uppercase()}",
                                     color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("ورود: ${item.optString("entry")}  |  SL: ${item.optString("stop_loss")}",
+                                Text("ورود: ${item.optString("entry")}  |  SL: ${item.optString("stop_loss")}  |  TP1: ${item.optString("take_profit_1")}",
                                     color = Color(0xFFB7D3F2), fontSize = 10.sp)
+                                if (item.optBoolean("stale", false)) {
+                                    Text("آخرین سیگنال معتبر؛ بررسی جدید ناموفق بود", color = Color(0xFFFFC15A), fontSize = 9.sp)
+                                }
                             }
                             Text(if (buy) "خرید" else "فروش",
                                 color = if (buy) Color(0xFF42D9B0) else Color(0xFFFF7185),
@@ -389,7 +398,10 @@ private fun OrbitHomeDashboard(
                         }
                     }
                 }
-                Text("پایش پس‌زمینه دوره‌ای است و ممکن است محدودیت باتری اندروید باعث تأخیر اعلان شود.",
+                val checkedAgoMinutes = if (monitorLastChecked > 0L)
+                    ((System.currentTimeMillis() - monitorLastChecked).coerceAtLeast(0L) / 60_000L) else null
+                Text(if (checkedAgoMinutes != null) "آخرین بررسی موفق: ${checkedAgoMinutes} دقیقه قبل • بررسی پس‌زمینه حداقل هر ۱۵ دقیقه است."
+                    else "پایش پس‌زمینه حداقل هر ۱۵ دقیقه انجام می‌شود؛ محدودیت باتری اندروید ممکن است تأخیر ایجاد کند.",
                     color = Color(0xFF8FAAC5), fontSize = 9.sp)
             }
         }
