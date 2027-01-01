@@ -8,7 +8,7 @@ from .config import settings
 from .market_data import get_candles, get_gold_spot_reference, get_biquote_market_state, SYMBOLS, data_mode, provider_for, provider_policy_for, market_for, MarketDataUnavailable, assess_data_age
 from .market_catalog import get_market_catalog
 from .news import get_forex_news
-from .economic_calendar import get_economic_calendar
+from .economic_calendar import get_economic_calendar, get_calendar_countries
 from .hybrid_engine import analyze, higher_timeframe_for, apply_higher_timeframe_confirmation
 from .strategy_research import _strategy_signal
 from .backtest import run_backtest
@@ -117,6 +117,15 @@ def economic_calendar(
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Economic calendar unavailable: {exc}")
+
+
+@app.get("/api/v1/calendar/countries")
+def economic_calendar_countries():
+    """Return the provider's real economic-calendar country/currency catalogue."""
+    try:
+        return get_calendar_countries()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Economic calendar countries unavailable: {exc}")
 
 
 @app.get("/api/v1/news/forex")

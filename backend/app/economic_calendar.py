@@ -1,4 +1,4 @@
-"""Free Biquote economic calendar client with bounded cache and stale fallback."""
+"""Biquote economic calendar and country catalogue with bounded caches."""
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -12,6 +12,7 @@ BASE_URL = "https://biquote.io"
 CACHE_TTL_SECONDS = 180
 _cache_lock = Lock()
 _cache: dict[tuple[str, str, str, str], tuple[float, dict[str, Any]]] = {}
+_country_cache: tuple[float, dict[str, Any]] | None = None
 
 
 def _numeric(value: Any) -> float | None:
@@ -34,10 +35,8 @@ def _validate_date(value: str | None, field: str) -> str | None:
 
 
 def _normalize_event(raw: dict[str, Any]) -> dict[str, Any]:
-    actual = raw.get("actual")
-    forecast = raw.get("forecast")
-    actual_number = _numeric(actual)
-    forecast_number = _numeric(forecast)
+    actual, forecast = raw.get("actual"), raw.get("forecast")
+    actual_number, forecast_number = _numeric(actual), _numeric(forecast)
     difference = actual_number - forecast_number if actual_number is not None and forecast_number is not None else None
     return {
         "id": str(raw.get("id") or raw.get("eventId") or ""),
@@ -48,19 +47,63 @@ def _normalize_event(raw: dict[str, Any]) -> dict[str, Any]:
         "currency": str(raw.get("currency") or "").upper(),
         "name": str(raw.get("name") or "رویداد اقتصادی"),
         "importance": str(raw.get("importance") or "low").lower(),
-        "type": raw.get("type"),
-        "sector": raw.get("sector"),
-        "unit": raw.get("unit"),
-        "multiplier": raw.get("multiplier"),
-        "digits": raw.get("digits"),
-        "actual": actual,
-        "forecast": forecast,
-        "previous": raw.get("previous"),
-        "revisedPrevious": raw.get("revisedPrevious"),
+        "type": raw.get("type"), "sector": raw.get("sector"),
+        "unit": raw.get("unit"), "multiplier": raw.get("multiplier"),
+        "digits": raw.get("digits"), "actual": actual, "forecast": forecast,
+        "previous": raw.get("previous"), "revisedPrevious": raw.get("revisedPrevious"),
         "actualForecastDifference": difference,
-        "source": raw.get("source") or "Biquote",
-        "sourceUrl": raw.get("sourceUrl"),
+        "source": raw.get("source") or "Biquote", "sourceUrl": raw.get("sourceUrl"),
     }
+
+
+def get_calendar_countries() -> dict[str, Any]:
+    """Fetch the provider's real country/currency catalogue; never synthesize a fallback."""
+    global _country_cache
+    now = monotonic()
+    with _cache_lock:
+        cached = _country_cache
+        if cached and now - cached[0] < CACHE_TTL_SECONDS:
+            result = dict(cached[1])
+            result["cached"] = True
+            return result
+    try:
+        response = httpx.get(f"{BASE_URL}/api/calendar/countries", timeout=15.0)
+        response.raise_for_status()
+        payload = response.json()
+        if isinstance(payload, dict):
+            payload = payload.get("countries", payload.get("data", []))
+        if not isinstance(payload, list):
+            raise ValueError("Unexpected calendar countries response format")
+        countries = []
+        for item in payload:
+            if not isinstance(item, dict):
+                continue
+            code = str(item.get("code") or item.get("countryCode") or "").strip().upper()
+            name = str(item.get("name") or code).strip()
+            currency = str(item.get("currency") or "").strip().upper()
+            if code and name:
+                countries.append({"code": code, "name": name, "currency": currency})
+        if not countries:
+            raise ValueError("Biquote returned an empty country catalogue")
+        result = {
+            "countries": sorted(countries, key=lambda item: item["name"].casefold()),
+            "source": "Biquote", "sourceUrl": f"{BASE_URL}/api/calendar/countries",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "stale": False, "cached": False, "count": len(countries),
+        }
+        with _cache_lock:
+            _country_cache = (monotonic(), result)
+        return result
+    except Exception as exc:
+        with _cache_lock:
+            cached = _country_cache
+        if cached:
+            result = dict(cached[1])
+            result["stale"] = True
+            result["cached"] = True
+            result["warning"] = f"Live country catalogue unavailable; showing cached data: {exc}"
+            return result
+        raise RuntimeError(f"Biquote country catalogue request failed: {exc}") from exc
 
 
 def get_economic_calendar(
@@ -69,8 +112,7 @@ def get_economic_calendar(
     countries: str | None = None,
     importance: str | None = None,
 ) -> dict[str, Any]:
-    start = _validate_date(date_from, "from")
-    end = _validate_date(date_to, "to")
+    start, end = _validate_date(date_from, "from"), _validate_date(date_to, "to")
     if start and end and end < start:
         raise ValueError("'to' must be on or after 'from'")
     country_codes = sorted({part.strip().upper() for part in (countries or "").split(",") if part.strip() and part.strip().upper() != "ALL"})
@@ -86,14 +128,10 @@ def get_economic_calendar(
             result["cached"] = True
             return result
     params: dict[str, str] = {}
-    if start:
-        params["from"] = start
-    if end:
-        params["to"] = end
-    if country_codes:
-        params["countries"] = ",".join(country_codes)
-    if level:
-        params["importance"] = level
+    if start: params["from"] = start
+    if end: params["to"] = end
+    if country_codes: params["countries"] = ",".join(country_codes)
+    if level: params["importance"] = level
     try:
         response = httpx.get(f"{BASE_URL}/api/calendar", params=params, timeout=15.0)
         response.raise_for_status()
@@ -104,13 +142,9 @@ def get_economic_calendar(
             raise ValueError("Unexpected calendar response format")
         events = [_normalize_event(item) for item in payload if isinstance(item, dict)]
         result = {
-            "events": events,
-            "source": "Biquote",
-            "sourceUrl": f"{BASE_URL}/api/calendar",
+            "events": events, "source": "Biquote", "sourceUrl": f"{BASE_URL}/api/calendar",
             "updated_at": datetime.now(timezone.utc).isoformat(),
-            "stale": False,
-            "cached": False,
-            "count": len(events),
+            "stale": False, "cached": False, "count": len(events),
         }
         with _cache_lock:
             _cache[key] = (monotonic(), result)

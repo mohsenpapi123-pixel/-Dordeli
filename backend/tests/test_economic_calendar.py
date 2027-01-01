@@ -1,4 +1,3 @@
-from datetime import datetime
 import pytest
 
 from app import economic_calendar as calendar
@@ -46,3 +45,35 @@ def test_stale_fallback(monkeypatch):
     stale = calendar.get_economic_calendar()
     assert stale["stale"] is True
     assert stale["events"][0]["name"] == "CPI"
+
+
+def test_real_country_catalogue_and_cache(monkeypatch):
+    class Response:
+        def raise_for_status(self): pass
+        def json(self): return [{"code": "US", "name": "United States", "currency": "USD"}]
+    calls = []
+    monkeypatch.setattr(calendar, "_country_cache", None)
+    monkeypatch.setattr(calendar.httpx, "get", lambda url, timeout: (calls.append(url) or Response()))
+    first = calendar.get_calendar_countries()
+    second = calendar.get_calendar_countries()
+    assert first["countries"] == [{"code": "US", "name": "United States", "currency": "USD"}]
+    assert second["cached"] is True
+    assert calls == [f"{calendar.BASE_URL}/api/calendar/countries"]
+
+
+def test_country_catalogue_failure_does_not_fake_data(monkeypatch):
+    monkeypatch.setattr(calendar, "_country_cache", None)
+    monkeypatch.setattr(calendar.httpx, "get", lambda *a, **k: (_ for _ in ()).throw(OSError("offline")))
+    with pytest.raises(RuntimeError, match="country catalogue request failed"):
+        calendar.get_calendar_countries()
+
+
+def test_calendar_passes_explicit_next_week_dates(monkeypatch):
+    class Response:
+        def raise_for_status(self): pass
+        def json(self): return []
+    calls = []
+    monkeypatch.setattr(calendar, "_cache", {})
+    monkeypatch.setattr(calendar.httpx, "get", lambda url, params, timeout: (calls.append(params) or Response()))
+    calendar.get_economic_calendar("2027-01-04", "2027-01-10")
+    assert calls == [{"from": "2027-01-04", "to": "2027-01-10"}]
