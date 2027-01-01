@@ -144,17 +144,17 @@ private fun orbitThemeColor(source: Color): Color {
     }
     return source
 }
-private val Navy: Color get() = activeOrbitPalette.background
-private val Panel: Color get() = activeOrbitPalette.panel
-private val Mint: Color get() = activeOrbitPalette.accent
+internal val Navy: Color get() = activeOrbitPalette.background
+internal val Panel: Color get() = activeOrbitPalette.panel
+internal val Mint: Color get() = activeOrbitPalette.accent
 private val BlueDeep = orbitThemeColor(Color(0xFFEAF4FF))
-private val AccentCyan: Color get() = activeOrbitPalette.accent
+internal val AccentCyan: Color get() = activeOrbitPalette.accent
 private val PanelRaised: Color get() = activeOrbitPalette.panelRaised
 private val BorderBlue: Color get() = activeOrbitPalette.border
 private val BlueSoft: Color get() = activeOrbitPalette.panelRaised
-private val TextMain: Color get() = activeOrbitPalette.text
-private val TextMuted: Color get() = activeOrbitPalette.muted
-private val Warning = orbitThemeColor(Color(0xFFFFC15A))
+internal val TextMain: Color get() = activeOrbitPalette.text
+internal val TextMuted: Color get() = activeOrbitPalette.muted
+internal val Warning = orbitThemeColor(Color(0xFFFFC15A))
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
