@@ -147,14 +147,14 @@ private fun orbitThemeColor(source: Color): Color {
 private val Navy: Color get() = activeOrbitPalette.background
 private val Panel: Color get() = activeOrbitPalette.panel
 private val Mint: Color get() = activeOrbitPalette.accent
-private val BlueDeep = Color(0xFFEAF4FF)
+private val BlueDeep = orbitThemeColor(Color(0xFFEAF4FF))
 private val AccentCyan: Color get() = activeOrbitPalette.accent
 private val PanelRaised: Color get() = activeOrbitPalette.panelRaised
 private val BorderBlue: Color get() = activeOrbitPalette.border
 private val BlueSoft: Color get() = activeOrbitPalette.panelRaised
 private val TextMain: Color get() = activeOrbitPalette.text
 private val TextMuted: Color get() = activeOrbitPalette.muted
-private val Warning = Color(0xFFFFC15A)
+private val Warning = orbitThemeColor(Color(0xFFFFC15A))
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -200,7 +200,7 @@ private fun TechnicalAnalysisIcon(modifier: Modifier = Modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val candleColors = listOf(Color(0xFF35D6B0), Color(0xFF35D6B0), Color(0xFFFF647C))
+            val candleColors = listOf(orbitThemeColor(Color(0xFF35D6B0)), orbitThemeColor(Color(0xFF35D6B0)), orbitThemeColor(Color(0xFFFF647C)))
             val xs = listOf(w * 0.22f, w * 0.47f, w * 0.70f)
             val tops = listOf(h * 0.25f, h * 0.12f, h * 0.34f)
             val bottoms = listOf(h * 0.70f, h * 0.62f, h * 0.77f)
@@ -210,8 +210,8 @@ private fun TechnicalAnalysisIcon(modifier: Modifier = Modifier) {
                 drawRoundRect(color = color, topLeft = Offset(x - w * 0.075f, tops[index]), size = Size(w * 0.15f, bottoms[index] - tops[index]), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.025f))
             }
         }
-        Box(Modifier.align(Alignment.BottomEnd).size(18.dp).clip(RoundedCornerShape(50)).background(Color(0xFF183A60)), contentAlignment = Alignment.Center) {
-            Text("$", color = Color(0xFFFFD166), fontSize = 12.sp, fontWeight = FontWeight.Black)
+        Box(Modifier.align(Alignment.BottomEnd).size(18.dp).clip(RoundedCornerShape(50)).background(orbitThemeColor(Color(0xFF183A60))), contentAlignment = Alignment.Center) {
+            Text("$", color = orbitThemeColor(Color(0xFFFFD166)), fontSize = 12.sp, fontWeight = FontWeight.Black)
         }
     }
 }
@@ -222,7 +222,7 @@ private fun OrbitLogoMark(modifier: Modifier = Modifier) {
         val globeRadius = size.minDimension * 0.29f
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFB7F1FF), Color(0xFF238FE8), Color(0xFF063A86)),
+                colors = listOf(orbitThemeColor(Color(0xFFB7F1FF)), orbitThemeColor(Color(0xFF238FE8)), orbitThemeColor(Color(0xFF063A86))),
                 center = Offset(c.x - globeRadius * 0.28f, c.y - globeRadius * 0.34f),
                 radius = globeRadius * 1.65f
             ),
@@ -230,27 +230,27 @@ private fun OrbitLogoMark(modifier: Modifier = Modifier) {
             center = c
         )
         drawCircle(
-            color = Color(0xFF7EDFFF).copy(alpha = 0.55f),
+            color = orbitThemeColor(Color(0xFF7EDFFF)).copy(alpha = 0.55f),
             radius = globeRadius * 0.76f,
             center = c,
             style = Stroke(width = size.minDimension * 0.012f)
         )
         rotate(degrees = -24f, pivot = c) {
             drawOval(
-                color = Color(0xFF42BFFF),
+                color = orbitThemeColor(Color(0xFF42BFFF)),
                 topLeft = Offset(c.x - size.width * 0.48f, c.y - size.height * 0.19f),
                 size = Size(size.width * 0.96f, size.height * 0.38f),
                 style = Stroke(width = size.minDimension * 0.075f)
             )
             drawOval(
-                color = Color(0xFFB6EEFF).copy(alpha = 0.9f),
+                color = orbitThemeColor(Color(0xFFB6EEFF)).copy(alpha = 0.9f),
                 topLeft = Offset(c.x - size.width * 0.48f, c.y - size.height * 0.19f),
                 size = Size(size.width * 0.96f, size.height * 0.38f),
                 style = Stroke(width = size.minDimension * 0.012f)
             )
         }
         drawCircle(
-            color = Color(0xFFB8F2FF),
+            color = orbitThemeColor(Color(0xFFB8F2FF)),
             radius = size.minDimension * 0.025f,
             center = Offset(c.x - globeRadius * 0.34f, c.y - globeRadius * 0.42f)
         )
@@ -263,9 +263,9 @@ private fun OrbitSplashScreen() {
         modifier = Modifier.fillMaxSize().background(
             Brush.verticalGradient(
                 colorStops = arrayOf(
-                    0.0f to Color(0xFF071226),
-                    0.52f to Color(0xFF060F20),
-                    1.0f to Color(0xFF050D1B)
+                    0.0f to orbitThemeColor(Color(0xFF071226)),
+                    0.52f to orbitThemeColor(Color(0xFF060F20)),
+                    1.0f to orbitThemeColor(Color(0xFF050D1B))
                 )
             )
         ),
@@ -280,7 +280,7 @@ private fun OrbitSplashScreen() {
             Spacer(Modifier.height(25.dp))
             Text(
                 "ORBIT",
-                color = Color.White,
+                color = activeOrbitPalette.text,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 6.sp
@@ -288,7 +288,7 @@ private fun OrbitSplashScreen() {
             Spacer(Modifier.height(5.dp))
             Text(
                 "TRADE AI",
-                color = Color(0xFF52D8FF),
+                color = orbitThemeColor(Color(0xFF52D8FF)),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 4.sp
@@ -296,20 +296,20 @@ private fun OrbitSplashScreen() {
             Spacer(Modifier.height(16.dp))
             Text(
                 "تحلیل هوشمند بازارهای مالی",
-                color = Color(0xFFB8D7F5),
+                color = orbitThemeColor(Color(0xFFB8D7F5)),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.weight(1f))
             LinearProgressIndicator(
                 modifier = Modifier.width(116.dp).height(3.dp).clip(RoundedCornerShape(8.dp)),
-                color = Color(0xFF52D8FF),
-                trackColor = Color(0xFF1F436A)
+                color = orbitThemeColor(Color(0xFF52D8FF)),
+                trackColor = orbitThemeColor(Color(0xFF1F436A))
             )
             Spacer(Modifier.height(14.dp))
             Text(
                 "SMART MARKET INTELLIGENCE",
-                color = Color(0xFF6F8EAE),
+                color = orbitThemeColor(Color(0xFF6F8EAE)),
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.8.sp
@@ -424,7 +424,7 @@ private fun OrbitHomeDashboard(
             ((System.currentTimeMillis() - monitorLastChecked).coerceAtLeast(0L) / 60_000L) else null
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFF102A43),
+            color = orbitThemeColor(Color(0xFF102A43)),
             shape = RoundedCornerShape(12.dp)
         ) {
             Row(
@@ -434,9 +434,9 @@ private fun OrbitHomeDashboard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(
-                        if (monitorStatus == "ok") Color(0xFF42D9B0) else Color(0xFFFFC15A)
+                        if (monitorStatus == "ok") orbitThemeColor(Color(0xFF42D9B0)) else orbitThemeColor(Color(0xFFFFC15A))
                     ))
-                    Text("پایش خودکار", color = Color(0xFF8BD8FF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("پایش خودکار", color = orbitThemeColor(Color(0xFF8BD8FF)), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     Text(
                         when (monitorStatus) {
                             "ok" -> "فعال"
@@ -444,13 +444,13 @@ private fun OrbitHomeDashboard(
                             "offline" -> "قطع اتصال"
                             else -> "در انتظار"
                         },
-                        color = if (monitorStatus == "ok") Color(0xFF42D9B0) else Color(0xFFFFC15A),
+                        color = if (monitorStatus == "ok") orbitThemeColor(Color(0xFF42D9B0)) else orbitThemeColor(Color(0xFFFFC15A)),
                         fontSize = 10.sp
                     )
                 }
                 Text(
                     checkedAgoMinutes?.let { "آخرین بررسی: ${it} دقیقه قبل" } ?: "بررسی خودکار هر ۵ دقیقه",
-                    color = Color(0xFF9FB5CE), fontSize = 9.sp
+                    color = orbitThemeColor(Color(0xFF9FB5CE)), fontSize = 9.sp
                 )
             }
         }
@@ -460,12 +460,12 @@ private fun OrbitHomeDashboard(
                 "◉  ORBIT TRADE AI",
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                color = Color(0xFFF2F7FF), fontSize = 19.sp, fontWeight = FontWeight.Black
+                color = orbitThemeColor(Color(0xFFF2F7FF)), fontSize = 19.sp, fontWeight = FontWeight.Black
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    color = if (isRefreshing) Color(0xFF18334B) else Color(0xFF123B35),
+                    color = if (isRefreshing) orbitThemeColor(Color(0xFF18334B)) else orbitThemeColor(Color(0xFF123B35)),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.clickable(enabled = !isRefreshing, onClick = onRefresh)
                 ) {
@@ -473,25 +473,25 @@ private fun OrbitHomeDashboard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (isRefreshing) CircularProgressIndicator(
-                            color = Color(0xFF8BD8FF), modifier = Modifier.size(14.dp), strokeWidth = 2.dp
-                        ) else Text("↻", color = Color(0xFF8BD8FF), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            color = orbitThemeColor(Color(0xFF8BD8FF)), modifier = Modifier.size(14.dp), strokeWidth = 2.dp
+                        ) else Text("↻", color = orbitThemeColor(Color(0xFF8BD8FF)), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(if (isRefreshing) "در حال دریافت" else "تازه‌سازی",
-                            color = Color(0xFFEAF4FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            color = orbitThemeColor(Color(0xFFEAF4FF)), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Surface(
-                    color = if (freshFeed) Color(0xFF123B35) else Color(0xFF3D3020),
+                    color = if (freshFeed) orbitThemeColor(Color(0xFF123B35)) else orbitThemeColor(Color(0xFF3D3020)),
                     shape = RoundedCornerShape(24.dp)
                 ) {
                     Row(Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(
-                            if (freshFeed) Color(0xFF42D9B0) else Color(0xFFFFC15A)
+                            if (freshFeed) orbitThemeColor(Color(0xFF42D9B0)) else orbitThemeColor(Color(0xFFFFC15A))
                         ))
                         Text(
                             if (demoFeed) "داده آزمایشی" else if (freshFeed) "داده زنده" else "داده قدیمی",
-                            color = if (freshFeed) Color(0xFF42D9B0) else Color(0xFFFFC15A),
+                            color = if (freshFeed) orbitThemeColor(Color(0xFF42D9B0)) else orbitThemeColor(Color(0xFFFFC15A)),
                             fontSize = 10.sp, fontWeight = FontWeight.Bold
                         )
                     }
@@ -501,45 +501,45 @@ private fun OrbitHomeDashboard(
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = navy), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().height(188.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(symbol.uppercase(), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-                    Text(when (symbol.uppercase()) { "XAUUSD" -> "طلا / دلار آمریکا"; "NAS100" -> "شاخص نزدک ۱۰۰"; "US30" -> "شاخص داوجونز"; "UKOIL" -> "نفت برنت"; "USOIL" -> "نفت خام آمریکا"; "EURUSD" -> "یورو / دلار آمریکا"; "GBPUSD" -> "پوند / دلار آمریکا"; "USDJPY" -> "دلار / ین ژاپن"; "BTCUSDT" -> "بیت‌کوین / تتر"; "ETHUSDT" -> "اتریوم / تتر"; else -> "قیمت بازار • ${symbol.uppercase()}" }, color = Color(0xFFD8E8FF), fontSize = 12.sp)
-                    Text(fmt(price), color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                    Text(symbol.uppercase(), color = activeOrbitPalette.text, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    Text(when (symbol.uppercase()) { "XAUUSD" -> "طلا / دلار آمریکا"; "NAS100" -> "شاخص نزدک ۱۰۰"; "US30" -> "شاخص داوجونز"; "UKOIL" -> "نفت برنت"; "USOIL" -> "نفت خام آمریکا"; "EURUSD" -> "یورو / دلار آمریکا"; "GBPUSD" -> "پوند / دلار آمریکا"; "USDJPY" -> "دلار / ین ژاپن"; "BTCUSDT" -> "بیت‌کوین / تتر"; "ETHUSDT" -> "اتریوم / تتر"; else -> "قیمت بازار • ${symbol.uppercase()}" }, color = orbitThemeColor(Color(0xFFD8E8FF)), fontSize = 12.sp)
+                    Text(fmt(price), color = activeOrbitPalette.text, fontSize = 31.sp, fontWeight = FontWeight.Black, maxLines = 1)
                     Text(dailyChange?.let { (if (positive) "▲ +" else "▼ ") + String.format(java.util.Locale.US, "%.2f%%", it) } ?: "تغییر روزانه: —",
-                        color = if (dailyChange == null) Color.LightGray else if (positive) Color(0xFF2EE68B) else Color(0xFFFF687A), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("تایم‌فریم ${timeframe.uppercase()}", color = Color(0xFFB7D3F2), fontSize = 10.sp)
+                        color = if (dailyChange == null) activeOrbitPalette.muted else if (positive) orbitThemeColor(Color(0xFF2EE68B)) else orbitThemeColor(Color(0xFFFF687A)), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("تایم‌فریم ${timeframe.uppercase()}", color = orbitThemeColor(Color(0xFFB7D3F2)), fontSize = 10.sp)
                 }
-                Box(Modifier.weight(0.95f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF172A42), Color(0xFF244765), Color(0xFF101D32)))), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(0.95f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(orbitThemeColor(Color(0xFF172A42)), orbitThemeColor(Color(0xFF244765)), orbitThemeColor(Color(0xFF101D32))))), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text(when (symbol.uppercase()) { "XAUUSD" -> "Au"; "NAS100" -> "NDX"; "US30" -> "DJI"; "UKOIL", "USOIL" -> "OIL"; "EURUSD", "GBPUSD", "USDJPY" -> "FX"; "BTCUSDT" -> "₿"; "ETHUSDT" -> "Ξ"; else -> symbol.take(5) }, color = Color(0xFF8BD8FF), fontSize = 34.sp, fontWeight = FontWeight.Black)
-                        Text(symbol.uppercase(), color = Color(0xFFD8E8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(when (symbol.uppercase()) { "XAUUSD" -> "Au"; "NAS100" -> "NDX"; "US30" -> "DJI"; "UKOIL", "USOIL" -> "OIL"; "EURUSD", "GBPUSD", "USDJPY" -> "FX"; "BTCUSDT" -> "₿"; "ETHUSDT" -> "Ξ"; else -> symbol.take(5) }, color = orbitThemeColor(Color(0xFF8BD8FF)), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                        Text(symbol.uppercase(), color = orbitThemeColor(Color(0xFFD8E8FF)), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            @Composable fun stat(label: String, value: String, icon: String, color: Color = Color.White) {
-                Column(Modifier.weight(1f).height(78.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0D1B32)).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(icon, color = Color(0xFF42D9B0), fontSize = 17.sp); Text(label, color = Color(0xFF9BB2CC), fontSize = 9.sp, maxLines = 1); Text(value, color = Color(0xFFEAF2FF), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            @Composable fun stat(label: String, value: String, icon: String, color: Color = activeOrbitPalette.text) {
+                Column(Modifier.weight(1f).height(78.dp).clip(RoundedCornerShape(14.dp)).background(orbitThemeColor(Color(0xFF0D1B32))).padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(icon, color = orbitThemeColor(Color(0xFF42D9B0)), fontSize = 17.sp); Text(label, color = orbitThemeColor(Color(0xFF9BB2CC)), fontSize = 9.sp, maxLines = 1); Text(value, color = orbitThemeColor(Color(0xFFEAF2FF)), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
             stat("آخرین به‌روزرسانی", latestTime.take(10), "◷")
             stat("بالاترین بازه", fmt(high), "↗")
             stat("پایین‌ترین بازه", fmt(low), "↓")
-            stat("تغییر روزانه", dailyChange?.let { String.format(java.util.Locale.US,"%+.2f%%",it) } ?: "—", "▮", if (positive) Color(0xFF35E68B) else Color(0xFFFF7B88))
+            stat("تغییر روزانه", dailyChange?.let { String.format(java.util.Locale.US,"%+.2f%%",it) } ?: "—", "▮", if (positive) orbitThemeColor(Color(0xFF35E68B)) else orbitThemeColor(Color(0xFFFF7B88)))
         }
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B32)), modifier = Modifier.fillMaxWidth()) {
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF0D1B32))), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("نمودار کندل‌های بازار  ↗", color = Color(0xFFEAF2FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("نمودار کندل‌های بازار  ↗", color = orbitThemeColor(Color(0xFFEAF2FF)), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("1m", "5m", "15m", "1h", "4h", "1d").forEach { tf ->
                             val active = timeframe.equals(tf, ignoreCase = true)
                             Surface(
-                                color = if (active) Color(0xFF52C8FF) else Color(0xFF162B44),
+                                color = if (active) orbitThemeColor(Color(0xFF52C8FF)) else orbitThemeColor(Color(0xFF162B44)),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.clickable { onTimeframeChange(tf) }
                             ) {
-                                Text(tf.uppercase(), color = if (active) Color.White else Color(0xFFB7C9DD), fontSize = 9.sp,
+                                Text(tf.uppercase(), color = if (active) activeOrbitPalette.text else orbitThemeColor(Color(0xFFB7C9DD)), fontSize = 9.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp))
                             }
@@ -556,7 +556,7 @@ private fun OrbitHomeDashboard(
                 val chartRange = ((chartMax ?: 0.0) - (chartMin ?: 0.0)).takeIf { it > 0 } ?: 1.0
                 Row(Modifier.fillMaxWidth().height(190.dp), verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.weight(1f).fillMaxHeight()) {
-                        repeat(5) { i -> val y=size.height*i/4f; drawLine(Color(0xFF203650),Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
+                        repeat(5) { i -> val y=size.height*i/4f; drawLine(orbitThemeColor(Color(0xFF203650)),Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
                         if (chartBars.isNotEmpty() && chartMin != null && chartMax != null) {
                             val mn=chartMin; val range=chartRange
                             val slot=size.width/chartBars.size
@@ -566,7 +566,7 @@ private fun OrbitHomeDashboard(
                                 if(listOf(o,c,h,l).all { it.isFinite() && it>0 }) {
                                     val x=slot*(i+.5f)
                                     fun y(v:Double)=size.height-((v-mn)/range).toFloat()*size.height*.84f-size.height*.08f
-                                    val rising=c>=o; val candleColor=if(rising) Color(0xFF28D7A0) else Color(0xFFFF667D)
+                                    val rising=c>=o; val candleColor=if(rising) orbitThemeColor(Color(0xFF28D7A0)) else orbitThemeColor(Color(0xFFFF667D))
                                     drawLine(candleColor,Offset(x,y(h)),Offset(x,y(l)),1.4.dp.toPx())
                                     val top=minOf(y(o),y(c)); val bottom=maxOf(y(o),y(c))
                                     drawRect(candleColor,topLeft=Offset(x-slot*.27f,top),size=Size(slot*.54f,maxOf(bottom-top,2.dp.toPx())))
@@ -574,9 +574,9 @@ private fun OrbitHomeDashboard(
                             }
                             price?.let { livePrice ->
                                 val liveY = size.height-((livePrice-mn)/range).toFloat()*size.height*.84f-size.height*.08f
-                                drawLine(Color(0xFFFFD166),Offset(0f,liveY),Offset(size.width,liveY),2.dp.toPx(),
+                                drawLine(orbitThemeColor(Color(0xFFFFD166)),Offset(0f,liveY),Offset(size.width,liveY),2.dp.toPx(),
                                     pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f,5f)))
-                                drawCircle(Color(0xFFFFD166),4.dp.toPx(),Offset(size.width-2.dp.toPx(),liveY))
+                                drawCircle(orbitThemeColor(Color(0xFFFFD166)),4.dp.toPx(),Offset(size.width-2.dp.toPx(),liveY))
                                 val livePaint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                                     color=android.graphics.Color.rgb(255,209,102); textSize=24f
                                     textAlign=android.graphics.Paint.Align.RIGHT
@@ -590,71 +590,71 @@ private fun OrbitHomeDashboard(
                         if (chartMin != null && chartMax != null) {
                             (0..4).forEach { i ->
                                 val level = chartMax - (chartRange * i / 4.0)
-                                Text(String.format(java.util.Locale.US, "%.2f", level), color=Color(0xFFB7C9DD), fontSize=9.sp, maxLines=1)
+                                Text(String.format(java.util.Locale.US, "%.2f", level), color=orbitThemeColor(Color(0xFFB7C9DD)), fontSize=9.sp, maxLines=1)
                             }
                         } else {
-                            repeat(5) { Text("—", color=Color(0xFF91A9C4), fontSize=10.sp) }
+                            repeat(5) { Text("—", color=orbitThemeColor(Color(0xFF91A9C4)), fontSize=10.sp) }
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.End) {
-                    Text("آخرین قیمت کندل بسته‌شده: ${fmt(price)}", color=Color(0xFFFFD166), fontSize=12.sp, fontWeight=FontWeight.Bold)
+                    Text("آخرین قیمت کندل بسته‌شده: ${fmt(price)}", color=orbitThemeColor(Color(0xFFFFD166)), fontSize=12.sp, fontWeight=FontWeight.Bold)
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Card(Modifier.weight(1.2f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color(0xFF0D1B32))) {
+            Card(Modifier.weight(1.2f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=orbitThemeColor(Color(0xFF0D1B32)))) {
                 Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("قدرت خریداران و فروشندگان", color=Color(0xFFEAF2FF), fontSize=12.sp, fontWeight=FontWeight.Bold)
+                    Text("قدرت خریداران و فروشندگان", color=orbitThemeColor(Color(0xFFEAF2FF)), fontSize=12.sp, fontWeight=FontWeight.Bold)
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Canvas(Modifier.size(92.dp)) {
                             val stroke=14.dp.toPx()
                             val buySweep = (buyerStrength ?: 0).toFloat() * 3.6f
-                            drawArc(Color(0xFF2DE58C),-90f,buySweep,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
-                            drawArc(Color(0xFFFF6475),-90f+buySweep,(sellerStrength ?: 0).toFloat()*3.6f,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                            drawArc(orbitThemeColor(Color(0xFF2DE58C)),-90f,buySweep,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                            drawArc(orbitThemeColor(Color(0xFFFF6475)),-90f+buySweep,(sellerStrength ?: 0).toFloat()*3.6f,false,style=Stroke(stroke,cap=androidx.compose.ui.graphics.StrokeCap.Round))
                         }
                         Column(Modifier.padding(start=8.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                            Text("🟢 خریداران ${buyerStrength?.let{"$it%"}?:"—"}", color=Color(0xFFEAF2FF), fontSize=11.sp)
-                            Text("🔴 فروشندگان ${sellerStrength?.let{"$it%"}?:"—"}", color=Color(0xFFEAF2FF), fontSize=11.sp)
+                            Text("🟢 خریداران ${buyerStrength?.let{"$it%"}?:"—"}", color=orbitThemeColor(Color(0xFFEAF2FF)), fontSize=11.sp)
+                            Text("🔴 فروشندگان ${sellerStrength?.let{"$it%"}?:"—"}", color=orbitThemeColor(Color(0xFFEAF2FF)), fontSize=11.sp)
                         }
                     }
-                    Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1B3048))) {
+                    Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(orbitThemeColor(Color(0xFF1B3048)))) {
                         if(buyerStrength!=null && sellerStrength!=null) {
-                            if(buyerStrength>0) Box(Modifier.weight(buyerStrength.toFloat()).fillMaxHeight().background(Color(0xFF2DE58C)))
-                            if(sellerStrength>0) Box(Modifier.weight(sellerStrength.toFloat()).fillMaxHeight().background(Color(0xFFFF6475)))
+                            if(buyerStrength>0) Box(Modifier.weight(buyerStrength.toFloat()).fillMaxHeight().background(orbitThemeColor(Color(0xFF2DE58C))))
+                            if(sellerStrength>0) Box(Modifier.weight(sellerStrength.toFloat()).fillMaxHeight().background(orbitThemeColor(Color(0xFFFF6475))))
                         }
                     }
                     Text("ثبات محاسبه: ${calculationReliability?.let{"$it/100"}?:"داده ناکافی"} • ${candlePressures.size}/۲۰ کندل معتبر",
-                        color=Color(0xFF9FB5CE), fontSize=9.sp)
+                        color=orbitThemeColor(Color(0xFF9FB5CE)), fontSize=9.sp)
                     Text("روش: میانگین نسبت بدنه به دامنه کندل‌های اخیر؛ تخمین فشار قیمتی، نه حجم واقعی سفارش‌ها یا احتمال برد.",
-                        color=Color(0xFF829BB7), fontSize=8.sp, lineHeight=11.sp)
+                        color=orbitThemeColor(Color(0xFF829BB7)), fontSize=8.sp, lineHeight=11.sp)
                 }
             }
-            Card(Modifier.weight(0.9f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color(0xFF0D1B32))) {
+            Card(Modifier.weight(0.9f), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=orbitThemeColor(Color(0xFF0D1B32)))) {
                 Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Text("وضعیت بازار", color=Color(0xFFEAF2FF), fontSize=13.sp, fontWeight=FontWeight.Bold)
+                    Text("وضعیت بازار", color=orbitThemeColor(Color(0xFFEAF2FF)), fontSize=13.sp, fontWeight=FontWeight.Bold)
                     val action=signal?.optString("directional_action","unknown")?.lowercase() ?: "unknown"
-                    Text("روند کلی", color=Color(0xFF91A9C4), fontSize=10.sp)
-                    Text(if(action=="buy") "صعودی" else if(action=="sell") "نزولی" else "نامشخص", color=if(action=="buy") Color(0xFF35E6A1) else if(action=="sell") Color(0xFFFF7587) else Color.LightGray, fontSize=13.sp, fontWeight=FontWeight.Bold)
-                    Text("قدرت روند", color=Color(0xFF91A9C4), fontSize=10.sp)
-                    Text(signal?.optString("strength_label","نامشخص") ?: "نامشخص", color=Color(0xFFEAF2FF), fontSize=12.sp)
-                    Text("نوسانات", color=Color(0xFF91A9C4), fontSize=10.sp)
-                    Text("بر اساس دادهٔ موجود", color=Color(0xFFEAF2FF), fontSize=10.sp)
+                    Text("روند کلی", color=orbitThemeColor(Color(0xFF91A9C4)), fontSize=10.sp)
+                    Text(if(action=="buy") "صعودی" else if(action=="sell") "نزولی" else "نامشخص", color=if(action=="buy") orbitThemeColor(Color(0xFF35E6A1)) else if(action=="sell") orbitThemeColor(Color(0xFFFF7587)) else activeOrbitPalette.muted, fontSize=13.sp, fontWeight=FontWeight.Bold)
+                    Text("قدرت روند", color=orbitThemeColor(Color(0xFF91A9C4)), fontSize=10.sp)
+                    Text(signal?.optString("strength_label","نامشخص") ?: "نامشخص", color=orbitThemeColor(Color(0xFFEAF2FF)), fontSize=12.sp)
+                    Text("نوسانات", color=orbitThemeColor(Color(0xFF91A9C4)), fontSize=10.sp)
+                    Text("بر اساس دادهٔ موجود", color=orbitThemeColor(Color(0xFFEAF2FF)), fontSize=10.sp)
                 }
             }
         }
         OrbitPatternInsightsCard(symbol = symbol, timeframe = timeframe, candles = candles)
-        Card(Modifier.fillMaxWidth().clickable(onClick=onAnalyze), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=Color(0xFF0D1B32))) {
+        Card(Modifier.fillMaxWidth().clickable(onClick=onAnalyze), shape=RoundedCornerShape(18.dp), colors=CardDefaults.cardColors(containerColor=orbitThemeColor(Color(0xFF0D1B32)))) {
             Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
-                Text("◎", color=Color(0xFF42D9B0), fontSize=40.sp)
+                Text("◎", color=orbitThemeColor(Color(0xFF42D9B0)), fontSize=40.sp)
                 Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
-                    Text("تحلیل هوشمند ORBIT", color=Color(0xFFF2F7FF), fontSize=17.sp, fontWeight=FontWeight.Black)
-                    Text("بررسی روند، نقاط ورود و خروج و ارائه سیگنال دقیق", color=Color(0xFFC6D7EA), fontSize=10.sp)
+                    Text("تحلیل هوشمند ORBIT", color=orbitThemeColor(Color(0xFFF2F7FF)), fontSize=17.sp, fontWeight=FontWeight.Black)
+                    Text("بررسی روند، نقاط ورود و خروج و ارائه سیگنال دقیق", color=orbitThemeColor(Color(0xFFC6D7EA)), fontSize=10.sp)
                 }
-                Text("❯", color=Color(0xFF52C8FF), fontSize=25.sp)
+                Text("❯", color=orbitThemeColor(Color(0xFF52C8FF)), fontSize=25.sp)
             }
         }
-        TextButton(onClick=onRefresh, modifier=Modifier.align(Alignment.CenterHorizontally)) { Text("↻ تازه‌سازی داده‌های بازار", color=Color(0xFF52C8FF)) }
+        TextButton(onClick=onRefresh, modifier=Modifier.align(Alignment.CenterHorizontally)) { Text("↻ تازه‌سازی داده‌های بازار", color=orbitThemeColor(Color(0xFF52C8FF))) }
     }
 }
 
@@ -1378,7 +1378,7 @@ private fun OrbitAppContent() {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = AccentCyan, secondary = AccentCyan, tertiary = Mint,
         background = Navy, surface = Panel, surfaceVariant = PanelRaised,
-        outline = BorderBlue, onPrimary = Color(0xFF071226),
+        outline = BorderBlue, onPrimary = orbitThemeColor(Color(0xFF071226)),
         onBackground = TextMain, onSurface = TextMain, onSurfaceVariant = TextMuted
     )) {
         ModalNavigationDrawer(
@@ -1387,18 +1387,18 @@ private fun OrbitAppContent() {
             drawerContent = {
                 ModalDrawerSheet(
                     modifier = Modifier.width(304.dp).fillMaxHeight(),
-                    drawerContainerColor = Color(0xFF0A192D),
+                    drawerContainerColor = orbitThemeColor(Color(0xFF0A192D)),
                     drawerContentColor = TextMain
                 ) {
                     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                             OrbitLogoMark(Modifier.size(52.dp))
                             Column {
-                                Text("ORBIT", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                                Text("ORBIT", color = activeOrbitPalette.text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                                 Text("TRADE AI • CONTROL CENTER", color = AccentCyan, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        HorizontalDivider(color = Color(0xFF254A72))
+                        HorizontalDivider(color = orbitThemeColor(Color(0xFF254A72)))
                         Text("منوی اصلی", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         val drawerItems = listOf(
                             Triple("signals", "خانه و تحلیل", "⌂"),
@@ -1421,8 +1421,8 @@ private fun OrbitAppContent() {
                                     orbitScope.launch { orbitDrawerState.close() }
                                 },
                                 colors = NavigationDrawerItemDefaults.colors(
-                                    selectedContainerColor = Color(0xFF1C4773),
-                                    selectedTextColor = Color.White,
+                                    selectedContainerColor = orbitThemeColor(Color(0xFF1C4773)),
+                                    selectedTextColor = activeOrbitPalette.text,
                                     unselectedTextColor = TextMain,
                                     unselectedIconColor = TextMuted,
                                     selectedIconColor = AccentCyan
@@ -1430,9 +1430,9 @@ private fun OrbitAppContent() {
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                        Surface(color = Color(0xFF10223D), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(color = orbitThemeColor(Color(0xFF10223D)), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                             Text("محیط امن • فقط‌خواندنی\nبدون اجرای معامله خودکار",
-                                Modifier.padding(13.dp), color = Color(0xFFB8D7F5), fontSize = 11.sp)
+                                Modifier.padding(13.dp), color = orbitThemeColor(Color(0xFFB8D7F5)), fontSize = 11.sp)
                         }
                     }
                 }
@@ -1462,11 +1462,11 @@ private fun OrbitAppContent() {
                                 OrbitLogoMark(Modifier.size(48.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
 
-                                    Text("D&D", color = Color(0xFFFFD166), fontSize = 9.sp,
+                                    Text("D&D", color = orbitThemeColor(Color(0xFFFFD166)), fontSize = 9.sp,
 
                                         fontWeight = FontWeight.Black, letterSpacing = 2.2.sp)
 
-                                    Text("ORBIT", color = Color.White, fontSize = 20.sp,
+                                    Text("ORBIT", color = activeOrbitPalette.text, fontSize = 20.sp,
 
                                         fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
 
@@ -1477,7 +1477,7 @@ private fun OrbitAppContent() {
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Surface(color = Color(0xFF102541), shape = RoundedCornerShape(12.dp),
+                                Surface(color = orbitThemeColor(Color(0xFF102541)), shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.clickable { orbitScope.launch { orbitDrawerState.open() } }) {
                                     Text("☰", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         color = AccentCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -1489,12 +1489,12 @@ private fun OrbitAppContent() {
                                     else -> "CONNECT"
                                 }
                                 val systemStateColor = when (systemStateLabel) {
-                                    "LIVE" -> Color(0xFF25D69A)
+                                    "LIVE" -> orbitThemeColor(Color(0xFF25D69A))
                                     "DEMO" -> Warning
-                                    "CHECK" -> Color(0xFFFF7185)
+                                    "CHECK" -> orbitThemeColor(Color(0xFFFF7185))
                                     else -> AccentCyan
                                 }
-                                Surface(color = Color(0xFF0D1D34), shape = RoundedCornerShape(30.dp)) {
+                                Surface(color = orbitThemeColor(Color(0xFF0D1D34)), shape = RoundedCornerShape(30.dp)) {
                                     Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1509,13 +1509,13 @@ private fun OrbitAppContent() {
                         if (selectedTab != "signals") {
                             Column(
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                                    .background(Brush.linearGradient(listOf(Color(0xFF102541), Color(0xFF123C70), Color(0xFF0B1A30))))
+                                    .background(Brush.linearGradient(listOf(orbitThemeColor(Color(0xFF102541)), orbitThemeColor(Color(0xFF123C70)), orbitThemeColor(Color(0xFF0B1A30)))))
                                     .padding(horizontal = 18.dp, vertical = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Text(pageTitle, color = Color.White, fontSize = 22.sp,
+                                Text(pageTitle, color = activeOrbitPalette.text, fontSize = 22.sp,
                                     fontWeight = FontWeight.ExtraBold)
-                                Text(pageSubtitle, color = Color(0xFFB8D7F5), fontSize = 11.sp)
+                                Text(pageSubtitle, color = orbitThemeColor(Color(0xFFB8D7F5)), fontSize = 11.sp)
                                 Row(Modifier.fillMaxWidth().padding(top = 7.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically) {
@@ -1543,10 +1543,10 @@ private fun OrbitAppContent() {
                             }
                         }
                         signal == null -> item {
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2030)),
+                            Card(colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF3A2030))),
                                 shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Text("تحلیل دریافت نشد", color = Color(0xFFFF9AAA), fontWeight = FontWeight.Bold)
+                                    Text("تحلیل دریافت نشد", color = orbitThemeColor(Color(0xFFFF9AAA)), fontWeight = FontWeight.Bold)
                                     Text(error ?: "هنوز خروجی تحلیلی برای این نماد دریافت نشده است.", color = TextMain, fontSize = 11.sp)
                                     Button(onClick = { refreshSignal() }, modifier = Modifier.fillMaxWidth()) { Text("تلاش مجدد") }
                                 }
@@ -1560,12 +1560,12 @@ private fun OrbitAppContent() {
                             val entryAction = detail.optString("action", "hold").lowercase()
                             val reasons = detail.optJSONArray("reasons")
                             item {
-                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF16385B)),
+                                Card(colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF16385B))),
                                     shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text("نتیجه تحلیل $selected", color = AccentCyan, fontWeight = FontWeight.Bold)
                                         Text(if (direction == "buy") "BUY • جهت غالب صعودی" else if (direction == "sell") "SELL • جهت غالب نزولی" else "جهت غالب نامشخص",
-                                            color = if (direction == "buy") Mint else Color(0xFFFF8290), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                                            color = if (direction == "buy") Mint else orbitThemeColor(Color(0xFFFF8290)), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                                         Text("صعود: $upPct٪                         نزول: $downPct٪", color = TextMain, fontWeight = FontWeight.Bold)
                                         if (detail.optString("probability_basis") == "indicator_ensemble_uncalibrated") {
                                             Text(
@@ -1573,9 +1573,9 @@ private fun OrbitAppContent() {
                                                 color = Warning, fontSize = 11.sp
                                             )
                                         }
-                                        Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF284768))) {
+                                        Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(8.dp)).background(orbitThemeColor(Color(0xFF284768)))) {
                                             if (upPct > 0) Box(Modifier.weight(upPct.toFloat()).fillMaxHeight().background(Mint))
-                                            if (downPct > 0) Box(Modifier.weight(downPct.toFloat()).fillMaxHeight().background(Color(0xFFFF7185)))
+                                            if (downPct > 0) Box(Modifier.weight(downPct.toFloat()).fillMaxHeight().background(orbitThemeColor(Color(0xFFFF7185))))
                                         }
                                         Text("وضعیت ورود: " + when (entryAction) {
                                             "buy" -> "ورود خرید مجاز"
@@ -1587,7 +1587,7 @@ private fun OrbitAppContent() {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             listOf("حد ضرر" to "stop_loss", "هدف ۱" to "take_profit_1").forEach { (label, key) ->
                                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                                    .background(Color(0xFF102A43)).padding(10.dp),
+                                                    .background(orbitThemeColor(Color(0xFF102A43))).padding(10.dp),
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Text(label, color = TextMuted, fontSize = 10.sp)
                                                     Text(formatOrbitPrice(selected, if (detail.isNull(key)) null else detail.optString(key)),
@@ -1598,7 +1598,7 @@ private fun OrbitAppContent() {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             listOf("هدف ۲" to "take_profit_2", "هدف ۳" to "take_profit_3").forEach { (label, key) ->
                                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                                    .background(Color(0xFF102A43)).padding(10.dp),
+                                                    .background(orbitThemeColor(Color(0xFF102A43))).padding(10.dp),
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Text(label, color = TextMuted, fontSize = 10.sp)
                                                     Text(formatOrbitPrice(selected, if (detail.isNull(key)) null else detail.optString(key)),
@@ -1626,13 +1626,13 @@ private fun OrbitAppContent() {
                                                 val trendDirection = trend.optString("direction")
                                                 val trendColor = when (trendDirection) {
                                                     "bullish" -> Mint
-                                                    "bearish" -> Color(0xFFFF7185)
+                                                    "bearish" -> orbitThemeColor(Color(0xFFFF7185))
                                                     "ranging" -> Warning
                                                     else -> TextMuted
                                                 }
                                                 Row(
                                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                                        .background(Color(0xFF10243D)).padding(horizontal = 11.dp, vertical = 10.dp),
+                                                        .background(orbitThemeColor(Color(0xFF10243D))).padding(horizontal = 11.dp, vertical = 10.dp),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
@@ -1738,9 +1738,9 @@ private fun OrbitAppContent() {
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(9.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
-                                                Text("● ورود", color = Color(0xFF42BFFF), fontSize = 9.sp)
-                                                Text("● حد ضرر", color = Color(0xFFD9485F), fontSize = 9.sp)
-                                                Text("● اهداف", color = Color(0xFF20A477), fontSize = 9.sp)
+                                                Text("● ورود", color = orbitThemeColor(Color(0xFF42BFFF)), fontSize = 9.sp)
+                                                Text("● حد ضرر", color = orbitThemeColor(Color(0xFFD9485F)), fontSize = 9.sp)
+                                                Text("● اهداف", color = orbitThemeColor(Color(0xFF20A477)), fontSize = 9.sp)
                                                 Text("● حمایت/مقاومت", color = Warning, fontSize = 9.sp)
                                             }
                                             detailChartStructure.labels.forEach { label ->
@@ -1782,7 +1782,7 @@ private fun OrbitAppContent() {
                     }
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF102541)),
+                            colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF102541))),
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -1790,31 +1790,31 @@ private fun OrbitAppContent() {
                                 Modifier.fillMaxWidth().padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                Text("ORBIT TRADE AI", color = Color(0xFF8FE5F2), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-                                Text("دستیار تحلیل بازارهای مالی", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("ORBIT TRADE AI", color = orbitThemeColor(Color(0xFF8FE5F2)), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                                Text("دستیار تحلیل بازارهای مالی", color = activeOrbitPalette.text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                                 Text(
                                     "نمادهای بازار را انتخاب کن، نمودارها را بررسی کن و سیگنال‌های تحلیلی را دریافت کن.",
-                                    color = Color(0xFFE0ECF8), fontSize = 11.sp, lineHeight = 18.sp
+                                    color = orbitThemeColor(Color(0xFFE0ECF8)), fontSize = 11.sp, lineHeight = 18.sp
                                 )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf("بازارها", "سیگنال‌ها", "تکنیکال").forEach { label ->
                                         Box(
                                             Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
-                                                .background(Color(0xFF132946)).padding(vertical = 7.dp, horizontal = 3.dp),
+                                                .background(orbitThemeColor(Color(0xFF132946))).padding(vertical = 7.dp, horizontal = 3.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            Text(label, color = activeOrbitPalette.text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                         }
                                     }
                                 }
-                                Text("فقط مشاهده و تحلیل • بدون اجرای خودکار معامله", color = Color(0xFF9FE8D8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("فقط مشاهده و تحلیل • بدون اجرای خودکار معامله", color = orbitThemeColor(Color(0xFF9FE8D8)), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF10213A)),
+                                colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF10213A))),
                                 shape = RoundedCornerShape(17.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -1825,13 +1825,13 @@ private fun OrbitAppContent() {
                                 ) {
                                     Box(
                                         Modifier.size(43.dp).clip(RoundedCornerShape(50))
-                                            .background(Brush.linearGradient(listOf(Color(0xFF2878C8), Color(0xFF163459)))),
+                                            .background(Brush.linearGradient(listOf(orbitThemeColor(Color(0xFF2878C8)), orbitThemeColor(Color(0xFF163459))))),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text("MP", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Text("MP", color = activeOrbitPalette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("Mohsen Papi", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text("Mohsen Papi", color = activeOrbitPalette.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         Text("وضعیت حساب • پس از اتصال بروکر", color = AccentCyan, fontSize = 9.sp)
                                     }
                                     Text("⌄", color = AccentCyan, fontSize = 23.sp)
@@ -1841,11 +1841,11 @@ private fun OrbitAppContent() {
                                 listOf("موجودی حساب" to "—", "سود/زیان امروز" to "—").forEach { (label, value) ->
                                     Column(
                                         Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                                            .background(Color(0xFF10213A)).padding(12.dp),
+                                            .background(orbitThemeColor(Color(0xFF10213A))).padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Text(label, color = Color(0xFFB7CBE3), fontSize = 10.sp)
-                                        Text(value, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text(label, color = orbitThemeColor(Color(0xFFB7CBE3)), fontSize = 10.sp)
+                                        Text(value, color = activeOrbitPalette.text, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                                         Text("پس از اتصال حساب", color = TextMuted, fontSize = 8.sp)
                                     }
                                 }
@@ -1859,7 +1859,7 @@ private fun OrbitAppContent() {
                     }
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0E2039)),
+                            colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF0E2039))),
                             shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -1876,7 +1876,7 @@ private fun OrbitAppContent() {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(selected, color = Color.White, fontSize = 18.sp,
+                                        Text(selected, color = activeOrbitPalette.text, fontSize = 18.sp,
                                             fontWeight = FontWeight.ExtraBold)
                                         Text(
                                             marketDataInfo?.optString("source_label")?.takeIf { !it.isNullOrBlank() }
@@ -1929,7 +1929,7 @@ private fun OrbitAppContent() {
                                     Modifier.fillMaxWidth()
                                         .background(
                                             Brush.linearGradient(
-                                                listOf(Color(0xFF102440), Color(0xFF0B1A30), Color(0xFF08172B))
+                                                listOf(orbitThemeColor(Color(0xFF102440)), orbitThemeColor(Color(0xFF0B1A30)), orbitThemeColor(Color(0xFF08172B)))
                                             )
                                         )
                                         .padding(15.dp),
@@ -1944,14 +1944,14 @@ private fun OrbitAppContent() {
                                             Text("ACCOUNT OVERVIEW", color = AccentCyan,
                                                 fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = 1.2.sp)
-                                            Text("وضعیت سرمایه و حساب", color = Color.White,
+                                            Text("وضعیت سرمایه و حساب", color = activeOrbitPalette.text,
                                                 fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                                             Text("نمایش موجودی و عملکرد روزانه پس از اتصال حساب",
-                                                color = Color(0xFFB8D7F5), fontSize = 10.sp)
+                                                color = orbitThemeColor(Color(0xFFB8D7F5)), fontSize = 10.sp)
                                         }
                                         Box(
                                             Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
-                                                .background(Color(0xFF15385D)),
+                                                .background(orbitThemeColor(Color(0xFF15385D))),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text("▣", color = AccentCyan, fontSize = 23.sp,
@@ -1968,14 +1968,14 @@ private fun OrbitAppContent() {
                                         homeAccountValues.forEach { (label, value) ->
                                             Column(
                                                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                                    .background(Color(0xFF163559)).padding(10.dp),
+                                                    .background(orbitThemeColor(Color(0xFF163559))).padding(10.dp),
                                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
                                                 Text(label, color = TextMuted, fontSize = 9.sp)
-                                                Text(value, color = Color.White, fontSize = 14.sp,
+                                                Text(value, color = activeOrbitPalette.text, fontSize = 14.sp,
                                                     fontWeight = FontWeight.ExtraBold, maxLines = 1)
                                                 Text(if (homeCurrency.isNotBlank()) homeCurrency else "پس از اتصال",
-                                                    color = Color(0xFF8DAAC8), fontSize = 8.sp)
+                                                    color = orbitThemeColor(Color(0xFF8DAAC8)), fontSize = 8.sp)
                                             }
                                         }
                                     }
@@ -1984,11 +1984,11 @@ private fun OrbitAppContent() {
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Surface(color = Color(0x3327B8FF), shape = RoundedCornerShape(9.dp)) {
+                                        Surface(color = orbitThemeColor(Color(0x3327B8FF)), shape = RoundedCornerShape(9.dp)) {
                                             Text(
                                                 if (accountData != null) "●  حساب متصل • فقط مشاهده" else "●  حساب هنوز متصل نیست",
                                                 Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                                color = if (accountData != null) Mint else Color(0xFFD8F3FF),
+                                                color = if (accountData != null) Mint else orbitThemeColor(Color(0xFFD8F3FF)),
                                                 fontSize = 9.sp, fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -2029,7 +2029,7 @@ private fun OrbitAppContent() {
                                 Modifier.fillMaxWidth().padding(15.dp),
                                 verticalArrangement = Arrangement.spacedBy(11.dp)
                             ) {
-                                Text("انتخاب بازار برای تحلیل", color = Color.White,
+                                Text("انتخاب بازار برای تحلیل", color = activeOrbitPalette.text,
                                     fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("نماد موردنظر و بازه زمانی را انتخاب کن؛ سپس دکمه شروع تحلیل را بزن.",
                                     color = TextMuted, fontSize = 11.sp)
@@ -2090,7 +2090,7 @@ private fun OrbitAppContent() {
                                     if (signalBusy) {
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(18.dp),
-                                            color = Color.White,
+                                            color = activeOrbitPalette.text,
                                             strokeWidth = 2.dp
                                         )
                                         Spacer(Modifier.width(9.dp))
@@ -2107,7 +2107,7 @@ private fun OrbitAppContent() {
                                         signal != null -> "آخرین تحلیل برای $selected دریافت شده است."
                                         else -> "برای دریافت سیگنال، شروع تحلیل را لمس کن."
                                     },
-                                    color = if (error != null) Color(0xFFFF7185) else TextMuted,
+                                    color = if (error != null) orbitThemeColor(Color(0xFFFF7185)) else TextMuted,
                                     fontSize = 10.sp
                                 )
                             }
@@ -2134,11 +2134,11 @@ private fun OrbitAppContent() {
                                 }
                             }
                             signal == null && error != null -> Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2030)),
+                                colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF3A2030))),
                                 shape = RoundedCornerShape(18.dp)
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Text("تحلیل دریافت نشد", color = Color(0xFFFF9AAA), fontWeight = FontWeight.Bold)
+                                    Text("تحلیل دریافت نشد", color = orbitThemeColor(Color(0xFFFF9AAA)), fontWeight = FontWeight.Bold)
                                     Text(error ?: "خطای نامشخص", color = TextMain, fontSize = 11.sp)
                                     Button(onClick = { refreshSignal() }, modifier = Modifier.fillMaxWidth()) {
                                         Text("تلاش مجدد برای دریافت تحلیل")
@@ -2150,10 +2150,10 @@ private fun OrbitAppContent() {
                                 val direction = result.optString("directional_action").lowercase()
                                 val up = result.optInt("probability_up_pct", 50).coerceIn(0, 100)
                                 val down = result.optInt("probability_down_pct", 50).coerceIn(0, 100)
-                                val directionColor = if (direction == "buy") Mint else Color(0xFFFF7185)
+                                val directionColor = if (direction == "buy") Mint else orbitThemeColor(Color(0xFFFF7185))
                                 val entryAction = result.optString("action").lowercase()
                                 Card(
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF16385B)),
+                                    colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF16385B))),
                                     shape = RoundedCornerShape(20.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -2173,11 +2173,11 @@ private fun OrbitAppContent() {
                                         }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text("صعود $up٪", color = Mint, fontWeight = FontWeight.Bold)
-                                            Text("نزول $down٪", color = Color(0xFFFF7185), fontWeight = FontWeight.Bold)
+                                            Text("نزول $down٪", color = orbitThemeColor(Color(0xFFFF7185)), fontWeight = FontWeight.Bold)
                                         }
-                                        Row(Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF284768))) {
+                                        Row(Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(8.dp)).background(orbitThemeColor(Color(0xFF284768)))) {
                                             if (up > 0) Box(Modifier.weight(up.toFloat()).fillMaxHeight().background(Mint))
-                                            if (down > 0) Box(Modifier.weight(down.toFloat()).fillMaxHeight().background(Color(0xFFFF7185)))
+                                            if (down > 0) Box(Modifier.weight(down.toFloat()).fillMaxHeight().background(orbitThemeColor(Color(0xFFFF7185))))
                                         }
                                         Text(
                                             if (entryAction == "buy") "وضعیت ورود: خرید تأیید شده" else if (entryAction == "sell") "وضعیت ورود: فروش تأیید شده" else "وضعیت ورود: فعلاً انتظار؛ جهت بازار جداگانه نمایش داده شده",
@@ -2186,7 +2186,7 @@ private fun OrbitAppContent() {
                                         )
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                             listOf("ورود" to "entry", "حد ضرر" to "stop_loss", "هدف اول" to "take_profit_1").forEach { (label, key) ->
-                                                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0D2744)).padding(9.dp)) {
+                                                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(orbitThemeColor(Color(0xFF0D2744))).padding(9.dp)) {
                                                     Text(label, color = TextMuted, fontSize = 9.sp)
                                                     Text(formatOrbitPrice(selected, if (result.isNull(key)) null else result.optString(key)), color = TextMain, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                                 }
@@ -2219,11 +2219,11 @@ private fun OrbitAppContent() {
                                         val direction = item.optString("direction")
                                         val color = when (direction) {
                                             "bullish" -> Mint
-                                            "bearish" -> Color(0xFFFF7185)
+                                            "bearish" -> orbitThemeColor(Color(0xFFFF7185))
                                             "ranging" -> Warning
                                             else -> TextMuted
                                         }
-                                        Row(Modifier.fillMaxWidth().background(Color(0xFF10243D), RoundedCornerShape(9.dp)).padding(10.dp),
+                                        Row(Modifier.fillMaxWidth().background(orbitThemeColor(Color(0xFF10243D)), RoundedCornerShape(9.dp)).padding(10.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                             Text(item.optString("label", item.optString("timeframe")), color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                             Text(item.optString("direction_fa", "نامشخص"), color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -2254,7 +2254,7 @@ private fun OrbitAppContent() {
                         Box(
                             Modifier.fillMaxWidth().background(
                                 Brush.linearGradient(
-                                    listOf(Color(0xFF1766A8), Color(0xFF1B4570), Color(0xFF08172B))
+                                    listOf(orbitThemeColor(Color(0xFF1766A8)), orbitThemeColor(Color(0xFF1B4570)), orbitThemeColor(Color(0xFF08172B)))
                                 )
                             ).padding(17.dp)
                         ) {
@@ -2265,17 +2265,17 @@ private fun OrbitAppContent() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("ORBIT CONTROL", color = Color(0xFF8EDBFF),
+                                        Text("ORBIT CONTROL", color = orbitThemeColor(Color(0xFF8EDBFF)),
                                             fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
                                             letterSpacing = 1.4.sp)
-                                        Text("تنظیمات و امنیت", color = Color.White,
+                                        Text("تنظیمات و امنیت", color = activeOrbitPalette.text,
                                             fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("مدیریت اتصال، دسترسی و به‌روزرسانی", color = Color(0xFFD0E4F7),
+                                        Text("مدیریت اتصال، دسترسی و به‌روزرسانی", color = orbitThemeColor(Color(0xFFD0E4F7)),
                                             fontSize = 10.sp)
                                     }
                                     Box(
                                         Modifier.size(54.dp).clip(RoundedCornerShape(17.dp))
-                                            .background(Color(0xFF1C5687)),
+                                            .background(orbitThemeColor(Color(0xFF1C5687))),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text("⚙", color = AccentCyan, fontSize = 30.sp,
@@ -2284,10 +2284,10 @@ private fun OrbitAppContent() {
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     listOf("اتصال امن", "فقط‌خواندنی", "بدون معامله خودکار").forEach { label ->
-                                        Surface(color = Color(0x3327B8FF),
+                                        Surface(color = orbitThemeColor(Color(0x3327B8FF)),
                                             shape = RoundedCornerShape(8.dp)) {
                                             Text(label, Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                                color = Color.White, fontSize = 9.sp,
+                                                color = activeOrbitPalette.text, fontSize = 9.sp,
                                                 fontWeight = FontWeight.SemiBold)
                                         }
                                     }
@@ -2319,10 +2319,10 @@ private fun OrbitAppContent() {
                                 Text("پوسته دلخواه را انتخاب کن؛ تغییرات بلافاصله در برنامه اعمال و روی همین دستگاه ذخیره می‌شوند.",
                                     color = TextMuted, fontSize = 11.sp)
                                 val themes = listOf(
-                                    Triple("midnight", "نیمه‌شب آبی", Color(0xFF62D9FF)),
-                                    Triple("emerald", "زمردی", Color(0xFF42D6A4)),
-                                    Triple("purple", "بنفش", Color(0xFFB69CFF)),
-                                    Triple("graphite", "ذغالی طلایی", Color(0xFFFFB86B)), Triple("light", "روشن مینیمال", Color(0xFF1769AA)), Triple("sunset", "غروب مخملی", Color(0xFFFF8C69)), Triple("ocean", "اقیانوس عمیق", Color(0xFF42D9E8)), Triple("royal", "سلطنتی", Color(0xFFE0B65C))
+                                    Triple("midnight", "نیمه‌شب آبی", orbitThemeColor(Color(0xFF62D9FF))),
+                                    Triple("emerald", "زمردی", orbitThemeColor(Color(0xFF42D6A4))),
+                                    Triple("purple", "بنفش", orbitThemeColor(Color(0xFFB69CFF))),
+                                    Triple("graphite", "ذغالی طلایی", orbitThemeColor(Color(0xFFFFB86B))), Triple("light", "روشن مینیمال", orbitThemeColor(Color(0xFF1769AA))), Triple("sunset", "غروب مخملی", orbitThemeColor(Color(0xFFFF8C69))), Triple("ocean", "اقیانوس عمیق", orbitThemeColor(Color(0xFF42D9E8))), Triple("royal", "سلطنتی", orbitThemeColor(Color(0xFFE0B65C)))
                                 )
                                 themes.forEach { (key, label, swatch) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
@@ -2407,12 +2407,12 @@ private fun OrbitAppContent() {
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1D34)),
+                        colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF0D1D34))),
                         shape = RoundedCornerShape(23.dp)
                     ) {
                         Box(
                             Modifier.fillMaxWidth().background(
-                                Brush.linearGradient(listOf(Color(0xFF123C70), Color(0xFF102541), Color(0xFF09182D)))
+                                Brush.linearGradient(listOf(orbitThemeColor(Color(0xFF123C70)), orbitThemeColor(Color(0xFF102541)), orbitThemeColor(Color(0xFF09182D))))
                             ).padding(17.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2421,12 +2421,12 @@ private fun OrbitAppContent() {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text("GLOBAL MARKETS", color = AccentCyan, fontSize = 9.sp,
                                             fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
-                                        Text("بازارهای جهانی", color = Color.White, fontSize = 21.sp,
+                                        Text("بازارهای جهانی", color = activeOrbitPalette.text, fontSize = 21.sp,
                                             fontWeight = FontWeight.ExtraBold)
-                                        Text("نمادهای بروکر و دارایی‌های قابل بررسی", color = Color(0xFFB8D7F5), fontSize = 10.sp)
+                                        Text("نمادهای بروکر و دارایی‌های قابل بررسی", color = orbitThemeColor(Color(0xFFB8D7F5)), fontSize = 10.sp)
                                     }
                                     Box(Modifier.size(49.dp).clip(RoundedCornerShape(16.dp))
-                                        .background(Color(0xFF15385D)), contentAlignment = Alignment.Center) {
+                                        .background(orbitThemeColor(Color(0xFF15385D))), contentAlignment = Alignment.Center) {
                                         Text("◫", color = AccentCyan, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
@@ -2438,11 +2438,11 @@ private fun OrbitAppContent() {
                                     ).forEach { (label, value, weightModifier) ->
                                         Column(
                                             weightModifier.clip(RoundedCornerShape(12.dp))
-                                                .background(Color(0xFF0C1C33)).padding(9.dp),
+                                                .background(orbitThemeColor(Color(0xFF0C1C33))).padding(9.dp),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text(label, color = TextMuted, fontSize = 9.sp)
-                                            Text(value, color = Color.White, fontSize = 11.sp,
+                                            Text(value, color = activeOrbitPalette.text, fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
                                     }
@@ -2514,7 +2514,7 @@ private fun OrbitAppContent() {
                     val supported = instrument.optBoolean("analysis_supported", false)
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = if (selected == instrumentSymbol) Color(0xFF1C3D64) else Panel),
+                        colors = CardDefaults.cardColors(containerColor = if (selected == instrumentSymbol) orbitThemeColor(Color(0xFF1C3D64)) else Panel),
                         shape = RoundedCornerShape(15.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
@@ -2534,7 +2534,7 @@ private fun OrbitAppContent() {
                     ) {
                         Box(
                             Modifier.size(43.dp).clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF1C436F)),
+                                .background(orbitThemeColor(Color(0xFF1C436F))),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -2545,7 +2545,7 @@ private fun OrbitAppContent() {
                                     instrument.optString("quote_asset")
                                 ),
                                 color = if (instrument.optString("market").equals("forex", true))
-                                    Color.White else AccentCyan,
+                                    activeOrbitPalette.text else AccentCyan,
                                 fontSize = if (instrument.optString("market").equals("forex", true)) 16.sp else 22.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -2623,12 +2623,12 @@ private fun OrbitAppContent() {
                             onClick = { toggleWatchlist(instrumentSymbol) },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (instrumentSymbol in watchlistSymbols) Color(0xFF25415D) else Color(0xFF0878D1)
+                                containerColor = if (instrumentSymbol in watchlistSymbols) orbitThemeColor(Color(0xFF25415D)) else orbitThemeColor(Color(0xFF0878D1))
                             )
                         ) {
                             Text(
                                 if (instrumentSymbol in watchlistSymbols) "★ حذف" else "＋ افزودن",
-                                color = Color.White,
+                                color = activeOrbitPalette.text,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -2641,15 +2641,15 @@ private fun OrbitAppContent() {
 
                 if (selectedTab == "watchlist") {
                     item {
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1D34)),
+                        Card(colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF0D1D34))),
                             shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("LIVE WATCHLIST", color = AccentCyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("واچ‌لیست من", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("واچ‌لیست من", color = activeOrbitPalette.text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                                 Text("تعداد نمادهای ذخیره‌شده: ${watchlistSymbols.size}", color = Mint,
                                     fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 Text("قیمت آخرین دریافت‌شده از منبع بازار • فقط مشاهده، بدون اجرای معامله",
-                                    color = Color(0xFFB8D7F5), fontSize = 10.sp)
+                                    color = orbitThemeColor(Color(0xFFB8D7F5)), fontSize = 10.sp)
                                 Text(watchlistStatus, color = TextMuted, fontSize = 10.sp)
                                 Text("به‌روزرسانی خودکار هر ۱۵ ثانیه هنگام باز بودن این صفحه",
                                     color = AccentCyan, fontSize = 10.sp)
@@ -2657,7 +2657,7 @@ private fun OrbitAppContent() {
                                     Button(
                                         onClick = { selectedTab = "markets"; refreshMarkets() },
                                         modifier = Modifier.weight(1.2f),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0878D1))
+                                        colors = ButtonDefaults.buttonColors(containerColor = orbitThemeColor(Color(0xFF0878D1)))
                                     ) {
                                         Text("＋ افزودن نماد", fontSize = 11.sp)
                                     }
@@ -2720,7 +2720,7 @@ private fun OrbitAppContent() {
                                         val priceFormat = if (symbol in setOf("XAUUSD", "NAS100", "US30", "UKOIL", "BTCUSDT")) "%.2f" else "%.5f"
                                         Text(if (price.isFinite() && price > 0.0)
                                             priceFormat.format(java.util.Locale.US, price) else "—",
-                                            color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                            color = activeOrbitPalette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                         TextButton(onClick = {
                                             selected = symbol
                                             selectedTab = "analysis_detail"
@@ -2742,14 +2742,14 @@ private fun OrbitAppContent() {
                 if (selectedTab == "more") {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1D34)),
+                            colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF0D1D34))),
                             shape = RoundedCornerShape(24.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Box(
                                 Modifier.fillMaxWidth().background(
                                     Brush.linearGradient(
-                                        listOf(Color(0xFF123C70), Color(0xFF183E68), Color(0xFF09182D))
+                                        listOf(orbitThemeColor(Color(0xFF123C70)), orbitThemeColor(Color(0xFF183E68)), orbitThemeColor(Color(0xFF09182D)))
                                     )
                                 ).padding(19.dp)
                             ) {
@@ -2765,14 +2765,14 @@ private fun OrbitAppContent() {
                                         Text("ORBIT CONTROL CENTER", color = AccentCyan,
                                             fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
                                             letterSpacing = 1.2.sp)
-                                        Text("مرکز امکانات", color = Color.White,
+                                        Text("مرکز امکانات", color = activeOrbitPalette.text,
                                             fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                                         Text("دسترسی سریع به ابزارها و تنظیمات برنامه",
-                                            color = Color(0xFFBBD5EF), fontSize = 11.sp)
+                                            color = orbitThemeColor(Color(0xFFBBD5EF)), fontSize = 11.sp)
                                     }
                                     Box(
                                         Modifier.size(58.dp).clip(RoundedCornerShape(19.dp))
-                                            .background(Color(0xFF1E4D7C)),
+                                            .background(orbitThemeColor(Color(0xFF1E4D7C))),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text("◉", color = AccentCyan, fontSize = 36.sp,
@@ -2911,7 +2911,7 @@ private fun OrbitAppContent() {
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text("LIVE ACCOUNT • READ ONLY", color = AccentCyan,
                                             fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("اطلاعات واقعی حساب", color = Color.White,
+                                        Text("اطلاعات واقعی حساب", color = activeOrbitPalette.text,
                                             fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                                     }
                                     OutlinedButton(onClick = { scope.launch { refreshAccount() } }, enabled = !accountBusy) {
@@ -2929,11 +2929,11 @@ private fun OrbitAppContent() {
                                             "سود شناور" to snapshot.optDouble("profit", 0.0)
                                         ).forEach { (label, amount) ->
                                             Column(Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                                                .background(Color(0xFF102541)).padding(9.dp),
+                                                .background(orbitThemeColor(Color(0xFF102541))).padding(9.dp),
                                                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Text(label, color = TextMuted, fontSize = 9.sp)
                                                 Text(String.format(java.util.Locale.US, "%.2f", amount),
-                                                    color = if (label == "سود شناور" && amount < 0) Color(0xFFFF8290) else Color.White,
+                                                    color = if (label == "سود شناور" && amount < 0) orbitThemeColor(Color(0xFFFF8290)) else activeOrbitPalette.text,
                                                     fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                                 Text(currency, color = AccentCyan, fontSize = 8.sp)
                                             }
@@ -2968,17 +2968,17 @@ private fun OrbitAppContent() {
                                         for (index in 0 until minOf(positions.length(), 100)) {
                                             val position = positions.optJSONObject(index) ?: continue
                                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                                .background(Color(0xFF102541)).padding(10.dp),
+                                                .background(orbitThemeColor(Color(0xFF102541))).padding(10.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically) {
                                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                     Text(position.optString("symbol") + " • " + position.optString("side").uppercase(),
-                                                        color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                                        color = activeOrbitPalette.text, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                                     Text("حجم: ${position.optString("volume")} • ورود: ${position.optString("price_open")}",
                                                         color = TextMuted, fontSize = 9.sp)
                                                 }
                                                 Text(String.format(java.util.Locale.US, "%.2f", position.optDouble("profit", 0.0)),
-                                                    color = if (position.optDouble("profit", 0.0) < 0) Color(0xFFFF8290) else Mint,
+                                                    color = if (position.optDouble("profit", 0.0) < 0) orbitThemeColor(Color(0xFFFF8290)) else Mint,
                                                     fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                             }
                                         }
@@ -3018,7 +3018,7 @@ private fun OrbitAppContent() {
                                                 Column(horizontalAlignment = Alignment.End,
                                                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     Text(String.format(java.util.Locale.US, "%.2f", deal.optDouble("profit", 0.0)),
-                                                        color = if (deal.optDouble("profit", 0.0) < 0) Color(0xFFFF8290) else Mint,
+                                                        color = if (deal.optDouble("profit", 0.0) < 0) orbitThemeColor(Color(0xFFFF8290)) else Mint,
                                                         fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                                     Text("کمیسیون ${String.format(java.util.Locale.US, "%.2f", deal.optDouble("commission", 0.0))}",
                                                         color = TextMuted, fontSize = 8.sp)
@@ -3041,7 +3041,7 @@ private fun OrbitAppContent() {
                             Box(
                                 Modifier.fillMaxWidth().background(
                                     Brush.linearGradient(
-                                        listOf(Color(0xFF123C70), Color(0xFF102541), Color(0xFF09182D))
+                                        listOf(orbitThemeColor(Color(0xFF123C70)), orbitThemeColor(Color(0xFF102541)), orbitThemeColor(Color(0xFF09182D)))
                                     )
                                 ).padding(17.dp)
                             ) {
@@ -3055,14 +3055,14 @@ private fun OrbitAppContent() {
                                             Text("ACCOUNT OVERVIEW", color = AccentCyan,
                                                 fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = 1.2.sp)
-                                            Text("نمای کلی حساب معاملاتی", color = Color.White,
+                                            Text("نمای کلی حساب معاملاتی", color = activeOrbitPalette.text,
                                                 fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                                             Text("موجودی و وضعیت سرمایه پس از اتصال منبع معتبر", 
-                                                color = Color(0xFFB8D7F5), fontSize = 10.sp)
+                                                color = orbitThemeColor(Color(0xFFB8D7F5)), fontSize = 10.sp)
                                         }
                                         Box(
                                             Modifier.size(49.dp).clip(RoundedCornerShape(16.dp))
-                                                .background(Color(0xFF15385D)),
+                                                .background(orbitThemeColor(Color(0xFF15385D))),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text("▣", color = AccentCyan, fontSize = 27.sp,
@@ -3073,20 +3073,20 @@ private fun OrbitAppContent() {
                                         listOf("موجودی" to "—", "ارزش حساب" to "—", "مارجین آزاد" to "—").forEach { (label, value) ->
                                             Column(
                                                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                                    .background(Color(0xFF0C1C33)).padding(10.dp),
+                                                    .background(orbitThemeColor(Color(0xFF0C1C33))).padding(10.dp),
                                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
                                                 Text(label, color = TextMuted, fontSize = 9.sp)
-                                                Text(value, color = Color.White, fontSize = 16.sp,
+                                                Text(value, color = activeOrbitPalette.text, fontSize = 16.sp,
                                                     fontWeight = FontWeight.ExtraBold)
-                                                Text("پس از اتصال", color = Color(0xFF8DAAC8), fontSize = 8.sp)
+                                                Text("پس از اتصال", color = orbitThemeColor(Color(0xFF8DAAC8)), fontSize = 8.sp)
                                             }
                                         }
                                     }
-                                    Surface(color = Color(0x3327B8FF), shape = RoundedCornerShape(9.dp)) {
+                                    Surface(color = orbitThemeColor(Color(0x3327B8FF)), shape = RoundedCornerShape(9.dp)) {
                                         Text("●  منبع حساب هنوز متصل نیست",
                                             Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                            color = Color(0xFFD8F3FF), fontSize = 10.sp,
+                                            color = orbitThemeColor(Color(0xFFD8F3FF)), fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold)
                                     }
                                 }
@@ -3108,12 +3108,12 @@ private fun OrbitAppContent() {
                                 }
                                 Divider(color = BorderBlue)
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                                    .background(Color(0xFF1B3D65)).padding(14.dp),
+                                    .background(orbitThemeColor(Color(0xFF1B3D65))).padding(14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text("▣", color = AccentCyan, fontSize = 29.sp)
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("حساب اصلی", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text("حساب اصلی", color = activeOrbitPalette.text, fontWeight = FontWeight.Bold)
                                         Text("در انتظار اتصال منبع حساب", color = TextMuted, fontSize = 10.sp)
                                     }
                                 }
@@ -3123,7 +3123,7 @@ private fun OrbitAppContent() {
                                     color = TextMuted, fontSize = 11.sp)
                                 Button(onClick = { selectedTab = "settings" },
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0878D1))) {
+                                    colors = ButtonDefaults.buttonColors(containerColor = orbitThemeColor(Color(0xFF0878D1)))) {
                                     Text("بررسی تنظیمات اتصال")
                                 }
                             }
@@ -3163,7 +3163,7 @@ private fun OrbitAppContent() {
                 if (selectedTab == "news") {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF193E69)),
+                            colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF193E69))),
                             shape = RoundedCornerShape(22.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -3171,8 +3171,8 @@ private fun OrbitAppContent() {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("ORBIT • MARKET PULSE", color = Color(0xFF9FC5FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                        Text("مرکز اخبار بازارهای مالی", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                        Text("ORBIT • MARKET PULSE", color = orbitThemeColor(Color(0xFF9FC5FF)), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("مرکز اخبار بازارهای مالی", color = activeOrbitPalette.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                                     }
                                     val feedLabel = when {
                                         newsStatus.contains("در حال دریافت") -> "CONNECTING"
@@ -3182,19 +3182,19 @@ private fun OrbitAppContent() {
                                     }
                                     Text(feedLabel,
                                         color = when (feedLabel) {
-                                            "LIVE FEED" -> Color(0xFFB7F7D1)
+                                            "LIVE FEED" -> orbitThemeColor(Color(0xFFB7F7D1))
                                             "CACHED FEED" -> Warning
                                             "CONNECTING" -> AccentCyan
                                             else -> TextMuted
                                         },
                                         fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text(newsStatus, color = Color(0xFFE0EAF8), fontSize = 11.sp)
+                                Text(newsStatus, color = orbitThemeColor(Color(0xFFE0EAF8)), fontSize = 11.sp)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Text("خبرهای رسمی و دارای منبع", color = Color(0xFFB8CBE3), fontSize = 10.sp)
+                                    Text("خبرهای رسمی و دارای منبع", color = orbitThemeColor(Color(0xFFB8CBE3)), fontSize = 10.sp)
                                     TextButton(onClick = { refreshForexNews(forceRefresh = true) }) {
-                                        Text("↻ تازه‌سازی", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text("↻ تازه‌سازی", color = activeOrbitPalette.text, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -3236,7 +3236,7 @@ private fun OrbitAppContent() {
                         item {
                             val lead = newsItems.first()
                             Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF1D3C62)),
+                                colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF1D3C62))),
                                 shape = RoundedCornerShape(20.dp),
                                 modifier = Modifier.fillMaxWidth().clickable {
                                     val url = lead.optString("url")
@@ -3250,11 +3250,11 @@ private fun OrbitAppContent() {
                                         Text(lead.optString("topic_label", "خبر بازار"), color = BlueDeep,
                                             fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
-                                    Text(lead.optString("title"), color = Color.White,
+                                    Text(lead.optString("title"), color = activeOrbitPalette.text,
                                         fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                     Text(lead.optString("summary").ifBlank { "برای مشاهده جزئیات، متن کامل را در منبع اصلی بخوانید." },
                                         color = TextMuted, fontSize = 12.sp)
-                                    Divider(color = Color(0xFFD4E2F5))
+                                    Divider(color = orbitThemeColor(Color(0xFFD4E2F5)))
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text(lead.optString("source"), color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                         Text(formatPublishedAt(lead.optString("published_at")), color = TextMuted, fontSize = 10.sp)
@@ -3338,7 +3338,7 @@ private fun OrbitAppContent() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(if (selected == actualSymbol) BlueSoft else Color(0xFF183455))
+                                        .background(if (selected == actualSymbol) BlueSoft else orbitThemeColor(Color(0xFF183455)))
                                         .clickable(enabled = available) {
                                             selected = actualSymbol
                                             backtest = null
@@ -3410,7 +3410,7 @@ private fun OrbitAppContent() {
                             val marketPatterns = remember(chartCandles, chartTimeframe) {
                                 analyzeOrbitMarketPatterns(chartCandles)
                             }
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142D4A)),
+                            Card(colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF142D4A))),
                                 shape = RoundedCornerShape(14.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -3435,7 +3435,7 @@ private fun OrbitAppContent() {
                                 val upPct = forecast.optInt("probability_up_pct", 50).coerceIn(0, 100)
                                 val downPct = forecast.optInt("probability_down_pct", 50).coerceIn(0, 100)
                                 Card(
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1D3C62)),
+                                    colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF1D3C62))),
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Column(Modifier.fillMaxWidth().padding(12.dp),
@@ -3444,12 +3444,12 @@ private fun OrbitAppContent() {
                                             color = TextMain, fontWeight = FontWeight.Bold)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text("صعود $upPct٪", color = Mint, fontWeight = FontWeight.Bold)
-                                            Text("نزول $downPct٪", color = Color(0xFFD9485F), fontWeight = FontWeight.Bold)
+                                            Text("نزول $downPct٪", color = orbitThemeColor(Color(0xFFD9485F)), fontWeight = FontWeight.Bold)
                                         }
                                         Row(
                                             Modifier.fillMaxWidth().height(10.dp)
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(Color(0xFF23456D))
+                                                .background(orbitThemeColor(Color(0xFF23456D)))
                                         ) {
                                             if (upPct > 0) {
                                                 Box(Modifier.weight(upPct.toFloat())
@@ -3457,7 +3457,7 @@ private fun OrbitAppContent() {
                                             }
                                             if (downPct > 0) {
                                                 Box(Modifier.weight(downPct.toFloat())
-                                                    .fillMaxHeight().background(Color(0xFFD9485F)))
+                                                    .fillMaxHeight().background(orbitThemeColor(Color(0xFFD9485F))))
                                             }
                                         }
                                         Text(
@@ -3492,7 +3492,7 @@ private fun OrbitAppContent() {
                             }
                             if (!aiExplanation.isNullOrBlank() || aiExplanationStatus.isNotBlank()) {
                                 Card(
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF102B49)),
+                                    colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF102B49))),
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Column(Modifier.fillMaxWidth().padding(12.dp),
@@ -3616,13 +3616,13 @@ private fun OrbitAppContent() {
                                 signal?.let { analysis ->
                                     Text("نقشه تحلیل روی نمودار", color = Mint, fontWeight = FontWeight.Bold)
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text("● ورود ${analysis.optDouble("entry")}", color = Color(0xFF2563EB), fontSize = 10.sp)
-                                        if (!analysis.isNull("stop_loss")) Text("● حد ضرر ${analysis.optDouble("stop_loss")}", color = Color(0xFFD9485F), fontSize = 10.sp)
+                                        Text("● ورود ${analysis.optDouble("entry")}", color = orbitThemeColor(Color(0xFF2563EB)), fontSize = 10.sp)
+                                        if (!analysis.isNull("stop_loss")) Text("● حد ضرر ${analysis.optDouble("stop_loss")}", color = orbitThemeColor(Color(0xFFD9485F)), fontSize = 10.sp)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        if (!analysis.isNull("take_profit_1")) Text("● هدف ۱ ${analysis.optDouble("take_profit_1")}", color = Color(0xFF16845B), fontSize = 10.sp)
-                                        if (!analysis.isNull("take_profit_2")) Text("● هدف ۲ ${analysis.optDouble("take_profit_2")}", color = Color(0xFF0D9488), fontSize = 10.sp)
-                                        if (!analysis.isNull("take_profit_3")) Text("● هدف ۳ ${analysis.optDouble("take_profit_3")}", color = Color(0xFF0A7F78), fontSize = 10.sp)
+                                        if (!analysis.isNull("take_profit_1")) Text("● هدف ۱ ${analysis.optDouble("take_profit_1")}", color = orbitThemeColor(Color(0xFF16845B)), fontSize = 10.sp)
+                                        if (!analysis.isNull("take_profit_2")) Text("● هدف ۲ ${analysis.optDouble("take_profit_2")}", color = orbitThemeColor(Color(0xFF0D9488)), fontSize = 10.sp)
+                                        if (!analysis.isNull("take_profit_3")) Text("● هدف ۳ ${analysis.optDouble("take_profit_3")}", color = orbitThemeColor(Color(0xFF0A7F78)), fontSize = 10.sp)
                                     }
                                     Text("خطوط ورود، حد ضرر و اهداف از خروجی موتور سیگنال رسم شده‌اند؛ خطوط زرد، سطوحی هستند که دستی اضافه کرده‌ای.",
                                         color = TextMuted, fontSize = 10.sp)
@@ -3632,10 +3632,10 @@ private fun OrbitAppContent() {
                                     val candleOpen = candle.optDouble("open")
                                     val candleClose = candle.optDouble("close")
                                     val candleUp = candleClose >= candleOpen
-                                    val candleAccent = if (candleUp) Color(0xFF32D6B0) else Color(0xFFFF7185)
+                                    val candleAccent = if (candleUp) orbitThemeColor(Color(0xFF32D6B0)) else orbitThemeColor(Color(0xFFFF7185))
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
-                                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B395D)),
+                                        colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF1B395D))),
                                         shape = RoundedCornerShape(16.dp),
                                         border = androidx.compose.foundation.BorderStroke(1.dp, candleAccent.copy(alpha = 0.35f))
                                     ) {
@@ -3671,7 +3671,7 @@ private fun OrbitAppContent() {
                                                 ).forEach { (label, value) ->
                                                     Column(
                                                         Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                                            .background(Color(0xFF173353)).padding(horizontal = 7.dp, vertical = 9.dp),
+                                                            .background(orbitThemeColor(Color(0xFF173353))).padding(horizontal = 7.dp, vertical = 9.dp),
                                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                                     ) {
                                                         Text(label, color = TextMuted, fontSize = 9.sp)
@@ -3722,7 +3722,7 @@ private fun OrbitAppContent() {
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Card(
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1D34)),
+                                colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF0D1D34))),
                                 shape = RoundedCornerShape(22.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -3731,7 +3731,7 @@ private fun OrbitAppContent() {
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Text("ORBIT • TECHNICAL", color = AccentCyan, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
-                                    Text("تحلیل تکنیکال", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                    Text("تحلیل تکنیکال", color = activeOrbitPalette.text, fontSize = 22.sp, fontWeight = FontWeight.Black)
                                     Text("نمودار، ساختار بازار و سطوح ورود و خروج؛ بدون اجرای معامله.", color = TextMuted, fontSize = 11.sp)
                                     Row(
                                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -3814,7 +3814,7 @@ private fun OrbitAppContent() {
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("${selected} • ${chartTimeframe.uppercase()}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                        Text("${selected} • ${chartTimeframe.uppercase()}", color = activeOrbitPalette.text, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                                         Text(chartStatus, color = TextMuted, fontSize = 9.sp, maxLines = 2)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -3906,7 +3906,7 @@ private fun OrbitAppContent() {
                                                             Text(label, color = TextMuted, fontSize = 9.sp)
                                                             Text(
                                                                 "%.5f".format(java.util.Locale.US, candle.optDouble(key)),
-                                                                color = Color.White,
+                                                                color = activeOrbitPalette.text,
                                                                 fontSize = 10.sp,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -3988,13 +3988,13 @@ private fun OrbitAppContent() {
                                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text("سطوح کلیدی بازار", color = AccentCyan, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF123C35)).padding(11.dp)) {
+                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(orbitThemeColor(Color(0xFF123C35))).padding(11.dp)) {
                                             Text("حمایت", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text(structureSummary.support?.let { "%.5f".format(java.util.Locale.US, it) } ?: "—", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                            Text(structureSummary.support?.let { "%.5f".format(java.util.Locale.US, it) } ?: "—", color = activeOrbitPalette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                         }
-                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF482632)).padding(11.dp)) {
-                                            Text("مقاومت", color = Color(0xFFFF8290), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text(structureSummary.resistance?.let { "%.5f".format(java.util.Locale.US, it) } ?: "—", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(orbitThemeColor(Color(0xFF482632))).padding(11.dp)) {
+                                            Text("مقاومت", color = orbitThemeColor(Color(0xFFFF8290)), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text(structureSummary.resistance?.let { "%.5f".format(java.util.Locale.US, it) } ?: "—", color = activeOrbitPalette.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                     Text("سطوح فقط وقتی نمایش داده می‌شوند که از کندل‌های دریافتی قابل محاسبه باشند.", color = TextMuted, fontSize = 9.sp)
@@ -4005,13 +4005,13 @@ private fun OrbitAppContent() {
                                 val action = s.optString("action").lowercase()
                                 val actionColor = when (action) {
                                     "buy" -> Mint
-                                    "sell" -> Color(0xFFFF7185)
+                                    "sell" -> orbitThemeColor(Color(0xFFFF7185))
                                     else -> Warning
                                 }
-                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF10243D)), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                                Card(colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF10243D))), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("نتیجهٔ موتور تحلیل", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                            Text("نتیجهٔ موتور تحلیل", color = activeOrbitPalette.text, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                                             Text(
                                                 when (action) { "buy" -> "خرید"; "sell" -> "فروش"; else -> "بدون ورود" },
                                                 color = actionColor,
@@ -4032,7 +4032,7 @@ private fun OrbitAppContent() {
                                             val value = s.optDouble(key, Double.NaN)
                                             Column(
                                                 Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                                                    .background(Color(0xFF183653)).padding(horizontal = 8.dp, vertical = 9.dp),
+                                                    .background(orbitThemeColor(Color(0xFF183653))).padding(horizontal = 8.dp, vertical = 9.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
@@ -4040,7 +4040,7 @@ private fun OrbitAppContent() {
                                                 Text(
                                                     if (value.isFinite() && value > 0)
                                                         String.format(java.util.Locale.US, "%.${signalDecimals}f", value) else "—",
-                                                    color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                                                    color = activeOrbitPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1
                                                 )
                                             }
                                         }
@@ -4104,8 +4104,8 @@ private fun OrbitAppContent() {
                     signal?.let { s ->
                         val action = s.optString("action").lowercase()
                         val actionColor = when (action) {
-                            "buy" -> Color(0xFF28D7A2)
-                            "sell" -> Color(0xFFFF7185)
+                            "buy" -> orbitThemeColor(Color(0xFF28D7A2))
+                            "sell" -> orbitThemeColor(Color(0xFFFF7185))
                             else -> Warning
                         }
                         val score = s.optInt("score").coerceIn(0, 100)
@@ -4128,7 +4128,7 @@ private fun OrbitAppContent() {
                             Box(
                                 Modifier.fillMaxWidth().background(
                                     Brush.linearGradient(
-                                        listOf(Color(0xFF1C4775), Color(0xFF193C64), Color(0xFF173355))
+                                        listOf(orbitThemeColor(Color(0xFF1C4775)), orbitThemeColor(Color(0xFF193C64)), orbitThemeColor(Color(0xFF173355)))
                                     )
                                 ).padding(17.dp)
                             ) {
@@ -4141,11 +4141,11 @@ private fun OrbitAppContent() {
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text("ORBIT SIGNAL", color = AccentCyan, fontSize = 9.sp,
                                                 fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-                                            Text("سیگنال و جمع‌بندی بازار", color = Color.White,
+                                            Text("سیگنال و جمع‌بندی بازار", color = activeOrbitPalette.text,
                                                 fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                                            Text("تحلیل نماد بر اساس داده‌های دریافتی", color = Color(0xFFD0E4F7), fontSize = 10.sp)
+                                            Text("تحلیل نماد بر اساس داده‌های دریافتی", color = orbitThemeColor(Color(0xFFD0E4F7)), fontSize = 10.sp)
                                             Text("${s.optString("symbol")}  •  ${s.optString("timeframe").uppercase()}",
-                                                color = Color(0xFFB8D7F5), fontSize = 11.sp)
+                                                color = orbitThemeColor(Color(0xFFB8D7F5)), fontSize = 11.sp)
                                         }
                                         Surface(
                                             color = actionColor.copy(alpha = 0.15f),
@@ -4164,13 +4164,13 @@ private fun OrbitAppContent() {
                                     }
                                     Column(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                            .background(Color(0xFF08172B)).padding(12.dp),
+                                            .background(orbitThemeColor(Color(0xFF08172B))).padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically) {
                                             Text("قدرت سیگنال", color = TextMuted, fontSize = 11.sp)
-                                            Text("$score / 100", color = Color.White, fontSize = 14.sp,
+                                            Text("$score / 100", color = activeOrbitPalette.text, fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold)
                                         }
                                         LinearProgressIndicator(
@@ -4178,7 +4178,7 @@ private fun OrbitAppContent() {
                                             modifier = Modifier.fillMaxWidth().height(6.dp)
                                                 .clip(RoundedCornerShape(8.dp)),
                                             color = actionColor,
-                                            trackColor = Color(0xFF426487)
+                                            trackColor = orbitThemeColor(Color(0xFF426487))
                                         )
                                         Text("این امتیاز احتمال موفقیت معامله نیست.", color = TextMuted, fontSize = 9.sp)
                                     }
@@ -4187,11 +4187,11 @@ private fun OrbitAppContent() {
                                         fun SignalValue(label: String, value: String, modifier: Modifier = Modifier) {
                                             Column(
                                                 modifier.clip(RoundedCornerShape(12.dp))
-                                                    .background(Color(0xFF31577E)).padding(11.dp),
+                                                    .background(orbitThemeColor(Color(0xFF31577E))).padding(11.dp),
                                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
                                                 Text(label, color = TextMuted, fontSize = 9.sp)
-                                                Text(value, color = Color.White, fontSize = 12.sp,
+                                                Text(value, color = activeOrbitPalette.text, fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold, maxLines = 1)
                                             }
                                         }
@@ -4202,40 +4202,40 @@ private fun OrbitAppContent() {
                                     if (!s.isNull("take_profit_2")) {
                                         Row(
                                             Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
-                                                .background(Color(0xFF31577E)).padding(horizontal = 12.dp, vertical = 10.dp),
+                                                .background(orbitThemeColor(Color(0xFF31577E))).padding(horizontal = 12.dp, vertical = 10.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("هدف قیمتی دوم", color = TextMuted, fontSize = 10.sp)
-                                            Text(formatOrbitPrice(s.optString("symbol", selected), s.optString("take_profit_2")), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text(formatOrbitPrice(s.optString("symbol", selected), s.optString("take_profit_2")), color = activeOrbitPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                     if (!s.isNull("take_profit_3")) {
                                         Row(
                                             Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
-                                                .background(Color(0xFF234C55)).padding(horizontal = 12.dp, vertical = 10.dp),
+                                                .background(orbitThemeColor(Color(0xFF234C55))).padding(horizontal = 12.dp, vertical = 10.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("هدف قیمتی سوم", color = TextMuted, fontSize = 10.sp)
-                                            Text(formatOrbitPrice(s.optString("symbol", selected), s.optString("take_profit_3")), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text(formatOrbitPrice(s.optString("symbol", selected), s.optString("take_profit_3")), color = activeOrbitPalette.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                     if (riskReward.isFinite() && riskReward > 0.0) {
                                         Row(
                                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                                .background(Color(0xFF123D4B))
+                                                .background(orbitThemeColor(Color(0xFF123D4B)))
                                                 .padding(horizontal = 12.dp, vertical = 11.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text("نسبت ریسک به بازده", color = Color(0xFFB8D7E8), fontSize = 10.sp)
-                                                Text("بر اساس ورود، حد ضرر و هدف اول", color = Color(0xFF86AFC5), fontSize = 9.sp)
+                                                Text("نسبت ریسک به بازده", color = orbitThemeColor(Color(0xFFB8D7E8)), fontSize = 10.sp)
+                                                Text("بر اساس ورود، حد ضرر و هدف اول", color = orbitThemeColor(Color(0xFF86AFC5)), fontSize = 9.sp)
                                             }
                                             Text(
                                                 "1 : ${"%.2f".format(java.util.Locale.US, riskReward)}",
-                                                color = Color(0xFF65E0C0), fontSize = 17.sp,
+                                                color = orbitThemeColor(Color(0xFF65E0C0)), fontSize = 17.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
                                         }
@@ -4255,7 +4255,7 @@ private fun OrbitAppContent() {
                                     Text(
                                         if (s.optBoolean("demo_data", true)) "داده آزمایشی است؛ قیمت زنده نیست"
                                         else "داده بازار • صرفاً جهت تحلیل و سیگنال",
-                                        color = if (s.optBoolean("demo_data", true)) Warning else Color(0xFF77DDBA),
+                                        color = if (s.optBoolean("demo_data", true)) Warning else orbitThemeColor(Color(0xFF77DDBA)),
                                         fontSize = 10.sp, fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -4264,7 +4264,7 @@ private fun OrbitAppContent() {
                     }
                 }
                 item {
-                    error?.let { Text("خطای اتصال: $it", color = Color(0xFFD9485F)) }
+                    error?.let { Text("خطای اتصال: $it", color = orbitThemeColor(Color(0xFFD9485F))) }
                 }
                 item {
                     Text("نکته درباره داده‌ها", color = Mint, fontWeight = FontWeight.Bold)
@@ -4278,11 +4278,11 @@ private fun OrbitAppContent() {
             if (chartFullscreen && chartCandles.isNotEmpty()) {
                 val fullStructure = remember(chartCandles) { detectChartStructure(chartCandles) }
                 androidx.compose.ui.window.Dialog(onDismissRequest = { chartFullscreen = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-                    Surface(Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(8.dp), shape = RoundedCornerShape(18.dp), color = Color(0xFF071226)) {
+                    Surface(Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(8.dp), shape = RoundedCornerShape(18.dp), color = orbitThemeColor(Color(0xFF071226))) {
                         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column {
-                                    Text("${selected} • ${chartTimeframe.uppercase()}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                                    Text("${selected} • ${chartTimeframe.uppercase()}", color = activeOrbitPalette.text, fontWeight = FontWeight.Black, fontSize = 17.sp)
                                     Text("نمودار بزرگ • ${chartCandles.size} کندل", color = Mint, fontSize = 10.sp)
                                 }
                                 TextButton(onClick = { chartFullscreen = false }) { Text("بستن ✕", color = Warning) }
@@ -4292,7 +4292,7 @@ private fun OrbitAppContent() {
                                     listOf("باز" to "open", "سقف" to "high", "کف" to "low", "بسته" to "close").forEach { (label, key) ->
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text(label, color = TextMuted, fontSize = 9.sp)
-                                            Text("%.5f".format(java.util.Locale.US, candle.optDouble(key)), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text("%.5f".format(java.util.Locale.US, candle.optDouble(key)), color = activeOrbitPalette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -4323,9 +4323,9 @@ private fun OrbitAppContent() {
             }
             if (locked && pinHash != null) {
                 androidx.compose.ui.window.Dialog(onDismissRequest = {}, properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
-                    Card(Modifier.fillMaxWidth().padding(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1A30)), shape = RoundedCornerShape(26.dp)) {
+                    Card(Modifier.fillMaxWidth().padding(22.dp), colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF0B1A30))), shape = RoundedCornerShape(26.dp)) {
                         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                            Text("🔒", fontSize = 38.sp); Text("ORBIT قفل است", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("🔒", fontSize = 38.sp); Text("ORBIT قفل است", color = activeOrbitPalette.text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                             Text("برای ادامه رمز ۶ رقمی را وارد کنید.", color = TextMuted, fontSize = 12.sp)
                             OutlinedTextField(value = unlockPin, onValueChange = { unlockPin = it.filter(Char::isDigit).take(6); lockError = "" }, label = { Text("رمز ورود") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                             Button(onClick = { if (verifyUnlockPin(unlockPin)) { locked = false; unlockPin = ""; lockError = "" } else { unlockPin = "" } }, modifier = Modifier.fillMaxWidth()) { Text("ورود با رمز") }
@@ -4339,7 +4339,7 @@ private fun OrbitAppContent() {
             NavigationBar(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)),
                 windowInsets = WindowInsets(0),
-                containerColor = Color(0xFF071226),
+                containerColor = orbitThemeColor(Color(0xFF071226)),
                 contentColor = Mint,
                 tonalElevation = 12.dp
             ) {
@@ -4364,7 +4364,7 @@ private fun OrbitAppContent() {
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = AccentCyan,
                             selectedTextColor = AccentCyan,
-                            indicatorColor = Color(0xFF1E4F7E),
+                            indicatorColor = orbitThemeColor(Color(0xFF1E4F7E)),
                             unselectedIconColor = TextMuted,
                             unselectedTextColor = TextMuted
                         )
@@ -4451,8 +4451,8 @@ private fun MyfxbookCalendar() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("تقویم اقتصادی جهانی", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                        Text("رویدادهای اقتصادی • منبع Myfxbook", color = Color(0xFFB6CBE2), fontSize = 10.sp)
+                        Text("تقویم اقتصادی جهانی", color = activeOrbitPalette.text, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                        Text("رویدادهای اقتصادی • منبع Myfxbook", color = orbitThemeColor(Color(0xFFB6CBE2)), fontSize = 10.sp)
                     }
                     TextButton(onClick = {
                         failed = false
@@ -4491,11 +4491,11 @@ private fun MyfxbookCalendar() {
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(weekdayNames[index],
-                                    color = if (isSelected) Color.White else TextMain,
+                                    color = if (isSelected) activeOrbitPalette.text else TextMain,
                                     fontSize = 8.sp, fontWeight = FontWeight.Bold,
                                     maxLines = 1)
                                 Text(dateFormatter.format(date),
-                                    color = if (isSelected) Color.White else Color(0xFFB6CBE2),
+                                    color = if (isSelected) activeOrbitPalette.text else orbitThemeColor(Color(0xFFB6CBE2)),
                                     fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -4516,7 +4516,7 @@ private fun MyfxbookCalendar() {
             }
         }
         Box(Modifier.fillMaxWidth().height(690.dp).clip(RoundedCornerShape(16.dp))
-            .background(Color.White)) {
+            .background(activeOrbitPalette.text)) {
             key(reloadKey) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -4578,7 +4578,7 @@ private fun MyfxbookCalendar() {
                 )
             }
             if (loading) {
-                Surface(color = Color(0xF2FFFFFF), modifier = Modifier.align(Alignment.TopCenter)) {
+                Surface(color = orbitThemeColor(Color(0xF2FFFFFF)), modifier = Modifier.align(Alignment.TopCenter)) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Mint)
@@ -4619,13 +4619,13 @@ private fun EquityCurveChart(values: List<Double>) {
     val maxValue = values.maxOrNull() ?: return
     val range = (maxValue - minValue).takeIf { it > 0.0 } ?: 1.0
     val rising = values.last() >= values.first()
-    val lineColor = if (rising) AccentCyan else Color(0xFFFF7185)
+    val lineColor = if (rising) AccentCyan else orbitThemeColor(Color(0xFFFF7185))
     Canvas(
         modifier = Modifier.fillMaxWidth().height(170.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF1B3C61), Color(0xFF163251))
+                    listOf(orbitThemeColor(Color(0xFF1B3C61)), orbitThemeColor(Color(0xFF163251)))
                 )
             )
             .padding(11.dp)
@@ -4636,11 +4636,11 @@ private fun EquityCurveChart(values: List<Double>) {
         val right = size.width - 9f
         repeat(4) { index ->
             val y = top + (bottom - top) * index / 3f
-            drawLine(Color(0xFF264A71), Offset(left, y), Offset(right, y), strokeWidth = 1f)
+            drawLine(orbitThemeColor(Color(0xFF264A71)), Offset(left, y), Offset(right, y), strokeWidth = 1f)
         }
         repeat(5) { index ->
             val x = left + (right - left) * index / 4f
-            drawLine(Color(0xFF1E3F64), Offset(x, top), Offset(x, bottom), strokeWidth = 1f)
+            drawLine(orbitThemeColor(Color(0xFF1E3F64)), Offset(x, top), Offset(x, bottom), strokeWidth = 1f)
         }
         val points = values.mapIndexed { index, value ->
             val x = left + (right - left) * index / (values.size - 1).toFloat()
@@ -4680,7 +4680,7 @@ private fun EquityCurveChart(values: List<Double>) {
         points.firstOrNull()?.let { drawCircle(lineColor.copy(alpha = 0.65f), 3.5f, it) }
         points.lastOrNull()?.let { point ->
             drawCircle(lineColor.copy(alpha = 0.20f), 8f, point)
-            drawCircle(Color.White, 4f, point)
+            drawCircle(activeOrbitPalette.text, 4f, point)
         }
     }
 }
@@ -4707,13 +4707,13 @@ private fun MultiTimeframeAlignmentPanel(trendData: JSONObject?) {
     }
     val consensusColor = when {
         bullish > bearish && mixed == 0 -> Mint
-        bearish > bullish && mixed == 0 -> Color(0xFFFF7185)
+        bearish > bullish && mixed == 0 -> orbitThemeColor(Color(0xFFFF7185))
         else -> Warning
     }
     val labels = mapOf("15m" to "M15", "30m" to "M30", "1h" to "H1", "4h" to "H4", "1d" to "D1")
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF10243D)).padding(10.dp),
+            .background(orbitThemeColor(Color(0xFF10243D))).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -4734,12 +4734,12 @@ private fun MultiTimeframeAlignmentPanel(trendData: JSONObject?) {
             val color = when {
                 !usable -> Warning
                 direction == "bullish" -> Mint
-                direction == "bearish" -> Color(0xFFFF7185)
+                direction == "bearish" -> orbitThemeColor(Color(0xFFFF7185))
                 else -> TextMuted
             }
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF183452)).padding(horizontal = 9.dp, vertical = 7.dp),
+                    .background(orbitThemeColor(Color(0xFF183452))).padding(horizontal = 9.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -5315,7 +5315,7 @@ private fun CandleChart(
     Canvas(
         modifier = Modifier.fillMaxWidth().height(chartHeight)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF163251))
+            .background(orbitThemeColor(Color(0xFF163251)))
             .pointerInput(candles, viewMinPrice, viewMaxPrice, interactionMode) {
                 detectTapGestures { tap ->
                     if (onChartTap != null) { onChartTap(); return@detectTapGestures }
@@ -5359,16 +5359,16 @@ private fun CandleChart(
         val bodyWidth = (step * 0.58f).coerceAtLeast(2f)
         repeat(5) { index ->
             val yGrid = size.height * index / 4f
-            drawLine(Color(0xFF214268), Offset(0f, yGrid), Offset(plotWidth, yGrid), 1f)
+            drawLine(orbitThemeColor(Color(0xFF214268)), Offset(0f, yGrid), Offset(plotWidth, yGrid), 1f)
         }
         repeat(7) { index ->
             val xGrid = plotWidth * index / 6f
-            drawLine(Color(0xFF1C3C60), Offset(xGrid, 0f), Offset(xGrid, size.height), 1f)
+            drawLine(orbitThemeColor(Color(0xFF1C3C60)), Offset(xGrid, 0f), Offset(xGrid, size.height), 1f)
         }
         selectedCandleIndex?.takeIf { it in candles.indices }?.let { index ->
             val selectedX = xForIndex(index)
             drawRect(
-                color = Color(0x3327B8FF),
+                color = orbitThemeColor(Color(0x3327B8FF)),
                 topLeft = Offset(selectedX - step * 0.48f, 0f),
                 size = Size(step * 0.96f, size.height)
             )
@@ -5394,7 +5394,7 @@ private fun CandleChart(
         fibonacciLevels.forEach { fib ->
             if (fib.startIndex <= visibleEndIndex && fib.endIndex >= safeStartIndex && fib.price.isFinite()) {
                 val fy = y(fib.price)
-                drawLine(Color(0xFFFFD166).copy(alpha = 0.72f), Offset(0f, fy), Offset(plotWidth, fy), strokeWidth = 1.2f)
+                drawLine(orbitThemeColor(Color(0xFFFFD166)).copy(alpha = 0.72f), Offset(0f, fy), Offset(plotWidth, fy), strokeWidth = 1.2f)
                 val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     color = android.graphics.Color.rgb(255, 209, 102)
                     textSize = 25f
@@ -5414,7 +5414,7 @@ private fun CandleChart(
         // Draw confirmed BOS/CHOCH levels from the broken swing to the confirming candle.
         structureMarkers.forEach { marker ->
             if (marker.startIndex <= visibleEndIndex && marker.endIndex >= safeStartIndex && marker.price.isFinite()) {
-                val markerColor = if (marker.label.startsWith("SWEEP")) Color(0xFFB58CFF) else Color(0xFF55A7FF)
+                val markerColor = if (marker.label.startsWith("SWEEP")) orbitThemeColor(Color(0xFFB58CFF)) else orbitThemeColor(Color(0xFF55A7FF))
                 val startX = xForIndex(marker.startIndex.coerceIn(safeStartIndex, visibleEndIndex))
                 val endX = xForIndex(marker.endIndex.coerceIn(safeStartIndex, visibleEndIndex))
                 val markerY = y(marker.price)
@@ -5436,7 +5436,7 @@ private fun CandleChart(
                 val right = step * (clippedEnd - safeStartIndex + 1)
                 val top = y(zone.upperPrice)
                 val bottom = y(zone.lowerPrice)
-                val zoneColor = if (zone.bullish) Color(0xFF25C995) else Color(0xFFFF647C)
+                val zoneColor = if (zone.bullish) orbitThemeColor(Color(0xFF25C995)) else orbitThemeColor(Color(0xFFFF647C))
                 drawRect(
                     color = zoneColor.copy(alpha = 0.16f),
                     topLeft = Offset(left, minOf(top, bottom)),
@@ -5455,7 +5455,7 @@ private fun CandleChart(
             val high = candle.optDouble("high")
             val low = candle.optDouble("low")
             val rising = close >= open
-            val candleColor = if (rising) Mint else Color(0xFFD9485F)
+            val candleColor = if (rising) Mint else orbitThemeColor(Color(0xFFD9485F))
             drawLine(candleColor, Offset(x, y(high)), Offset(x, y(low)), strokeWidth = 2f)
             val top = minOf(y(open), y(close))
             val height = maxOf(2.5f, kotlin.math.abs(y(open) - y(close)))
@@ -5466,9 +5466,9 @@ private fun CandleChart(
             ?: candles.lastOrNull()?.optDouble("close", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
         livePrice?.let { price ->
             val lineY = y(price)
-            drawLine(Color(0xFFFFD166).copy(alpha = 0.95f), Offset(0f,lineY), Offset(plotWidth,lineY),
+            drawLine(orbitThemeColor(Color(0xFFFFD166)).copy(alpha = 0.95f), Offset(0f,lineY), Offset(plotWidth,lineY),
                 strokeWidth = 2f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f,6f)))
-            drawCircle(Color(0xFFFFD166),4.5f,Offset(plotWidth,lineY))
+            drawCircle(orbitThemeColor(Color(0xFFFFD166)),4.5f,Offset(plotWidth,lineY))
             val tagPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color=android.graphics.Color.rgb(255,209,102); textSize=22f
                 textAlign=android.graphics.Paint.Align.LEFT
@@ -5484,16 +5484,16 @@ private fun CandleChart(
         }
         supportLevel?.takeIf { it.isFinite() && it > 0.0 }?.let { level ->
             val lineY = y(level)
-            drawLine(Color(0xFF35D6B0), Offset(0f, lineY), Offset(plotWidth, lineY), strokeWidth = 2.4f)
+            drawLine(orbitThemeColor(Color(0xFF35D6B0)), Offset(0f, lineY), Offset(plotWidth, lineY), strokeWidth = 2.4f)
         }
         resistanceLevel?.takeIf { it.isFinite() && it > 0.0 }?.let { level ->
             val lineY = y(level)
-            drawLine(Color(0xFFFF9A62), Offset(0f, lineY), Offset(plotWidth, lineY), strokeWidth = 2.4f)
+            drawLine(orbitThemeColor(Color(0xFFFF9A62)), Offset(0f, lineY), Offset(plotWidth, lineY), strokeWidth = 2.4f)
         }
         // Liquidity is inferred from repeated confirmed swing pivots, not live order-book data.
         liquidityLevels.forEach { level ->
             val lineY = y(level)
-            drawLine(Color(0xFFB58CFF), Offset(0f, lineY), Offset(plotWidth, lineY),
+            drawLine(orbitThemeColor(Color(0xFFB58CFF)), Offset(0f, lineY), Offset(plotWidth, lineY),
                 strokeWidth = 1.8f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(9f, 6f)))
         }
         trendLines.forEach { line ->
@@ -5501,17 +5501,17 @@ private fun CandleChart(
             val endX = xForIndex(line.endIndex.coerceIn(safeStartIndex, visibleEndIndex))
             val startY = y(line.startPrice)
             val endY = y(line.endPrice)
-            drawLine(Color(0xFF42BFFF), Offset(startX, startY), Offset(endX, endY), strokeWidth = 2.5f)
-            drawCircle(Color(0xFFB6EEFF), 4f, Offset(startX, startY))
-            drawCircle(Color(0xFFB6EEFF), 4f, Offset(endX, endY))
+            drawLine(orbitThemeColor(Color(0xFF42BFFF)), Offset(startX, startY), Offset(endX, endY), strokeWidth = 2.5f)
+            drawCircle(orbitThemeColor(Color(0xFFB6EEFF)), 4f, Offset(startX, startY))
+            drawCircle(orbitThemeColor(Color(0xFFB6EEFF)), 4f, Offset(endX, endY))
         }
         signal?.let { analysis ->
             val overlays = listOf(
-                Triple("entry", Color(0xFF1769AA), 3f),
-                Triple("stop_loss", Color(0xFFD9485F), 2.5f),
-                Triple("take_profit_1", Color(0xFF16845B), 2.5f),
-                Triple("take_profit_2", Color(0xFF0D9488), 2.5f),
-                Triple("take_profit_3", Color(0xFF0A7F78), 2.5f)
+                Triple("entry", orbitThemeColor(Color(0xFF1769AA)), 3f),
+                Triple("stop_loss", orbitThemeColor(Color(0xFFD9485F)), 2.5f),
+                Triple("take_profit_1", orbitThemeColor(Color(0xFF16845B)), 2.5f),
+                Triple("take_profit_2", orbitThemeColor(Color(0xFF0D9488)), 2.5f),
+                Triple("take_profit_3", orbitThemeColor(Color(0xFF0A7F78)), 2.5f)
             )
             overlays.forEach { (field, color, width) ->
                 if (!analysis.isNull(field)) {
@@ -5548,15 +5548,15 @@ private fun CandleChart(
         selectedCandleIndex?.takeIf { it in candles.indices }?.let { index ->
             val candleX = xForIndex(index)
             val closeY = y(candles[index].optDouble("close"))
-            drawLine(Color(0xFF8BDFFF), Offset(candleX, 0f), Offset(candleX, size.height),
+            drawLine(orbitThemeColor(Color(0xFF8BDFFF)), Offset(candleX, 0f), Offset(candleX, size.height),
                 strokeWidth = 1.4f)
-            drawLine(Color(0xFF8BDFFF), Offset(0f, closeY), Offset(plotWidth, closeY),
+            drawLine(orbitThemeColor(Color(0xFF8BDFFF)), Offset(0f, closeY), Offset(plotWidth, closeY),
                 strokeWidth = 1.2f)
-            drawCircle(Color(0xFF8BDFFF), radius = 4.5f, center = Offset(candleX, closeY))
-            drawCircle(Color(0xFF8BDFFF).copy(alpha = 0.22f), radius = 9f, center = Offset(candleX, closeY))
+            drawCircle(orbitThemeColor(Color(0xFF8BDFFF)), radius = 4.5f, center = Offset(candleX, closeY))
+            drawCircle(orbitThemeColor(Color(0xFF8BDFFF)).copy(alpha = 0.22f), radius = 9f, center = Offset(candleX, closeY))
         }
         drawRoundRect(
-            color = Color(0xFF244568),
+            color = orbitThemeColor(Color(0xFF244568)),
             topLeft = Offset(0f, 0f),
             size = size,
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
@@ -5791,7 +5791,7 @@ private fun OrbitShortcut(icon: String, title: String, modifier: Modifier = Modi
         Box(
             Modifier.fillMaxSize().background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF15385D), Color(0xFF102541), Color(0xFF09172B))
+                    listOf(orbitThemeColor(Color(0xFF15385D)), orbitThemeColor(Color(0xFF102541)), orbitThemeColor(Color(0xFF09172B)))
                 )
             ).padding(horizontal = 5.dp, vertical = 9.dp),
             contentAlignment = Alignment.Center
@@ -5802,14 +5802,14 @@ private fun OrbitShortcut(icon: String, title: String, modifier: Modifier = Modi
             ) {
                 Box(
                     Modifier.size(34.dp).clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF12365A)),
+                        .background(orbitThemeColor(Color(0xFF12365A))),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(icon, color = AccentCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(
                     title,
-                    color = Color(0xFFEAF4FF),
+                    color = orbitThemeColor(Color(0xFFEAF4FF)),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
@@ -5829,7 +5829,7 @@ private fun OrbitMenuTile(icon: String, title: String, subtitle: String, modifie
     ) {
         Box(
             Modifier.fillMaxSize().background(
-                Brush.linearGradient(listOf(Color(0xFF17416B), Color(0xFF102541), Color(0xFF0B1A30)))
+                Brush.linearGradient(listOf(orbitThemeColor(Color(0xFF17416B)), orbitThemeColor(Color(0xFF102541)), orbitThemeColor(Color(0xFF0B1A30))))
             ).padding(13.dp)
         ) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -5837,13 +5837,13 @@ private fun OrbitMenuTile(icon: String, title: String, subtitle: String, modifie
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(39.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Color(0xFF12365A)),
+                            .background(orbitThemeColor(Color(0xFF12365A))),
                         contentAlignment = Alignment.Center
                     ) {
                         if (title == "تکنیکال") TechnicalAnalysisIcon(Modifier.size(36.dp))
                         else Text(icon, color = AccentCyan, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text("↗", color = Color(0xFF78BFEA), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("↗", color = orbitThemeColor(Color(0xFF78BFEA)), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(title, color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -5902,7 +5902,7 @@ private fun OrbitCorrelationPage(symbol: String, timeframe: String) {
         } catch(e:Exception) { message="دریافت داده ناموفق بود: " + (e.message ?: "خطای نامشخص") }
         finally { loading=false }
     }
-    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D1D34)),shape=RoundedCornerShape(22.dp)) {
+    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=orbitThemeColor(Color(0xFF0D1D34))),shape=RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text("موتور همبستگی نمادها",color=AccentCyan,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
             Text("نماد مبنا: "+symbol+" • تایم‌فریم: "+timeframe,color=TextMain,fontSize=12.sp,fontWeight=FontWeight.Bold)
@@ -5974,11 +5974,11 @@ private fun OrbitMarketSentimentPage() {
         score <= -3 -> "لحن خبری منفی"
         else -> "لحن خبری خنثی / ترکیبی"
     }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1D34)), shape = RoundedCornerShape(22.dp)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = orbitThemeColor(Color(0xFF0D1D34))), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("سنجش احساسات بازار", color = AccentCyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             Text("تحلیل مستقل لحن تیترهای منابع رسمی بانک‌های مرکزی", color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(tone, color = if (!sufficient) Warning else if (score >= 3) Mint else if (score <= -3) Color(0xFFFF7888) else TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(tone, color = if (!sufficient) Warning else if (score >= 3) Mint else if (score <= -3) orbitThemeColor(Color(0xFFFF7888)) else TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text("تیترهای بررسی‌شده: " + items.size + "  •  منابع مستقل: " + sourceCount, color = TextMuted, fontSize = 10.sp)
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(message, color = TextMuted, fontSize = 10.sp)
@@ -6026,7 +6026,7 @@ private fun OrbitGoldenHoursPage(symbol:String) {
         } catch(e:Exception) { message="دریافت تاریخچه ناموفق بود: "+(e.message ?: "خطای نامشخص") }
         finally { loading=false }
     }
-    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D1D34)),shape=RoundedCornerShape(22.dp)) {
+    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=orbitThemeColor(Color(0xFF0D1D34))),shape=RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text("تشخیص ساعت‌های طلایی بازار",color=AccentCyan,fontSize=18.sp,fontWeight=FontWeight.ExtraBold)
             Text("نماد: "+symbol+" • کندل یک‌ساعته • منطقه زمانی دستگاه",color=TextMain,fontSize=11.sp,fontWeight=FontWeight.Bold)
@@ -6039,9 +6039,9 @@ private fun OrbitGoldenHoursPage(symbol:String) {
                         Text((index+1).toString()+". "+String.format(java.util.Locale.US,"%02d:00",stat.hour),color=TextMain,fontSize=12.sp,fontWeight=FontWeight.Bold)
                         Text(String.format(java.util.Locale.US,"%.3f",stat.avgMovePct)+"٪ میانگین نوسان • "+stat.samples+" نمونه",color=AccentCyan,fontSize=10.sp)
                     }
-                    Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1B3048))) {
+                    Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(8.dp)).background(orbitThemeColor(Color(0xFF1B3048)))) {
                         val max=stats.firstOrNull()?.avgMovePct ?: 1.0
-                        Box(Modifier.fillMaxWidth((stat.avgMovePct/max).toFloat().coerceIn(0f,1f)).fillMaxHeight().background(if(index<3) Mint else Color(0xFF3B83B9)))
+                        Box(Modifier.fillMaxWidth((stat.avgMovePct/max).toFloat().coerceIn(0f,1f)).fillMaxHeight().background(if(index<3) Mint else orbitThemeColor(Color(0xFF3B83B9))))
                     }
                 }
             }
