@@ -39,6 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +103,47 @@ private fun orbitPaletteFor(theme: String, customAccent: String, customBackgroun
     return base.copy(background = background, backgroundBottom = if (customBackground.isBlank()) base.backgroundBottom else background, accent = accent, text = text, muted = if (customText.isBlank()) base.muted else text)
 }
 private var activeOrbitPalette by mutableStateOf(orbitPaletteFor("midnight", ""))
+
+/**
+ * Routes decorative blue/neutral UI colors through the active palette.
+ * Semantic market colors (BUY/SELL, warning and profit/loss colors) are preserved.
+ */
+private fun orbitThemeColor(source: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.RGBToHSV(
+        (source.red * 255f).toInt().coerceIn(0, 255),
+        (source.green * 255f).toInt().coerceIn(0, 255),
+        (source.blue * 255f).toInt().coerceIn(0, 255),
+        hsv
+    )
+    val hue = hsv[0]
+    val saturation = hsv[1]
+    val value = hsv[2]
+    val palette = activeOrbitPalette
+    val isBlueFamily = hue in 185f..285f
+    if (saturation < 0.16f) {
+        return when {
+            value < 0.12f -> palette.background
+            value < 0.29f -> palette.panel
+            value < 0.52f -> palette.panelRaised
+            value > 0.88f -> palette.text
+            value > 0.62f -> palette.muted
+            else -> palette.border
+        }
+    }
+    if (isBlueFamily) {
+        return when {
+            value < 0.16f -> palette.background
+            value < 0.30f -> palette.panel
+            value < 0.48f -> palette.panelRaised
+            saturation < 0.38f && value > 0.82f -> palette.muted
+            saturation < 0.38f -> palette.border
+            value > 0.72f -> palette.accent
+            else -> palette.panelRaised
+        }
+    }
+    return source
+}
 private val Navy: Color get() = activeOrbitPalette.background
 private val Panel: Color get() = activeOrbitPalette.panel
 private val Mint: Color get() = activeOrbitPalette.accent
@@ -616,6 +660,17 @@ private fun OrbitHomeDashboard(
 
 @Composable
 fun OrbitApp() {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        ProvideTextStyle(
+            MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content)
+        ) {
+            OrbitAppContent()
+        }
+    }
+}
+
+@Composable
+private fun OrbitAppContent() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val themePrefs = remember { context.getSharedPreferences("orbit_appearance", android.content.Context.MODE_PRIVATE) }
