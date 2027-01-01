@@ -627,7 +627,7 @@ fun OrbitApp() {
     var customTextInput by remember { mutableStateOf(customTextHex) }
     var customAccentInput by remember { mutableStateOf(customAccentHex) }
     var themeMessage by remember { mutableStateOf("") }
-    LaunchedEffect(selectedTheme, customAccentHex) {
+    LaunchedEffect(selectedTheme, customAccentHex, customBackgroundHex, customTextHex) {
         activeOrbitPalette = orbitPaletteFor(selectedTheme, customAccentHex, customBackgroundHex, customTextHex)
         themePrefs.edit().putString("theme", selectedTheme).putString("custom_accent", customAccentHex).putString("custom_background", customBackgroundHex).putString("custom_text", customTextHex).apply()
     }
