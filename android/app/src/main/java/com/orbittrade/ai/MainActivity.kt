@@ -83,15 +83,21 @@ private fun formatOrbitPrice(symbol: String, raw: String?): String {
 private fun orbitColorFromHex(raw: String, fallback: Color): Color = runCatching {
     Color(android.graphics.Color.parseColor(if (raw.startsWith("#")) raw else "#$raw"))
 }.getOrDefault(fallback)
-private fun orbitPaletteFor(theme: String, customAccent: String): OrbitPalette {
+private fun orbitPaletteFor(theme: String, customAccent: String, customBackground: String = "", customText: String = ""): OrbitPalette {
     val base = when (theme) {
         "emerald" -> OrbitPalette(Color(0xFF071A18), Color(0xFF0B2823), Color(0xFF0D2925), Color(0xFF143A32), Color(0xFF28594E), Color(0xFF42D6A4), Color(0xFFF0FFF9), Color(0xFFB7D9CD))
         "purple" -> OrbitPalette(Color(0xFF140F26), Color(0xFF201638), Color(0xFF241A3A), Color(0xFF30224A), Color(0xFF51406F), Color(0xFFB69CFF), Color(0xFFF7F1FF), Color(0xFFD0C3E8))
         "graphite" -> OrbitPalette(Color(0xFF11151C), Color(0xFF1A2029), Color(0xFF1D2530), Color(0xFF293442), Color(0xFF3B4B5D), Color(0xFFFFB86B), Color(0xFFF5F7FA), Color(0xFFC2CCD8))
+        "light" -> OrbitPalette(Color(0xFFF1F5FA), Color(0xFFE4EBF3), Color(0xFFFFFFFF), Color(0xFFF8FAFD), Color(0xFFCBD5E1), Color(0xFF1769AA), Color(0xFF142235), Color(0xFF526579))
+        "sunset" -> OrbitPalette(Color(0xFF24121D), Color(0xFF3A1D2A), Color(0xFF321B29), Color(0xFF482638), Color(0xFF704052), Color(0xFFFF8C69), Color(0xFFFFF3EC), Color(0xFFE4BFB4))
+        "ocean" -> OrbitPalette(Color(0xFF061B2B), Color(0xFF0A3044), Color(0xFF0C293B), Color(0xFF12415A), Color(0xFF23617A), Color(0xFF42D9E8), Color(0xFFE9FCFF), Color(0xFFB3D6DF))
+        "royal" -> OrbitPalette(Color(0xFF17132D), Color(0xFF29204A), Color(0xFF211B3D), Color(0xFF332A59), Color(0xFF51447C), Color(0xFFE0B65C), Color(0xFFFFF9E9), Color(0xFFD5C9E8))
         else -> OrbitPalette(Color(0xFF071226), Color(0xFF091D35), Color(0xFF0D1B32), Color(0xFF132946), Color(0xFF284768), Color(0xFF62D9FF), Color(0xFFF0F6FF), Color(0xFFC7D8E9))
     }
     val accent = if (customAccent.isBlank()) base.accent else orbitColorFromHex(customAccent, base.accent)
-    return base.copy(accent = accent)
+    val background = if (customBackground.isBlank()) base.background else orbitColorFromHex(customBackground, base.background)
+    val text = if (customText.isBlank()) base.text else orbitColorFromHex(customText, base.text)
+    return base.copy(background = background, backgroundBottom = if (customBackground.isBlank()) base.backgroundBottom else background, accent = accent, text = text)
 }
 private var activeOrbitPalette by mutableStateOf(orbitPaletteFor("midnight", ""))
 private val Navy: Color get() = activeOrbitPalette.background
@@ -615,11 +621,15 @@ fun OrbitApp() {
     val themePrefs = remember { context.getSharedPreferences("orbit_appearance", android.content.Context.MODE_PRIVATE) }
     var selectedTheme by remember { mutableStateOf(themePrefs.getString("theme", "midnight") ?: "midnight") }
     var customAccentHex by remember { mutableStateOf(themePrefs.getString("custom_accent", "") ?: "") }
+    var customBackgroundHex by remember { mutableStateOf(themePrefs.getString("custom_background", "") ?: "") }
+    var customTextHex by remember { mutableStateOf(themePrefs.getString("custom_text", "") ?: "") }
+    var customBackgroundInput by remember { mutableStateOf(customBackgroundHex) }
+    var customTextInput by remember { mutableStateOf(customTextHex) }
     var customAccentInput by remember { mutableStateOf(customAccentHex) }
     var themeMessage by remember { mutableStateOf("") }
     LaunchedEffect(selectedTheme, customAccentHex) {
-        activeOrbitPalette = orbitPaletteFor(selectedTheme, customAccentHex)
-        themePrefs.edit().putString("theme", selectedTheme).putString("custom_accent", customAccentHex).apply()
+        activeOrbitPalette = orbitPaletteFor(selectedTheme, customAccentHex, customBackgroundHex, customTextHex)
+        themePrefs.edit().putString("theme", selectedTheme).putString("custom_accent", customAccentHex).putString("custom_background", customBackgroundHex).putString("custom_text", customTextHex).apply()
     }
     val securityPrefs = remember { context.getSharedPreferences("orbit_security", android.content.Context.MODE_PRIVATE) }
     var pinHash by remember { mutableStateOf(securityPrefs.getString("pin_hash", null)) }
@@ -2257,7 +2267,7 @@ fun OrbitApp() {
                                     Triple("midnight", "نیمه‌شب آبی", Color(0xFF62D9FF)),
                                     Triple("emerald", "زمردی", Color(0xFF42D6A4)),
                                     Triple("purple", "بنفش", Color(0xFFB69CFF)),
-                                    Triple("graphite", "ذغالی طلایی", Color(0xFFFFB86B))
+                                    Triple("graphite", "ذغالی طلایی", Color(0xFFFFB86B)), Triple("light", "روشن مینیمال", Color(0xFF1769AA)), Triple("sunset", "غروب مخملی", Color(0xFFFF8C69)), Triple("ocean", "اقیانوس عمیق", Color(0xFF42D9E8)), Triple("royal", "سلطنتی", Color(0xFFE0B65C))
                                 )
                                 themes.forEach { (key, label, swatch) ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
@@ -2283,7 +2293,16 @@ fun OrbitApp() {
                                     }
                                 }
                                 Divider(color = BorderBlue)
-                                Text("رنگ دلخواه", color = TextMain, fontWeight = FontWeight.Bold,
+                                Text("شخصی‌سازی مستقل", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("شخصی‌سازی مستقل", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                OutlinedTextField(value = customBackgroundInput, onValueChange = { customBackgroundInput = it.take(7).uppercase() }, label = { Text("رنگ پس‌زمینه HEX") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Button(onClick = { val v = customBackgroundInput.trim(); if (v.matches(Regex("^#?[0-9A-Fa-f]{6}$"))) { customBackgroundHex = if (v.startsWith("#")) v else "#$v"; themeMessage = "پس‌زمینه اعمال شد." } else themeMessage = "کد رنگ پس‌زمینه معتبر نیست." }, modifier = Modifier.fillMaxWidth()) { Text("اعمال پس‌زمینه") }
+                                OutlinedTextField(value = customTextInput, onValueChange = { customTextInput = it.take(7).uppercase() }, label = { Text("رنگ نوشته HEX") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Button(onClick = { val v = customTextInput.trim(); if (v.matches(Regex("^#?[0-9A-Fa-f]{6}$"))) { customTextHex = if (v.startsWith("#")) v else "#$v"; themeMessage = "رنگ نوشته اعمال شد." } else themeMessage = "کد رنگ نوشته معتبر نیست." }, modifier = Modifier.fillMaxWidth()) { Text("اعمال رنگ نوشته") }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                 TextButton(onClick = { customBackgroundHex = ""; customBackgroundInput = ""; themeMessage = "پس‌زمینه پیش‌فرض شد." }) { Text("بازنشانی پس‌زمینه") }
+                                 TextButton(onClick = { customTextHex = ""; customTextInput = ""; themeMessage = "رنگ نوشته پیش‌فرض شد." }) { Text("بازنشانی نوشته") }
+                                }Text("رنگ دلخواه", color = TextMain, fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp)
                                 Text("کد رنگ HEX وارد کن؛ نمونه: #FFB000", color = TextMuted,
                                     fontSize = 10.sp)
