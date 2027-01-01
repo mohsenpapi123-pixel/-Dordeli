@@ -1052,6 +1052,7 @@ private fun OrbitAppContent() {
                         candles.indexOfFirst { it.optString("timestamp") == timestamp }.takeIf { it >= 0 }
                     }
                     chartCandles = candles
+                    OrbitSignalJournal.evaluate(context, candles, requestedSymbol, requestedTimeframe)
                     chartStatus = if (candles.isEmpty()) {
                         "کندلی از منبع داده دریافت نشد"
                     } else {
@@ -1094,6 +1095,8 @@ private fun OrbitAppContent() {
                 }
                 if (requestId != signalRequestId) return@launch
                 signal = result
+                OrbitSignalJournal.record(context, requestedSymbol, requestedTimeframe, result)
+                OrbitSignalJournal.evaluate(context, chartCandles, requestedSymbol, requestedTimeframe)
                 loadedAnalysisKey = requestKey
                 status = if (result.optBoolean("demo_data", true)) "داده نمایشی • غیرزنده" else "داده زنده بازار"
 
@@ -1199,6 +1202,7 @@ private fun OrbitAppContent() {
                     val candles = (0 until rawCandles.length()).mapNotNull { rawCandles.optJSONObject(it) }
                     if (requestId == signalRequestId) {
                         chartCandles = candles
+                        OrbitSignalJournal.evaluate(context, candles, requestedSymbol, requestedTimeframe)
                         chartStatus = if (candles.isEmpty()) {
                             "کندلی از منبع داده دریافت نشد"
                         } else {
@@ -1359,6 +1363,9 @@ private fun OrbitAppContent() {
     val pageTitle = when (selectedTab) {
         "signals" -> "خانه و تحلیل بازار"
         "analysis_detail" -> "تحلیل نماد $selected"
+        "signal_history" -> "تاریخچه سیگنال‌ها"
+        "performance" -> "ارزیابی عملکرد"
+        "replay" -> "بازپخش بازار"
         "markets" -> "بازارهای جهانی"
         "watchlist" -> "واچ‌لیست قیمت زنده"
         "technical" -> "تحلیل تکنیکال"
@@ -1372,6 +1379,9 @@ private fun OrbitAppContent() {
     val pageSubtitle = when (selectedTab) {
         "signals" -> "تحلیل هوشمند • طلا • نزدک • داوجونز"
         "analysis_detail" -> "تحلیل زنده • امتیاز • سیگنال • دلایل"
+        "signal_history" -> "ثبت محلی • فیلتر • حذف • خروجی CSV"
+        "performance" -> "نتایج واقعی کندل‌ها • آمار استراتژی‌ها"
+        "replay" -> "بازپخش کندل‌های تاریخی بدون نگاه به آینده"
         "markets" -> "فهرست نمادها و دسته‌بندی بازارها"
         "technical" -> "نمودار حرفه‌ای • اندیکاتورها • ابزارهای ترسیم"
         "reports" -> "عملکرد، آمار و آزمون تاریخی"
@@ -1412,6 +1422,9 @@ private fun OrbitAppContent() {
                             Triple("markets", "بازارهای جهانی", "◫"),
                             Triple("watchlist", "واچ‌لیست من", "★"),
                             Triple("technical", "تحلیل تکنیکال", "⌁"),
+                            Triple("signal_history", "تاریخچه سیگنال‌ها", "▤"),
+                            Triple("performance", "ارزیابی عملکرد", "▥"),
+                            Triple("replay", "بازپخش بازار", "⏵"),
                             Triple("reports", "گزارش‌های معاملاتی", "▤"),
                             Triple("more", "مرکز امکانات", "⋯"),
                             Triple("accounts", "حساب‌های من", "▣"),
@@ -2798,7 +2811,7 @@ private fun OrbitAppContent() {
                         ) {
                             Text("بخش‌های برنامه", color = TextMain,
                                 fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("۶ ابزار فعال", color = AccentCyan, fontSize = 10.sp,
+                            Text("۹ ابزار فعال", color = AccentCyan, fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold)
                         }
                     }
@@ -2807,6 +2820,13 @@ private fun OrbitAppContent() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OrbitMenuTile("▤", "گزارش‌ها", "آمار و آزمون تاریخی", Modifier.weight(1f)) { selectedTab = "reports" }
                                 OrbitMenuTile("🔒", "قفل امنیتی", "رمز ۶ رقمی و اثر انگشت", Modifier.weight(1f)) { selectedTab = "security" }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OrbitMenuTile("▤", "تاریخچه سیگنال‌ها", "مدیریت و خروجی سیگنال‌ها", Modifier.weight(1f)) { selectedTab = "signal_history" }
+                                OrbitMenuTile("▥", "ارزیابی عملکرد", "نرخ برد و نتیجه استراتژی‌ها", Modifier.weight(1f)) { selectedTab = "performance" }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OrbitMenuTile("⏵", "بازپخش بازار", "حرکت کندل‌های گذشته", Modifier.weight(1f)) { selectedTab = "replay" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OrbitMenuTile("▣", "حساب‌ها", "وضعیت اتصال حساب", Modifier.weight(1f)) { selectedTab = "accounts" }
@@ -2850,6 +2870,9 @@ private fun OrbitAppContent() {
                 if (selectedTab == "correlation") { item { OrbitCorrelationPage(symbol = selected, timeframe = chartTimeframe) } }
                 if (selectedTab == "golden_hours") { item { OrbitGoldenHoursPage(symbol = selected) } }
                 if (selectedTab == "sentiment") { item { OrbitMarketSentimentPage() } }
+                if (selectedTab == "signal_history") { item { OrbitSignalHistoryPage() } }
+                if (selectedTab == "performance") { item { OrbitSignalPerformancePage() } }
+                if (selectedTab == "replay") { item { OrbitMarketReplayPage(symbol = selected, timeframe = chartTimeframe) } }
                 if (selectedTab == "security") {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
