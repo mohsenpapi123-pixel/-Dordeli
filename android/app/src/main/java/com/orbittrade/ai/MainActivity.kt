@@ -575,17 +575,19 @@ private fun OrbitHomeDashboard(
                             }
                             price?.let { livePrice ->
                                 val liveY = size.height-((livePrice-mn)/range).toFloat()*size.height*.84f-size.height*.08f
-                                drawLine(orbitThemeColor(Color(0xFFFFD166)),Offset(0f,liveY),Offset(size.width,liveY),2.dp.toPx(),
-                                    pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f,5f)))
-                                drawCircle(orbitThemeColor(Color(0xFFFFD166)),4.dp.toPx(),Offset(size.width-2.dp.toPx(),liveY))
-                                val livePaint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                     color=android.graphics.Color.WHITE; textSize=20f; textAlign=android.graphics.Paint.Align.CENTER
-                                     typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD)
-                                 }
-                                 val labelY = (liveY - 14.dp.toPx()).coerceIn(2.dp.toPx(), size.height - 30.dp.toPx())
-                                 val labelRect = android.graphics.RectF(size.width - 126.dp.toPx(), labelY, size.width - 3.dp.toPx(), labelY + 27.dp.toPx())
-                                 drawContext.canvas.nativeCanvas.drawRoundRect(labelRect, 6.dp.toPx(), 6.dp.toPx(), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(184, 135, 35) })
-                                 drawContext.canvas.nativeCanvas.drawText(fmt(livePrice),labelRect.centerX(),labelY + 19.dp.toPx(),livePaint)
+                                // Keep the live quote as a subtle reference only; never paint an opaque
+                                // price badge over the candle bodies or wicks.
+                                drawLine(
+                                    orbitThemeColor(Color(0xFFFFD166)).copy(alpha = 0.78f),
+                                    Offset(0f, liveY), Offset(size.width, liveY),
+                                    1.dp.toPx(),
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f, 6f))
+                                )
+                                drawCircle(
+                                    orbitThemeColor(Color(0xFFFFD166)),
+                                    2.5.dp.toPx(),
+                                    Offset(size.width - 2.dp.toPx(), liveY)
+                                )
                             }
                         }
                     }
