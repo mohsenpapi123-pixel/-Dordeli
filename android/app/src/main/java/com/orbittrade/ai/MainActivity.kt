@@ -578,11 +578,13 @@ private fun OrbitHomeDashboard(
                                     pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f,5f)))
                                 drawCircle(orbitThemeColor(Color(0xFFFFD166)),4.dp.toPx(),Offset(size.width-2.dp.toPx(),liveY))
                                 val livePaint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                    color=android.graphics.Color.rgb(255,209,102); textSize=24f
-                                    textAlign=android.graphics.Paint.Align.RIGHT
-                                    typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD)
-                                }
-                                drawContext.canvas.nativeCanvas.drawText(fmt(livePrice),size.width-7.dp.toPx(),(liveY-6.dp.toPx()).coerceIn(18f,size.height-4f),livePaint)
+                                     color=android.graphics.Color.WHITE; textSize=20f; textAlign=android.graphics.Paint.Align.CENTER
+                                     typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD)
+                                 }
+                                 val labelY = (liveY - 14.dp.toPx()).coerceIn(2.dp.toPx(), size.height - 30.dp.toPx())
+                                 val labelRect = android.graphics.RectF(size.width - 126.dp.toPx(), labelY, size.width - 3.dp.toPx(), labelY + 27.dp.toPx())
+                                 drawContext.canvas.nativeCanvas.drawRoundRect(labelRect, 6.dp.toPx(), 6.dp.toPx(), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(184, 135, 35) })
+                                 drawContext.canvas.nativeCanvas.drawText(fmt(livePrice),labelRect.centerX(),labelY + 19.dp.toPx(),livePaint)
                             }
                         }
                     }
@@ -774,6 +776,7 @@ private fun OrbitAppContent() {
     var chartLevels by remember { mutableStateOf(listOf<Double>()) }
     var chartTrendLines by remember { mutableStateOf(listOf<ChartTrendLine>()) }
     var pendingTrendPoint by remember { mutableStateOf<Pair<Int, Double>?>(null) }
+    var pendingChannelLine by remember { mutableStateOf<ChartTrendLine?>(null) }
     var chartInteractionMode by remember { mutableStateOf("inspect") }
     var showChartFvg by remember { mutableStateOf(false) }
     var showChartSupplyDemand by remember { mutableStateOf(false) }
@@ -3852,7 +3855,10 @@ private fun OrbitAppContent() {
                                         ) {
                                             FilterChip(selected = chartInteractionMode == "inspect", onClick = { chartInteractionMode = "inspect"; pendingTrendPoint = null }, label = { Text("بررسی کندل") })
                                             FilterChip(selected = chartInteractionMode == "draw", onClick = { chartInteractionMode = "draw"; pendingTrendPoint = null }, label = { Text("خط افقی") })
-                                            FilterChip(selected = chartInteractionMode == "trendline", onClick = { chartInteractionMode = "trendline"; pendingTrendPoint = null }, label = { Text("خط روند") })
+                                            FilterChip(selected = chartInteractionMode == "trendline", onClick = { chartInteractionMode = "trendline"; pendingTrendPoint = null; pendingChannelLine = null }, label = { Text("خط روند") })
+                                             FilterChip(selected = chartInteractionMode == "supportline", onClick = { chartInteractionMode = "supportline"; pendingTrendPoint = null; pendingChannelLine = null }, label = { Text("حمایت مورب") })
+                                             FilterChip(selected = chartInteractionMode == "resistline", onClick = { chartInteractionMode = "resistline"; pendingTrendPoint = null; pendingChannelLine = null }, label = { Text("مقاومت مورب") })
+                                             FilterChip(selected = chartInteractionMode == "channel", onClick = { chartInteractionMode = "channel"; pendingTrendPoint = null; pendingChannelLine = null }, label = { Text("کانال قیمت") })
                                         }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             OutlinedButton(
@@ -3879,7 +3885,7 @@ private fun OrbitAppContent() {
                                             selectedCandleIndex = selectedCandleIndex,
                                             onAddLevel = { chartLevels = chartLevels + it },
                                             onSelectCandle = { selectedCandleIndex = it },
-                                            trendLines = (if (showChartTrendLines) chartTrendLines else emptyList()) +
+                                            trendLines = chartTrendLines +
                                                 (if (showChartPatterns) technicalStructure.trendLines else emptyList()),
                                             liquidityLevels = if (showChartLiquidity) technicalStructure.liquidityPrices else emptyList(),
                                             zones = (if (showChartFvg) technicalStructure.fairValueGapZones else emptyList()) +
@@ -3894,11 +3900,32 @@ private fun OrbitAppContent() {
                                             showIchimoku = showChartIchimoku,
                                             emaPeriods = listOfNotNull(20.takeIf { showChartEma20 }, 50.takeIf { showChartEma50 }, 200.takeIf { showChartEma200 }),
                                             onAddTrendPoint = { index, price ->
-                                                val first = pendingTrendPoint
-                                                if (first == null) pendingTrendPoint = index to price
-                                                else {
-                                                    chartTrendLines = chartTrendLines + ChartTrendLine(first.first, first.second, index, price)
-                                                    pendingTrendPoint = null
+                                                when (chartInteractionMode) {
+                                                    "channel" -> {
+                                                        val first = pendingTrendPoint
+                                                        val base = pendingChannelLine
+                                                        if (base == null) {
+                                                            if (first == null) pendingTrendPoint = index to price
+                                                            else { pendingChannelLine = ChartTrendLine(first.first, first.second, index, price, "channel"); pendingTrendPoint = null }
+                                                        } else {
+                                                            val span = (base.endIndex - base.startIndex).toDouble()
+                                                            val fraction = if (kotlin.math.abs(span) < 0.0001) 0.5 else ((index - base.startIndex) / span).coerceIn(0.0, 1.0)
+                                                            val baseAtTap = base.startPrice + (base.endPrice - base.startPrice) * fraction
+                                                            val offset = price - baseAtTap
+                                                            val parallel = base.copy(startPrice = base.startPrice + offset, endPrice = base.endPrice + offset, style = "channel")
+                                                            chartTrendLines = chartTrendLines + base + parallel
+                                                            pendingChannelLine = null; pendingTrendPoint = null
+                                                        }
+                                                    }
+                                                    else -> {
+                                                        val first = pendingTrendPoint
+                                                        if (first == null) pendingTrendPoint = index to price
+                                                        else {
+                                                            val style = when (chartInteractionMode) { "supportline" -> "support"; "resistline" -> "resistance"; else -> "trend" }
+                                                            chartTrendLines = chartTrendLines + ChartTrendLine(first.first, first.second, index, price, style)
+                                                            pendingTrendPoint = null
+                                                        }
+                                                    }
                                                 }
                                             },
                                             onChartTap = { chartFullscreen = true },
@@ -4323,7 +4350,7 @@ private fun OrbitAppContent() {
                                 levels = if (showChartLevels) (chartLevels + fullStructure.levels).distinct() else emptyList(),
                                 signal = signal, interactionMode = "inspect", selectedCandleIndex = selectedCandleIndex,
                                 onAddLevel = {}, onSelectCandle = { selectedCandleIndex = it },
-                                trendLines = (if (showChartTrendLines) chartTrendLines else emptyList()) + (if (showChartPatterns) fullStructure.trendLines else emptyList()),
+                                trendLines = chartTrendLines + (if (showChartPatterns) fullStructure.trendLines else emptyList()),
                                 liquidityLevels = if (showChartLiquidity) fullStructure.liquidityPrices else emptyList(),
                                 zones = (if (showChartFvg) fullStructure.fairValueGapZones else emptyList()) + (if (showChartSupplyDemand) fullStructure.supplyDemandZones else emptyList()),
                                 supportLevel = if (showChartSupportResistance) fullStructure.support else null,
@@ -5261,7 +5288,7 @@ private fun detectChartStructure(candles: List<JSONObject>): ChartStructure {
         structureMarkers = structureMarkers,
         fibonacciLevels = fibonacciLevels)
 }
-private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double)
+private data class ChartTrendLine(val startIndex: Int, val startPrice: Double, val endIndex: Int, val endPrice: Double, val style: String = "trend")
 
 @Composable
 private fun CandleChart(
@@ -5340,7 +5367,7 @@ private fun CandleChart(
     Canvas(
         modifier = Modifier.fillMaxWidth().height(chartHeight)
             .clip(RoundedCornerShape(14.dp))
-            .background(orbitThemeColor(Color(0xFF163251)))
+            .background(Brush.linearGradient(listOf(orbitThemeColor(Color(0xFF0A1B30)), orbitThemeColor(Color(0xFF183B5B)), orbitThemeColor(Color(0xFF10263F)))))
             .pointerInput(candles, viewMinPrice, viewMaxPrice, interactionMode) {
                 detectTapGestures { tap ->
                     if (onChartTap != null) { onChartTap(); return@detectTapGestures }
@@ -5350,7 +5377,7 @@ private fun CandleChart(
                     val candleIndex = (visibleStartIndex + candleFraction * visibleCount).toInt().coerceIn(0, candles.lastIndex)
                     when (interactionMode) {
                         "draw" -> onAddLevel(tappedPrice)
-                        "trendline" -> onAddTrendPoint(candleIndex, tappedPrice)
+                        "trendline", "supportline", "resistline", "channel" -> onAddTrendPoint(candleIndex, tappedPrice)
                         else -> onSelectCandle(candleIndex)
                     }
                 }
@@ -5382,14 +5409,15 @@ private fun CandleChart(
         val step = plotWidth / safeVisibleCount
         fun xForIndex(index: Int): Float = step * (index - safeStartIndex + 0.5f)
         val bodyWidth = (step * 0.58f).coerceAtLeast(2f)
-        repeat(5) { index ->
-            val yGrid = size.height * index / 4f
-            drawLine(orbitThemeColor(Color(0xFF214268)), Offset(0f, yGrid), Offset(plotWidth, yGrid), 1f)
-        }
-        repeat(7) { index ->
-            val xGrid = plotWidth * index / 6f
-            drawLine(orbitThemeColor(Color(0xFF1C3C60)), Offset(xGrid, 0f), Offset(xGrid, size.height), 1f)
-        }
+        repeat(9) { index ->
+             val yGrid = size.height * index / 8f
+             val major = index % 2 == 0
+             drawLine(orbitThemeColor(Color(0xFF214268)).copy(alpha = if (major) 0.78f else 0.34f), Offset(0f, yGrid), Offset(plotWidth, yGrid), if (major) 1.15f else 0.65f)
+         }
+         repeat(13) { index ->
+             val xGrid = plotWidth * index / 12f
+             drawLine(orbitThemeColor(Color(0xFF1C3C60)).copy(alpha = if (index % 3 == 0) 0.62f else 0.26f), Offset(xGrid, 0f), Offset(xGrid, size.height), if (index % 3 == 0) 1f else 0.6f)
+         }
         selectedCandleIndex?.takeIf { it in candles.indices }?.let { index ->
             val selectedX = xForIndex(index)
             drawRect(
@@ -5530,12 +5558,11 @@ private fun CandleChart(
             val high = candle.optDouble("high")
             val low = candle.optDouble("low")
             val rising = close >= open
-            val candleColor = if (rising) Mint else orbitThemeColor(Color(0xFFD9485F))
-            drawLine(candleColor, Offset(x, y(high)), Offset(x, y(low)), strokeWidth = 2f)
-            val top = minOf(y(open), y(close))
-            val height = maxOf(2.5f, kotlin.math.abs(y(open) - y(close)))
-            drawRect(candleColor, Offset(x - bodyWidth / 2f, top),
-                Size(bodyWidth, height))
+            val candleColor = if (rising) orbitThemeColor(Color(0xFF27D6A5)) else orbitThemeColor(Color(0xFFFF647C))
+             drawLine(candleColor, Offset(x, y(high)), Offset(x, y(low)), strokeWidth = 2.25f)
+             val top = minOf(y(open), y(close))
+             val height = maxOf(3f, kotlin.math.abs(y(open) - y(close)))
+             drawRoundRect(candleColor, Offset(x - bodyWidth / 2f, top), Size(bodyWidth, height), androidx.compose.ui.geometry.CornerRadius(1.8f, 1.8f))
         }
         val livePrice = currentPrice?.takeIf { it.isFinite() && it > 0.0 }
             ?: candles.lastOrNull()?.optDouble("close", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
@@ -5545,12 +5572,14 @@ private fun CandleChart(
                 strokeWidth = 2f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f,6f)))
             drawCircle(orbitThemeColor(Color(0xFFFFD166)),4.5f,Offset(plotWidth,lineY))
             val tagPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color=android.graphics.Color.rgb(255,209,102); textSize=22f
-                textAlign=android.graphics.Paint.Align.LEFT
-                typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD)
-            }
-            val priceText=String.format(java.util.Locale.US,"%.5f",price).trimEnd('0').trimEnd('.')
-            drawContext.canvas.nativeCanvas.drawText(priceText,plotWidth+5f,lineY.coerceIn(18f,size.height-4f),tagPaint)
+                 color = android.graphics.Color.WHITE; textSize = 20f; textAlign = android.graphics.Paint.Align.CENTER
+                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+             }
+             val priceText = String.format(java.util.Locale.US, "%.5f", price).trimEnd('0').trimEnd('.')
+             val tagTop = (lineY - 15f).coerceIn(2f, size.height - 31f)
+             val tagRect = android.graphics.RectF(plotWidth + 2f, tagTop, size.width - 2f, tagTop + 28f)
+             drawContext.canvas.nativeCanvas.drawRoundRect(tagRect, 7f, 7f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(184, 135, 35) })
+             drawContext.canvas.nativeCanvas.drawText(priceText, tagRect.centerX(), tagTop + 19f, tagPaint)
         }
         levels.forEach { level ->
             val lineY = y(level)
@@ -5572,14 +5601,14 @@ private fun CandleChart(
                 strokeWidth = 1.8f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(9f, 6f)))
         }
         trendLines.forEach { line ->
-            val startX = xForIndex(line.startIndex.coerceIn(safeStartIndex, visibleEndIndex))
-            val endX = xForIndex(line.endIndex.coerceIn(safeStartIndex, visibleEndIndex))
-            val startY = y(line.startPrice)
-            val endY = y(line.endPrice)
-            drawLine(orbitThemeColor(Color(0xFF42BFFF)), Offset(startX, startY), Offset(endX, endY), strokeWidth = 2.5f)
-            drawCircle(orbitThemeColor(Color(0xFFB6EEFF)), 4f, Offset(startX, startY))
-            drawCircle(orbitThemeColor(Color(0xFFB6EEFF)), 4f, Offset(endX, endY))
-        }
+             val startX = xForIndex(line.startIndex.coerceIn(safeStartIndex, visibleEndIndex))
+             val endX = xForIndex(line.endIndex.coerceIn(safeStartIndex, visibleEndIndex))
+             val startY = y(line.startPrice); val endY = y(line.endPrice)
+             val lineColor = when (line.style) { "support" -> orbitThemeColor(Color(0xFF35D6A4)); "resistance" -> orbitThemeColor(Color(0xFFFF7185)); "channel" -> orbitThemeColor(Color(0xFFB58CFF)); else -> orbitThemeColor(Color(0xFF42BFFF)) }
+             drawLine(lineColor, Offset(startX, startY), Offset(endX, endY), strokeWidth = if (line.style == "channel") 2.1f else 2.7f,
+                 pathEffect = if (line.style == "channel") androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 6f)) else null)
+             drawCircle(lineColor, 4.2f, Offset(startX, startY)); drawCircle(lineColor, 4.2f, Offset(endX, endY))
+         }
         signal?.let { analysis ->
             val overlays = listOf(
                 Triple("entry", orbitThemeColor(Color(0xFF1769AA)), 3f),
