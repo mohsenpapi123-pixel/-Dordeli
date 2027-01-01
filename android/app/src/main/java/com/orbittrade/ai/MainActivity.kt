@@ -1108,7 +1108,7 @@ private fun OrbitAppContent() {
                 scope.launch {
                     try {
                         val explanationResponse = withContext(Dispatchers.IO) {
-                            Api.signalExplanation(requestedSymbol, requestedTimeframe)
+                            Api.signalExplanation(requestedSymbol, requestedTimeframe, orbitCurrentLanguage(context))
                         }
                         if (requestId == signalRequestId) {
                             val ai = explanationResponse.optJSONObject("ai_explanation")

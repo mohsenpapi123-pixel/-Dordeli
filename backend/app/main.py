@@ -573,11 +573,11 @@ def signal(symbol: str, timeframe: str = "1h"):
 
 
 @app.get("/api/v1/signals/{symbol}/explanation")
-async def signal_explanation(symbol: str, timeframe: str = "1h"):
+async def signal_explanation(symbol: str, timeframe: str = "1h", language: str = Query("fa", pattern="^(fa|en)$")):
     """Add an optional Groq explanation to a deterministic signal; never alter its values."""
     result = signal(symbol, timeframe)
     signal_data = result.model_dump(mode="json")
-    ai = await explain_signal(signal_data)
+    ai = await explain_signal(signal_data, language=language)
     return {"signal": signal_data, "ai_explanation": ai}
 
 

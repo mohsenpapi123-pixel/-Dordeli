@@ -156,7 +156,7 @@ object Api {
     fun trends(symbol: String): JSONObject = get("/api/v1/trends/$symbol")
     fun signal(symbol: String, timeframe: String = "1h"): JSONObject = get("/api/v1/signals/$symbol?timeframe=$timeframe")
     fun signalForMonitoring(symbol: String, timeframe: String): JSONObject = get("/api/v1/signals/$symbol?timeframe=$timeframe", 70)
-    fun signalExplanation(symbol: String, timeframe: String = "1h"): JSONObject = get("/api/v1/signals/$symbol/explanation?timeframe=$timeframe")
+    fun signalExplanation(symbol: String, timeframe: String = "1h", language: String = "fa"): JSONObject = get("/api/v1/signals/$symbol/explanation?timeframe=$timeframe&language=${Uri.encode(if (language == "en") "en" else "fa")}")
     fun candles(symbol: String, timeframe: String = "1h", limit: Int = 100): JSONArray = getArray("/api/v1/candles/$symbol?timeframe=$timeframe&limit=$limit")
     fun calibration(symbol: String, timeframe: String = "1h"): JSONObject = get("/api/v1/calibration/$symbol?timeframe=$timeframe&limit=500&horizon_bars=1")
     fun backtest(symbol: String, timeframe: String = "1h"): JSONObject = get("/api/v1/backtest/$symbol?timeframe=$timeframe&limit=500&spread_bps=2&slippage_bps=1&commission_bps=1&risk_pct=0.5")
