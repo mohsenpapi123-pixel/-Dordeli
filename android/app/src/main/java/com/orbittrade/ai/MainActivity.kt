@@ -582,7 +582,7 @@ private fun OrbitHomeDashboard(
                                     textAlign=android.graphics.Paint.Align.RIGHT
                                     typeface=android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD)
                                 }
-                                drawContext.canvas.nativeCanvas.drawText("LAST",size.width-7.dp.toPx(),(liveY-6.dp.toPx()).coerceIn(18f,size.height-4f),livePaint)
+                                drawContext.canvas.nativeCanvas.drawText(fmt(livePrice),size.width-7.dp.toPx(),(liveY-6.dp.toPx()).coerceIn(18f,size.height-4f),livePaint)
                             }
                         }
                     }
@@ -784,6 +784,10 @@ private fun OrbitAppContent() {
     var showChartPatterns by remember { mutableStateOf(true) }
     var showChartLevels by remember { mutableStateOf(false) }
     var showChartSupportResistance by remember { mutableStateOf(true) }
+    var showChartIchimoku by remember { mutableStateOf(false) }
+    var showChartEma20 by remember { mutableStateOf(false) }
+    var showChartEma50 by remember { mutableStateOf(false) }
+    var showChartEma200 by remember { mutableStateOf(false) }
     var chartProvider by remember { mutableStateOf("orbit") }
     var selectedCandleIndex by remember { mutableStateOf<Int?>(null) }
     var chartFullscreen by remember { mutableStateOf(false) }
@@ -3887,6 +3891,8 @@ private fun OrbitAppContent() {
                                                 if (pattern) showChartPatterns else showChartStructure
                                             },
                                             fibonacciLevels = if (showChartFibonacci) technicalStructure.fibonacciLevels else emptyList(),
+                                            showIchimoku = showChartIchimoku,
+                                            emaPeriods = listOfNotNull(20.takeIf { showChartEma20 }, 50.takeIf { showChartEma50 }, 200.takeIf { showChartEma200 }),
                                             onAddTrendPoint = { index, price ->
                                                 val first = pendingTrendPoint
                                                 if (first == null) pendingTrendPoint = index to price
@@ -3941,7 +3947,11 @@ private fun OrbitAppContent() {
                                             "فیبوناچی" to showChartFibonacci,
                                             "خط روند" to showChartTrendLines,
                                             "الگوها" to showChartPatterns,
-                                            "سطوح" to showChartLevels
+                                            "سطوح" to showChartLevels,
+                                            "ایچیموکو" to showChartIchimoku,
+                                            "EMA 20" to showChartEma20,
+                                            "EMA 50" to showChartEma50,
+                                            "EMA 200" to showChartEma200
                                         )
                                         layerRows.chunked(3).forEach { row ->
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -3960,6 +3970,10 @@ private fun OrbitAppContent() {
                                                                     "خط روند" -> showChartTrendLines = value
                                                                     "الگوها" -> showChartPatterns = value
                                                                     "سطوح" -> showChartLevels = value
+                                                                    "ایچیموکو" -> showChartIchimoku = value
+                                                                    "EMA 20" -> showChartEma20 = value
+                                                                    "EMA 50" -> showChartEma50 = value
+                                                                    "EMA 200" -> showChartEma200 = value
                                                                 }
                                                             }
                                                         )
@@ -4060,6 +4074,13 @@ private fun OrbitAppContent() {
                                             HorizontalDivider(color = BorderBlue)
                                             Text("دلایل تحلیل", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                             for (i in 0 until reasons.length()) Text("• ${reasons.optString(i)}", color = TextMain, fontSize = 10.sp, lineHeight = 15.sp)
+                                            val summaryLabel = when (action) { "buy" -> "جمع‌بندی: صعودی ↑"; "sell" -> "جمع‌بندی: نزولی ↓"; else -> "جمع‌بندی: خنثی / بدون ورود" }
+                                            val summaryColor = when (action) { "buy" -> Mint; "sell" -> orbitThemeColor(Color(0xFFFF7185)); else -> Warning }
+                                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(orbitThemeColor(Color(0xFF183653))).padding(10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                Text(summaryLabel, color = summaryColor, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                                Text("بر اساس خروجی موتور تحلیل", color = TextMuted, fontSize = 9.sp)
+                                            }
                                         }
                                     }
                                 }
@@ -4309,6 +4330,8 @@ private fun OrbitAppContent() {
                                 resistanceLevel = if (showChartSupportResistance) fullStructure.resistance else null,
                                 structureMarkers = if (showChartStructure) fullStructure.structureMarkers else emptyList(),
                                 fibonacciLevels = if (showChartFibonacci) fullStructure.fibonacciLevels else emptyList(),
+                                showIchimoku = showChartIchimoku,
+                                emaPeriods = listOfNotNull(20.takeIf { showChartEma20 }, 50.takeIf { showChartEma50 }, 200.takeIf { showChartEma200 }),
                                  currentPrice = marketDataInfo?.optDouble("last_price", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 },
                                  chartHeight = 570.dp
                             )
@@ -5256,6 +5279,8 @@ private fun CandleChart(
     resistanceLevel: Double? = null,
     structureMarkers: List<ChartStructureMarker> = emptyList(),
     fibonacciLevels: List<ChartFibLevel> = emptyList(),
+    showIchimoku: Boolean = false,
+    emaPeriods: List<Int> = emptyList(),
     onAddTrendPoint: (Int, Double) -> Unit = { _, _ -> },
     onChartTap: (() -> Unit)? = null,
     currentPrice: Double? = null,
@@ -5376,6 +5401,56 @@ private fun CandleChart(
         fun y(price: Double): Float {
             val normalized = ((price - viewMinPrice) / visibleRange).coerceIn(0.0, 1.0)
             return (size.height.toDouble() * (1.0 - normalized)).toFloat()
+        }
+        fun drawSeries(values: List<Double?>, color: Color, shift: Int = 0, stroke: Float = 1.7f) {
+            for (i in 1 until values.size) {
+                val a = values[i - 1]; val b = values[i]
+                val ai = i - 1 + shift; val bi = i + shift
+                if (a != null && b != null && ai in safeStartIndex..visibleEndIndex && bi in safeStartIndex..visibleEndIndex) {
+                    drawLine(color, Offset(xForIndex(ai), y(a)), Offset(xForIndex(bi), y(b)), strokeWidth = stroke)
+                }
+            }
+        }
+        emaPeriods.distinct().forEach { period ->
+            if (period > 1 && candles.size >= period) {
+                val alpha = 2.0 / (period + 1.0)
+                var ema = candles.first().optDouble("close", Double.NaN)
+                val values = candles.mapIndexed { index, candle ->
+                    val close = candle.optDouble("close", Double.NaN)
+                    if (!close.isFinite()) null else {
+                        ema = if (index == 0) close else close * alpha + ema * (1.0 - alpha)
+                        ema
+                    }
+                }
+                val color = when (period) {
+                    20 -> orbitThemeColor(Color(0xFF42BFFF))
+                    50 -> orbitThemeColor(Color(0xFFFFB454))
+                    else -> orbitThemeColor(Color(0xFFB58CFF))
+                }
+                drawSeries(values, color, stroke = 2f)
+            }
+        }
+        if (showIchimoku && candles.size >= 52) {
+            fun mid(index: Int, period: Int): Double? {
+                if (index + 1 < period) return null
+                val sample = candles.subList(index - period + 1, index + 1)
+                val high = sample.maxOfOrNull { it.optDouble("high", Double.NaN) } ?: return null
+                val low = sample.minOfOrNull { it.optDouble("low", Double.NaN) } ?: return null
+                return ((high + low) / 2.0).takeIf { it.isFinite() }
+            }
+            val tenkan = candles.indices.map { mid(it, 9) }
+            val kijun = candles.indices.map { mid(it, 26) }
+            val spanA = candles.indices.map { i ->
+                if (i >= 26 && tenkan[i - 26] != null && kijun[i - 26] != null)
+                    (tenkan[i - 26]!! + kijun[i - 26]!!) / 2.0 else null
+            }
+            val spanB = candles.indices.map { i -> if (i >= 26) mid(i - 26, 52) else null }
+            val chikou = candles.map { it.optDouble("close", Double.NaN).takeIf { v -> v.isFinite() } }
+            drawSeries(tenkan, orbitThemeColor(Color(0xFF35B9FF)), stroke = 1.8f)
+            drawSeries(kijun, orbitThemeColor(Color(0xFFFFA64D)), stroke = 1.8f)
+            drawSeries(spanA, orbitThemeColor(Color(0xFF35D6B0)), shift = 26, stroke = 1.6f)
+            drawSeries(spanB, orbitThemeColor(Color(0xFFFF7185)), shift = 26, stroke = 1.6f)
+            drawSeries(chikou, orbitThemeColor(Color(0xFFB58CFF)), shift = -26, stroke = 1.3f)
         }
         val axisPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.rgb(190, 211, 231)
