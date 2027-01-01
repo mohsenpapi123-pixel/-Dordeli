@@ -59,3 +59,4 @@ jobs:
 # Re-run the Android build for the latest development-branch chart changes.
 
 # Rebuild after the watchlist persistence refresh fix.
+# Verify the expanded appearance settings compile on development.
