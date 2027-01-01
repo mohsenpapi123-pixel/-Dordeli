@@ -218,6 +218,18 @@ object Api {
         get("/api/v1/markets?refresh=$refresh")
     fun forexNews(limit: Int = 30, refresh: Boolean = false, topic: String = "all"): JSONObject =
         get("/api/v1/news/forex?limit=$limit&refresh=$refresh&topic=$topic")
+    fun economicCalendar(
+        dateFrom: String = "", dateTo: String = "",
+        countries: String = "", importance: String = ""
+    ): JSONObject {
+        val query = listOf(
+            dateFrom.takeIf { it.isNotBlank() }?.let { "from=${Uri.encode(it)}" },
+            dateTo.takeIf { it.isNotBlank() }?.let { "to=${Uri.encode(it)}" },
+            countries.takeIf { it.isNotBlank() }?.let { "countries=${Uri.encode(it)}" },
+            importance.takeIf { it.isNotBlank() }?.let { "importance=${Uri.encode(it)}" }
+        ).filterNotNull().joinToString("&")
+        return get("/api/v1/calendar/events" + if (query.isBlank()) "" else "?$query")
+    }
     fun marketStatus(symbol: String, timeframe: String = "1h"): JSONObject =
         get("/api/v1/market-status/$symbol?timeframe=$timeframe")
     fun goldSpotReference(): JSONObject =

@@ -8,6 +8,7 @@ from .config import settings
 from .market_data import get_candles, get_gold_spot_reference, get_biquote_market_state, SYMBOLS, data_mode, provider_for, provider_policy_for, market_for, MarketDataUnavailable, assess_data_age
 from .market_catalog import get_market_catalog
 from .news import get_forex_news
+from .economic_calendar import get_economic_calendar
 from .hybrid_engine import analyze, higher_timeframe_for, apply_higher_timeframe_confirmation
 from .strategy_research import _strategy_signal
 from .backtest import run_backtest
@@ -38,6 +39,7 @@ def _is_public_analysis_request(request: Request) -> bool:
         "/api/v1/candles/",
         "/api/v1/trends/",
         "/api/v1/signals/",
+        "/api/v1/calendar/",
     )
     # The mobile app has no client-side secret. AI explanations are public read-only
     # but separately rate-limited below; Groq credentials remain server-side.
@@ -96,6 +98,25 @@ def markets(refresh: bool = False):
         return get_market_catalog(force_refresh=refresh)
     except MarketDataUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.get("/api/v1/calendar/events")
+def economic_calendar(
+    date_from: str | None = Query(None, alias="from"),
+    date_to: str | None = Query(None, alias="to"),
+    countries: str | None = None,
+    importance: str | None = None,
+):
+    """Read-only economic events from the free Biquote calendar, with short cache."""
+    try:
+        return get_economic_calendar(
+            date_from=date_from, date_to=date_to,
+            countries=countries, importance=importance,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Economic calendar unavailable: {exc}")
 
 
 @app.get("/api/v1/news/forex")

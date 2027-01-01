@@ -162,6 +162,7 @@ class MainActivity : FragmentActivity() {
         Api.initialize(this)
         // Start persistent market monitoring as soon as the app is opened.
         scheduleOrbitPriceAlerts(applicationContext)
+        scheduleOrbitEconomicCalendarAlerts(applicationContext)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7301)
@@ -1374,6 +1375,7 @@ private fun OrbitAppContent() {
         "settings" -> "تنظیمات"
         "more" -> "مرکز امکانات ORBIT"
         "security" -> "قفل امنیتی"
+        "economic_calendar" -> "تقویم اقتصادی"
         else -> "ORBIT TRADE AI"
     }
     val pageSubtitle = when (selectedTab) {
@@ -1389,6 +1391,7 @@ private fun OrbitAppContent() {
         "settings" -> "اتصال سرور، امنیت و ترجیحات"
         "more" -> "دسترسی سریع به بخش‌های برنامه"
         "security" -> "رمز ورود و اثر انگشت"
+        "economic_calendar" -> "رویدادهای کلیدی • داده واقعی • ساعت محلی"
         else -> "Your Personal Trading Partner"
     }
 
@@ -2811,8 +2814,14 @@ private fun OrbitAppContent() {
                         ) {
                             Text("بخش‌های برنامه", color = TextMain,
                                 fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("۹ ابزار فعال", color = AccentCyan, fontSize = 10.sp,
+                            Text("۱۰ ابزار فعال", color = AccentCyan, fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OrbitMenuTile("◷", "تقویم اقتصادی", "رویدادهای مهم و داده‌های واقعی", Modifier.weight(1f)) { selectedTab = "economic_calendar" }
+                            Spacer(Modifier.weight(1f))
                         }
                     }
                     item {
@@ -3171,24 +3180,8 @@ private fun OrbitAppContent() {
                         }
                     }
                 }
-                if (selectedTab == "calendar") {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Panel),
-                            shape = RoundedCornerShape(20.dp)
-                        ) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("◷  تقویم اقتصادی فارکس", color = Mint, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                                Text("همه رویدادها در یک‌جا: پرچم کشور، ارز، درجه اهمیت، تاریخ و ساعت، مقادیر قبلی، پیش‌بینی و واقعی؛ داده‌ها مستقیم از Myfxbook.",
-                                    color = TextMuted, fontSize = 11.sp)
-                                Text("منبع تقویم: Myfxbook • برای دریافت داده زنده، اتصال اینترنت لازم است.",
-                                    color = Warning, fontSize = 10.sp)
-                            }
-                        }
-                    }
-                    item {
-                        MyfxbookCalendar()
-                    }
+                if (selectedTab == "economic_calendar") {
+                    item { EconomicCalendarPage() }
                 }
                 if (selectedTab == "news") {
                     item {
@@ -4423,7 +4416,7 @@ private fun OrbitAppContent() {
                     "technical" to ("تکنیکال" to "⌁"),
                     "more" to ("بیشتر" to "⋯")
                 )
-                val activeDestination = if (selectedTab in setOf("accounts", "settings", "security", "correlation", "golden_hours", "sentiment")) "more" else selectedTab
+                val activeDestination = if (selectedTab in setOf("accounts", "settings", "security", "correlation", "golden_hours", "sentiment", "economic_calendar")) "more" else selectedTab
                 destinations.forEach { (key, labelAndIcon) ->
                     NavigationBarItem(
                         selected = activeDestination == key,

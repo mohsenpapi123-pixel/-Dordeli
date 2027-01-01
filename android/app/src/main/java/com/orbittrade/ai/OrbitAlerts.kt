@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
@@ -32,6 +33,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -450,4 +452,66 @@ fun OrbitPriceAlertsPanel(currentSymbol:String, currentTimeframe:String) {
    Text("محدودیت اندروید: بررسی پس‌زمینه حداقل هر ۱۵ دقیقه و با تأخیر احتمالی باتری انجام می‌شود؛ هشدار لحظه‌ای تضمین نمی‌شود.",color=Color(0xFFC7D8E9),style=MaterialTheme.typography.bodySmall)
   }
  }
+}
+
+
+private const val ECONOMIC_CALENDAR_WORK = "orbit_economic_calendar_alerts"
+private const val ECONOMIC_CALENDAR_CHANNEL = "orbit_economic_events"
+
+fun scheduleOrbitEconomicCalendarAlerts(context: Context) {
+    val request = PeriodicWorkRequestBuilder<OrbitEconomicCalendarWorker>(15, TimeUnit.MINUTES)
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        .build()
+    WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        ECONOMIC_CALENDAR_WORK, ExistingPeriodicWorkPolicy.UPDATE, request
+    )
+}
+
+class OrbitEconomicCalendarWorker(
+    context: Context,
+    params: WorkerParameters
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        try {
+            Api.initialize(applicationContext)
+            val response = Api.economicCalendar()
+            val events = response.optJSONArray("events") ?: JSONArray()
+            val now = System.currentTimeMillis()
+            val prefs = applicationContext.getSharedPreferences("orbit_economic_calendar_alerts", Context.MODE_PRIVATE)
+            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(NotificationChannel(
+                    ECONOMIC_CALENDAR_CHANNEL, "هشدار رویدادهای اقتصادی", NotificationManager.IMPORTANCE_HIGH
+                ))
+            }
+            for (i in 0 until events.length()) {
+                val event = events.optJSONObject(i) ?: continue
+                if (event.optString("importance").lowercase() !in setOf("high", "3", "زیاد")) continue
+                if (event.optString("timeMode").lowercase() != "exact") continue
+                val rawTime = event.optString("time")
+                val eventMillis = runCatching { java.time.Instant.parse(rawTime).toEpochMilli() }
+                    .recoverCatching { java.time.OffsetDateTime.parse(rawTime).toInstant().toEpochMilli() }
+                    .getOrNull() ?: continue
+                val minutes = (eventMillis - now) / 60_000L
+                if (minutes !in 0L..15L) continue
+                val eventId = event.optString("id").ifBlank { event.optString("eventId").ifBlank { rawTime + event.optString("name") } }
+                val key = "notified_$eventId"
+                if (prefs.getBoolean(key, false)) continue
+                val title = "رویداد اقتصادی مهم • ${event.optString("currency")}"
+                val body = "${event.optString("name")} • حدود $minutes دقیقه تا انتشار"
+                val notification = NotificationCompat.Builder(applicationContext, ECONOMIC_CALENDAR_CHANNEL)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle(title).setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).build()
+                if (ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                    NotificationManagerCompat.from(applicationContext).notify(eventId.hashCode(), notification)
+                    prefs.edit().putBoolean(key, true).apply()
+                }
+            }
+            Result.success()
+        } catch (_: Exception) {
+            Result.retry()
+        }
+    }
 }
