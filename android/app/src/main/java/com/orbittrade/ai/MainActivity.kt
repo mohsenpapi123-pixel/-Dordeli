@@ -2301,7 +2301,8 @@ fun OrbitApp() {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                  TextButton(onClick = { customBackgroundHex = ""; customBackgroundInput = ""; themeMessage = "پس‌زمینه پیش‌فرض شد." }) { Text("بازنشانی پس‌زمینه") }
                                  TextButton(onClick = { customTextHex = ""; customTextInput = ""; themeMessage = "رنگ نوشته پیش‌فرض شد." }) { Text("بازنشانی نوشته") }
-                                }Text("رنگ دلخواه", color = TextMain, fontWeight = FontWeight.Bold,
+                                }
+                                Text("رنگ دلخواه", color = TextMain, fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp)
                                 Text("کد رنگ HEX وارد کن؛ نمونه: #FFB000", color = TextMuted,
                                     fontSize = 10.sp)
