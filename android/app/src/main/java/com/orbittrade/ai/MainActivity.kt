@@ -97,7 +97,7 @@ private fun orbitPaletteFor(theme: String, customAccent: String, customBackgroun
     val accent = if (customAccent.isBlank()) base.accent else orbitColorFromHex(customAccent, base.accent)
     val background = if (customBackground.isBlank()) base.background else orbitColorFromHex(customBackground, base.background)
     val text = if (customText.isBlank()) base.text else orbitColorFromHex(customText, base.text)
-    return base.copy(background = background, backgroundBottom = if (customBackground.isBlank()) base.backgroundBottom else background, accent = accent, text = text)
+    return base.copy(background = background, backgroundBottom = if (customBackground.isBlank()) base.backgroundBottom else background, accent = accent, text = text, muted = if (customText.isBlank()) base.muted else text)
 }
 private var activeOrbitPalette by mutableStateOf(orbitPaletteFor("midnight", ""))
 private val Navy: Color get() = activeOrbitPalette.background
@@ -2293,7 +2293,6 @@ fun OrbitApp() {
                                     }
                                 }
                                 Divider(color = BorderBlue)
-                                Text("شخصی‌سازی مستقل", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 Text("شخصی‌سازی مستقل", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 OutlinedTextField(value = customBackgroundInput, onValueChange = { customBackgroundInput = it.take(7).uppercase() }, label = { Text("رنگ پس‌زمینه HEX") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 Button(onClick = { val v = customBackgroundInput.trim(); if (v.matches(Regex("^#?[0-9A-Fa-f]{6}$"))) { customBackgroundHex = if (v.startsWith("#")) v else "#$v"; themeMessage = "پس‌زمینه اعمال شد." } else themeMessage = "کد رنگ پس‌زمینه معتبر نیست." }, modifier = Modifier.fillMaxWidth()) { Text("اعمال پس‌زمینه") }
